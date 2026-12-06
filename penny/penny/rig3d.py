@@ -91,6 +91,16 @@ class Rig3DView:
         # ricalcolare mesh e pelliccia quando il movimento non è cambiato.
         self._frame_image: Optional[QImage] = None
         self._frame_key = None
+        # Modello peluche continuo: stessa mesh della demo, rasterizzata
+        # localmente senza WebGL. Le vecchie sagome per osso restano solo
+        # come riserva se gli asset non sono installati.
+        self.plush = None
+        try:
+            from .plush_renderer import PlushRenderer
+
+            self.plush = PlushRenderer(self.who)
+        except Exception:
+            self.plush = None
 
     def _camera(self, w: int, h: int, state: Optional[dict] = None):
         eye = (3.3, 2.6, 6.4) if self.who == "penny" else (3.4, 2.5, 6.3)
@@ -540,6 +550,11 @@ class Rig3DView:
         # scala renderebbe il modello 2× o 3× troppo grande sugli schermi
         # HiDPI, tagliandolo contro il bordo della finestra.
         self.model.apply(state)
+        if self.plush is not None and self.plush.paint(painter, self.model, w, h, state):
+            painter.end()
+            self._frame_key = key
+            target_painter.drawImage(0, 0, self._frame_image)
+            return
         self._apply_skin(state)
         worlds = self.model.world_matrices()
         eye, view, focal, cx, cy = self._camera(w, h, state)

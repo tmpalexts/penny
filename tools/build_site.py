@@ -5,11 +5,11 @@ Sorgenti:  penny/motion.html e penny/demo.html
 Uscita:    docs/ (pronta per GitHub Pages)
 
 La demo principale non contiene più immagini/audio in base64: gli sprite
-vengono copiati in docs/assets come PNG, i ritratti opachi in WebP lossless
-quando ImageMagick è disponibile e i WAV vengono ricampionati a 22 kHz.
-Gli sprite restano PNG perché il WebP, anche lossless, altera nel browser i
-colori dei bordi semitrasparenti della pixel-art. La pagina risultante non
-effettua alcuna richiesta a server o API esterne.
+vengono copiati in docs/assets come PNG e i WAV ricampionati a 22 kHz.
+Ritratti e scene sono nuove rese dei modelli 3D peluche, salvate in JPEG.
+Niente WebP: anche in modalità lossless Chrome/Skia può ricampionare in modo
+diverso i bordi semitrasparenti. La pagina risultante non effettua alcuna
+richiesta a server o API esterne.
 
 Uso:
     python3 tools/build_site.py
@@ -180,31 +180,13 @@ def build_motion(optimize: bool) -> None:
         count=1,
         flags=re.S,
     )
-    # Le pelli 3D sono ritagli delle tavole originali, copiate come file:
-    # il renderer non incorpora mai immagini né dati nel codice.
+    # Materiali procedurali dei peluche: il renderer non incorpora tavole
+    # ritagliate né pelli 2D. Ogni stato usa la stessa mesh volumetrica.
     texture_dir = OUT / "assets" / "textures"
     texture_dir.mkdir(parents=True, exist_ok=True)
-    # Pelli complete per le pose: devono restare i disegni originali, non
-    # la resa del modello 3D. Le tavole rig_* restano la riserva per osso.
-    pose_skins = {
-        "nina_idle.png",
-        "nina_dangle.png",
-        "nina_rear.png",
-        "buddy_idle.png",
-        "buddy_dangle.png",
-        "buddy_sad.png",
-        "penny_idle.png",
-        "penny_dangle.png",
-        "penny_sad.png",
-    }
-    texture_names = sorted({p.name for p in ASSET_SRC.glob("rig_*.png")} | pose_skins)
-    for name in texture_names:
-        shutil.copyfile(ASSET_SRC / name, texture_dir / name)
-    # Modelli 3D continui: mesh/UV/pesi in un bundle binario e pelli
-    # posteriori/blink allineate generate dalla stessa pipeline.
     models_dir = ASSET_SRC / "models3d"
     if not (ROOT / "penny" / "rig3d_assets.js").exists():
-        raise SystemExit("Bundle 3D mancante: esegui tools/build_3d_assets.py")
+        raise SystemExit("Bundle 3D mancante: esegui tools/build_plush3d.py")
     for path in models_dir.glob("*.png"):
         shutil.copyfile(path, texture_dir / path.name)
     shutil.copyfile(ROOT / "penny" / "rig3d_assets.js", OUT / "rig3d_assets.js")
@@ -284,8 +266,8 @@ def build_pocket(optimize: bool) -> None:
     if not match:
         raise SystemExit("PORTRAITS non trovato nella demo tascabile")
     portraits = json.loads(match.group(1))
-    use_webp = optimize and bool(shutil.which("convert"))
-    ext = ".webp" if use_webp else ".jpg"
+    # JPEG opaco: niente WebP per nessuna immagine del sito.
+    ext = ".jpg"
     mapping: dict[str, dict[str, str]] = {}
     for pet, moods in portraits.items():
         mapping[pet] = {}
@@ -385,6 +367,11 @@ def main() -> int:
 
     build_motion(not args.no_optimize)
     build_pocket(not args.no_optimize)
+    # Ritratti, hero e schermate sono nuove rese dei modelli 3D, non le
+    # vecchie tavole incorporate nella demo tascabile.
+    from build_media import main as build_media
+
+    build_media()
 
     # La pagina 404 riporta alla demo senza dipendere da percorsi assoluti.
     (OUT / "404.html").write_text(

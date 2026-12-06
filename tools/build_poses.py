@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Renderizza pose di sollevamento corrette dal modello 3D.
 
-Le immagini non sono più sprite in piedi ruotate: zampe, coda e braccia
-vengono dal modello volumetrico nella posa richiesta. Servono come riserva
-quando WebGL non è disponibile e per l'app desktop.
+Le immagini non sono sprite in piedi ruotate o tavole ricomposte: zampe,
+coda e braccia vengono dal modello volumetrico nella posa richiesta. Servono
+come riserva quando WebGL non è disponibile e per l'app desktop.
 
 Uso: python3 tools/build_poses.py
 """
@@ -20,7 +20,6 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtGui import QColor, QImage, QPainter  # noqa: E402
-from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from penny.rig3d import Rig3DView  # noqa: E402
 
@@ -224,22 +223,10 @@ def render_pose(who: str, state: dict) -> QImage:
 
 
 def main() -> None:
-    app = QApplication.instance() or QApplication(["penny-build-poses"])
-    _ = app
-    # Queste due tavole sono i disegni originali del cucciolo e del gatto
-    # sollevati: non vanno sostituite dalla resa del modello 3D. Il renderer
-    # le usa come pelle dedicata e le conserva anche come riserva.
-    originali = {("buddy", "dangle"), ("nina", "dangle")}
-    for who in ("nina", "buddy", "penny"):
-        for pose, state in POSES.items():
-            if (who, pose) in originali:
-                continue
-            image = render_pose(who, dict(state))
-            dest = ASSETS / f"{who}_{pose}.png"
-            if not image.save(str(dest)):
-                raise SystemExit(f"Impossibile scrivere {dest}")
-            print(f"  ✓ {dest.name}")
-    print("Pose 3D di sollevamento create.")
+    """Rigenera tutte le pose di riserva dal modello 3D continuo."""
+    from render_sprites3d import main as render_all
+
+    raise SystemExit(render_all())
 
 
 if __name__ == "__main__":

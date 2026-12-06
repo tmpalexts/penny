@@ -224,7 +224,7 @@
 </div>
 
 <div id="hint"><span class="x" onclick="document.getElementById('hint').style.display='none'">✕</span>
-  🖥️ <b>tocca</b> = coccole · <b>trascina in alto</b> = sollevalo ·
+  🖥️ <b>tocca</b> = coccole · <b>trascina in alto</b> = <b> Presa per la collottola</b> ·
   <b>tieni premuto</b> = menù · <b>scuotilo</b> = si arrabbia 💢
   <span id="offTag" style="display:none; color:#ffd9a0">🔒 <b>Demo offline</b>: nomi e risposte restano in questo browser.</span></div>
 
@@ -494,137 +494,125 @@ const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare 
   function buildQuadruped(who) {
     const bones = {};
     const cat = who === "nina";
-    const body = cat ? [0.20, 0.21, 0.25] : [0.72, 0.48, 0.23];
-    const dark = cat ? [0.11, 0.12, 0.15] : [0.42, 0.25, 0.10];
-    const light = cat ? [0.56, 0.57, 0.60] : [0.94, 0.79, 0.52];
-    const nose = [0.07, 0.06, 0.07];
-    const iris = cat ? [0.38, 0.72, 0.38] : [0.32, 0.18, 0.08];
+    const body = cat ? [0.14, 0.16, 0.20] : [0.66, 0.44, 0.22];
+    const dark = cat ? [0.08, 0.09, 0.12] : [0.36, 0.20, 0.10];
+    const light = cat ? [0.78, 0.80, 0.77] : [0.94, 0.85, 0.68];
+    const nose = cat ? [0.20, 0.085, 0.095] : [0.055, 0.035, 0.032];
+    const iris = cat ? [0.30, 0.58, 0.32] : [0.25, 0.15, 0.07];
     const root = makeBone("root", null, [0, 0, 0], [0, 0, 0], null, bones);
-    const hips = makeBone("hips", root, [0, 1.34, 0], [0, 0, 0],
-      M("sphere", cat ? [0.74, 0.54, 0.43] : [0.82, 0.58, 0.47], body,
+    const hips = makeBone("hips", root, [0, 0.95, 0], [0, 0, 0],
+      M("sphere", cat ? [0.46, 0.58, 0.37] : [0.52, 0.60, 0.42], body,
         null, RT(who, "body", FUR_BODY, 1)), bones);
-    const spine = makeBone("spine", hips, [0.24, 0.13, 0], [0, 0, 0], null, bones);
-    const chest = makeBone("chest", spine, [0.43, 0.10, 0], [0, 0, 0],
-      M("sphere", cat ? [0.58, 0.60, 0.43] : [0.64, 0.64, 0.48], body,
+    const spine = makeBone("spine", hips, [0, 0.32, 0], [0, 0, 0], null, bones);
+    const chest = makeBone("chest", spine, [0, 0.32, 0], [0, 0, 0],
+      M("sphere", cat ? [0.44, 0.46, 0.35] : [0.50, 0.48, 0.41], body,
         null, RT(who, "body", [0.20, 0.10, 0.84, 0.78], 1)), bones);
-    const neck = makeBone("neck", chest, [0.43, 0.34, 0], [0, 0, 0], null, bones);
-    // Il punto di presa è un osso vero: la collottola resta l'ancora anche
-    // quando il corpo e la testa cambiano posa.
-    const scruff = makeBone("scruff", neck, [0.16, 0.40, 0], [0, 0, 0], null, bones);
-    const head = makeBone("head", scruff, [0.08, -0.10, 0], [0, 0, 0],
-      M("sphere", cat ? [0.53, 0.49, 0.46] : [0.57, 0.53, 0.49], body,
+    const neck = makeBone("neck", chest, [0, 0.30, 0], [0, 0, 0], null, bones);
+    const scruff = makeBone("scruff", neck, [0, 0.17, 0], [0, 0, 0], null, bones);
+    const head = makeBone("head", scruff, [0, 0.14, 0], [0, 0, 0],
+      M("sphere", cat ? [0.55, 0.50, 0.48] : [0.58, 0.53, 0.50], body,
         null, RT(who, "head", FUR_HEAD, 1)), bones);
-    makeBone("muzzle", head, [0.42, -0.11, 0], [0, 0, 0],
-      M("sphere", cat ? [0.29, 0.19, 0.25] : [0.35, 0.22, 0.29], light,
+    makeBone("muzzle", head, [cat ? 0.52 : 0.53, cat ? -0.25 : -0.20, cat ? 0.10 : 0], [0, 0, 0],
+      M("sphere", cat ? [0.30, 0.20, 0.27] : [0.34, 0.22, 0.30], light,
         null, RT(who, "head", FUR_MUZZLE, 1)), bones);
-    makeBone("nose", head, [0.65, -0.055, 0], [0, 0, 0],
-      M("sphere", [0.105, 0.085, 0.115], nose), bones);
-    makeBone("mouth", head, [0.62, -0.21, 0], [0, 0, 0],
-      M("sphere", [0.09, 0.032, 0.10], dark), bones);
+    makeBone("nose", head, [cat ? 0.88 : 0.90, cat ? -0.16 : -0.17, cat ? 0.10 : 0], [0, 0, 0],
+      M("sphere", cat ? [0.09, 0.07, 0.10] : [0.10, 0.075, 0.11], nose), bones);
+    makeBone("mouth", head, [cat ? 0.82 : 0.84, cat ? -0.42 : -0.40, cat ? 0.10 : 0], [0, 0, 0],
+      M("sphere", [0.09, 0.028, 0.09], dark), bones);
 
-    // Orecchie e occhi sono ossa: seguono testa, umore e sguardo.
     for (const side of [-1, 1]) {
       const tag = side < 0 ? "l" : "r";
-      const earScale = cat ? [0.20, 0.34, 0.16] : [0.18, 0.38, 0.17];
       makeBone("ear_" + tag, head,
-        cat ? [-0.02, 0.45, side * 0.29] : [0.02, 0.35, side * 0.40],
-        [0, 0, side * (cat ? 0.12 : 0.48)],
-        M(cat ? "cone" : "sphere", earScale, dark, null,
-          RT(who, "ear", FUR_EAR, 1)), bones);
-      const eye = makeBone("eye_" + tag, head, [0.40, 0.11, side * 0.225],
-        [0, 0, 0], M("sphere", [0.105, 0.125, 0.075], [0.95, 0.94, 0.86]), bones);
-      makeBone("pupil_" + tag, eye, [0.064, 0, 0], [0, 0, 0],
-        M("sphere", [0.047, 0.062, 0.034], iris), bones);
-      makeBone("glint_" + tag, eye, [0.093, 0.038, side * 0.016], [0, 0, 0],
-        M("sphere", [0.018, 0.018, 0.018], [1, 1, 1]), bones);
-    }
+        cat ? [-0.08, 0.52, side * 0.34] : [-0.06, -0.04, side * 0.51],
+        [0, 0, side * (cat ? 0.12 : 0.40)],
+        M("sphere", cat ? [0.25, 0.32, 0.18] : [0.25, 0.46, 0.18],
+          dark, null, RT(who, "ear", FUR_EAR, 1)), bones);
+      const eye = makeBone("eye_" + tag, head,
+        [cat ? 0.57 : 0.60, cat ? -0.03 : 0.12, side < 0 ? (cat ? -0.242 : -0.359) : (cat ? 0.494 : 0.332)], [0, 0, 0],
+        M("sphere", [0.100, 0.130, 0.078], iris), bones);
+      makeBone("pupil_" + tag, eye, [0.062, 0, 0], [0, 0, 0],
+        M("sphere", [0.043, 0.070, 0.035], [0.012, 0.016, 0.019]), bones);
+      makeBone("glint_" + tag, eye, [0.086, 0.042, side * 0.009], [0, 0, 0],
+        M("sphere", [0.016, 0.017, 0.016], [0.97, 0.99, 1.0]), bones);
 
-    // Quattro zampe, due ossa ciascuna, con piede autonomo.
-    const legs = [
-      ["front_l", chest, 0.37, 0.31, -1],
-      ["front_r", chest, 0.37, 0.31, 1],
-      ["hind_l", hips, -0.43, 0.30, -1],
-      ["hind_r", hips, -0.43, 0.30, 1]
-    ];
-    for (const [name, parent, x, z, side] of legs) {
-      const front = name.startsWith("front");
-      const upperPart = front ? "leg_fu" : "leg_hu";
-      const lowerPart = front ? "leg_fl" : "leg_hl";
-      const upper = makeBone(name, parent, [x, -0.32, z * side], [0, 0, 0],
-        M("sphere", front ? [0.15, 0.34, 0.15] : [0.20, 0.35, 0.19], body,
-          [0, -0.27, 0], RT(who, upperPart, FUR_LEG_U, 1)), bones);
-      const lower = makeBone(name.replace("front", "fore").replace("hind", "shin"),
-        upper, [0, -0.50, 0], [0, 0, 0],
-        M("sphere", [0.115, 0.28, 0.115], dark, [0, -0.22, 0],
-          RT(who, lowerPart, FUR_LEG_L, 1)), bones);
-      makeBone(name + "_paw", lower, [0, -0.44, 0], [0, 0, 0],
-        M("sphere", [0.18, 0.11, 0.21], light, [0.05, -0.025, 0],
-          RT(who, lowerPart, FUR_PAW, 1)), bones);
-    }
+      makeBone("front_" + tag, chest,
+        [0, 0, side * (cat ? 0.40 : 0.43)], [0, 0, 0],
+        M("sphere", [0.14, 0.24, 0.14], body, null,
+          RT(who, "leg_fu", FUR_LEG_U, 1)), bones);
+      makeBone("fore_" + tag, bones["front_" + tag], [0, -0.38, 0], [0, 0, 0],
+        M("sphere", [0.12, 0.22, 0.12], body, null,
+          RT(who, "leg_fl", FUR_LEG_L, 1)), bones);
+      makeBone("front_" + tag + "_paw", bones["fore_" + tag], [0.04, -0.32, 0],
+        [0, 0, 0], M("sphere", [0.17, 0.14, 0.17], light, null,
+          RT(who, "leg_fl", FUR_PAW, 1)), bones);
 
-    // Coda a catena: ogni segmento eredita il movimento del precedente.
-    const tailCount = cat ? 4 : 3;
-    let tailParent = hips;
-    let tailX = -0.64;
-    for (let i = 0; i < tailCount; i++) {
-      const len = cat ? 0.43 - i * 0.035 : 0.36 - i * 0.035;
-      const radius = (cat ? 0.105 : 0.14) - i * 0.012;
-      const node = makeBone("tail_" + i, tailParent,
-        i === 0 ? [tailX, 0.20, 0] : [-len * 1.18, 0, 0],
-        [0, 0, cat ? -0.62 : -0.85],
-        M("sphere", [len * 0.62, radius, radius], i === tailCount - 1 ? light : body,
-          [-len * 0.48, 0, 0],
-          RT(who, i < tailCount - 1 ? "tail_base" : "tail_tip", FUR_TAIL, 1)), bones);
-      tailParent = node;
-      tailX = -len;
+      makeBone("hind_" + tag, hips,
+        [0, -0.22, side * (cat ? 0.25 : 0.28)], [0, 0, 0],
+        M("sphere", [0.20, 0.25, 0.18], body, null,
+          RT(who, "leg_fu", FUR_LEG_U, 1)), bones);
+      makeBone("shin_" + tag, bones["hind_" + tag], [0, -0.38, 0], [0, 0, 0],
+        M("sphere", [0.14, 0.22, 0.14], body, null,
+          RT(who, "leg_fl", FUR_LEG_L, 1)), bones);
+      makeBone("hind_" + tag + "_paw", bones["shin_" + tag], [0.10, -0.22, 0],
+        [0, 0, 0], M("sphere", [0.24, 0.12, 0.19], light, null,
+          RT(who, "leg_hl", FUR_PAW, 1)), bones);
     }
-    return { who, root, bones, kind: "quadruped" };
+    makeBone("tail_0", hips, [-0.25, 0.15, -0.08], [0, 0, 0],
+      M("sphere", [0.20, 0.14, 0.14], body, null, RT(who, "tail_base", FUR_TAIL, 1)), bones);
+    makeBone("tail_1", bones.tail_0, [-0.25, 0.16, -0.12], [0, 0, 0],
+      M("sphere", [0.18, 0.12, 0.12], body, null, RT(who, "tail_base", FUR_TAIL, 1)), bones);
+    makeBone("tail_2", bones.tail_1, [-0.20, 0.18, -0.14], [0, 0, 0],
+      M("sphere", [0.16, 0.10, 0.10], body, null, RT(who, "tail_base", FUR_TAIL, 1)), bones);
+    if (cat) {
+      makeBone("tail_3", bones.tail_2, [-0.14, 0.18, -0.10], [0, 0, 0],
+        M("sphere", [0.13, 0.085, 0.085], light, null, RT(who, "tail_tip", FUR_TAIL, 1)), bones);
+    }
+    return { who, root, bones, kind: "plush_biped" };
   }
 
   function buildPenny() {
     const bones = {};
-    const blue = [0.27, 0.42, 0.76];
-    const pale = [0.82, 0.90, 0.98];
-    const coral = [0.93, 0.42, 0.31];
-    const gold = [0.96, 0.70, 0.20];
-    const ink = [0.07, 0.08, 0.12];
+    const blue = [0.12, 0.29, 0.48];
+    const pale = [0.90, 0.85, 0.69];
+    const coral = [0.91, 0.49, 0.18];
+    const gold = [0.95, 0.73, 0.25];
+    const ink = [0.025, 0.030, 0.035];
     const root = makeBone("root", null, [0, 0, 0], [0, 0, 0], null, bones);
-    // La punta appoggia davvero sul pavimento: niente pennina sospesa.
-    const body = makeBone("body", root, [0, 1.11, 0], [0, 0, 0],
-      M("cylinder", [0.40, 0.86, 0.40], blue, null,
+    const body = makeBone("body", root, [0, 1.25, 0], [0, 0, 0],
+      M("cylinder", [0.30, 0.95, 0.27], blue, null,
         PT([0.26, 0.22, 0.74, 0.76], 0)), bones);
-    makeBone("band", body, [0, 0.50, 0], [0, 0, 0],
-      M("cylinder", [0.415, 0.10, 0.415], coral, null,
+    makeBone("band", body, [0, 0.86, 0], [0, 0, 0],
+      M("cylinder", [0.33, 0.07, 0.30], gold, null,
         PT([0.25, 0.12, 0.75, 0.28], 0)), bones);
-    makeBone("cap", body, [0, 0.93, 0], [0, 0, 0],
-      M("sphere", [0.43, 0.17, 0.43], pale, null,
+    makeBone("cap", body, [0, 0.98, 0], [0, 0, 0],
+      M("sphere", [0.33, 0.16, 0.30], blue, null,
         PT([0.24, 0.04, 0.76, 0.22], 0)), bones);
-    makeBone("tip", body, [0, -0.99, 0], [0, 0, Math.PI],
-      M("cone", [0.39, 0.64, 0.39], pale, [0, -0.20, 0],
+    makeBone("tip", body, [0, -1.03, 0], [0, 0, 0],
+      M("cone", [0.23, 0.42, 0.22], coral, [0, -0.01, 0],
         PT([0.24, 0.80, 0.76, 0.98], 0)), bones);
-    makeBone("star", body, [0, 1.16, 0], [0, 0, 0],
-      M("sphere", [0.17, 0.17, 0.10], gold), bones);
-    makeBone("head", body, [0.02, 0.22, 0], [0, 0, 0], null, bones);
+    makeBone("star", body, [-0.25, 1.26, -0.16], [0, 0, 0],
+      M("sphere", [0.11, 0.11, 0.06], gold), bones);
+    makeBone("head", body, [0, 0.65, 0], [0, 0, 0], null, bones);
     for (const side of [-1, 1]) {
       const tag = side < 0 ? "l" : "r";
-      const eye = makeBone("eye_" + tag, "head" in bones ? bones.head : body,
-        [0.36, 0.20, side * 0.14], [0, 0, 0],
-        M("sphere", [0.072, 0.092, 0.065], [1, 1, 1]), bones);
-      makeBone("pupil_" + tag, eye, [0.052, 0, 0], [0, 0, 0],
-        M("sphere", [0.033, 0.044, 0.026], ink), bones);
-      makeBone("glint_" + tag, eye, [0.074, 0.030, side * 0.012], [0, 0, 0],
-        M("sphere", [0.013, 0.013, 0.013], [1, 1, 1]), bones);
-      const arm = makeBone("arm_" + tag, body, [0.02, 0.18, side * 0.40],
-        [side * 0.25, 0, side * 0.25],
-        M("sphere", [0.09, 0.30, 0.09], blue, [0, -0.24, 0],
+      const eye = makeBone("eye_" + tag, bones.head,
+        [0.25, 0.0, side < 0 ? -0.082 : 0.093], [0, 0, 0],
+        M("sphere", [0.060, 0.085, 0.052], [0.025, 0.030, 0.035]), bones);
+      makeBone("pupil_" + tag, eye, [0.062, 0, 0], [0, 0, 0],
+        M("sphere", [0.028, 0.040, 0.023], ink), bones);
+      makeBone("glint_" + tag, eye, [0.084, 0.034, -side * 0.007], [0, 0, 0],
+        M("sphere", [0.013, 0.015, 0.013], [1, 0.98, 0.90]), bones);
+      const arm = makeBone("arm_" + tag, body, [0, 0.24, side * 0.28],
+        [side * 0.18, 0, side * 0.18],
+        M("sphere", [0.09, 0.24, 0.09], blue, [0, -0.20, 0],
           PT([0.20, 0.30, 0.80, 0.66], 0)), bones);
-      makeBone("hand_" + tag, arm, [0, -0.47, 0], [0, 0, 0],
-        M("sphere", [0.11, 0.11, 0.11], pale, null,
+      makeBone("hand_" + tag, arm, [0.04, -0.47, side * 0.04], [0, 0, 0],
+        M("sphere", [0.11, 0.11, 0.11], coral, null,
           PT([0.18, 0.05, 0.82, 0.25], 0)), bones);
     }
-    makeBone("mouth", bones.head, [0.39, 0.01, 0], [0, 0, 0],
-      M("sphere", [0.055, 0.030, 0.085], ink), bones);
-    return { who: "penny", root, bones, kind: "pen" };
+    makeBone("mouth", bones.head, [0.30, -0.10, 0], [0, 0, 0],
+      M("sphere", [0.070, 0.026, 0.085], ink), bones);
+    return { who: "penny", root, bones, kind: "plush_pen" };
   }
 
   function buildModel(who) {
@@ -677,13 +665,9 @@ const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare 
     for (const side of ["l", "r"]) {
       const eye = B(model, "eye_" + side);
       if (eye) {
-        const base = eye.mesh.scale;
-        eye.ms = [base[0], base[1] * v, base[2]];
+        eye.bs = [1, v, 1];
         const pupil = B(model, "pupil_" + side);
-        if (pupil) {
-          const pb = pupil.mesh.scale;
-          pupil.ms = [pb[0], pb[1] * v, pb[2]];
-        }
+        if (pupil) pupil.bs = [1, v, 1];
       }
     }
   }
@@ -786,6 +770,13 @@ const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare 
             action === "groom" ? -0.48 + wash * 0.08 : 0.18);
         addRot(model, "arm_l", 0, 0, action === "groom" ? -0.95 + wash * 0.22 : -0.65);
         if (action === "groom") addRot(model, "star", 0.2, 0, -wash * 0.18);
+      } else if (s.sad) {
+        root.p[1] = -0.08;
+        rot(model, "body", 0, 0, 0.16);
+        rot(model, "head", 0, gaze * 0.10, -0.34);
+        rot(model, "arm_l", 0.20, 0, -0.12);
+        rot(model, "arm_r", 0.20, 0, 0.12);
+        rot(model, "star", 0, 0, -0.35);
       } else if (s.happy || s.reacting) {
         root.p[1] += Math.abs(Math.sin(tt * 6.0)) * 0.10;
         rot(model, "arm_l", -0.6, 0, -0.70);
@@ -802,247 +793,203 @@ const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare 
       return model;
     }
 
-    // Nina: appoggio felpato, coda lunga che bilancia, orecchie attente.
-    // Buddy: baricentro più basso, molleggio allegro, orecchie e coda libere.
+    // Nina e Buddy: peluche bipedi in riposo, quadrupedi nella camminata.
+    // La stessa mesh e lo stesso scheletro generano tutte le pose.
+    if (s.bind) {
+      root.r = [0, baseYaw, 0];
+      model.lastPose = { rootY: 0, yaw: baseYaw, action: "bind", lift: false };
+      return model;
+    }
     const cat = who === "nina";
     const tt = reduced ? 0 : t;
-    const gaitRate = cat ? 8.2 : 9.4;
-    const phase = tt * gaitRate;
-    const gait = moving ? clamp(speed / 85, 0.25, 1) : 0;
-    const bob = moving
-      ? Math.abs(Math.sin(phase)) * (cat ? 0.035 : 0.065)
-      : Math.sin(tt * (cat ? 1.7 : 2.0)) * 0.018;
-    root.p[1] = bob;
-    rot(model, "spine", 0, 0, moving ? Math.sin(phase) * 0.025 : 0);
-    rot(model, "chest", 0, 0, moving ? Math.sin(phase + 0.7) * 0.035 : 0);
-    rot(model, "head", 0, gaze * 0.20, gaze * 0.045 +
-      (cat ? Math.sin(tt * 0.83) * 0.025 : Math.sin(tt * 1.1) * 0.018));
-    rot(model, "ear_l", 0, 0, cat ? 0.10 : 0.46);
-    rot(model, "ear_r", 0, 0, cat ? -0.10 : -0.46);
-
     const legNames = ["front_l", "front_r", "hind_l", "hind_r"];
-    const offsets = [0, Math.PI, Math.PI * 0.5, Math.PI * 1.5];
-    legNames.forEach((name, i) => {
-      const lowerName = name.replace("front", "fore").replace("hind", "shin");
-      const wave = Math.sin(phase + offsets[i]);
-      const swing = wave * (cat ? 0.43 : 0.52) * gait;
-      rot(model, name, 0, 0, swing);
-      rot(model, lowerName, 0, 0, -Math.max(0, -wave) * 0.62 * gait);
-      rot(model, name + "_paw", 0, 0, -swing * 0.45);
-    });
-
-    // Coda: Nina disegna esse lente; Buddy scodinzola sul piano orizzontale.
+    const lowerNames = {
+      front_l: "fore_l", front_r: "fore_r", hind_l: "shin_l", hind_r: "shin_r"
+    };
+    const pawNames = {
+      front_l: "front_l_paw", front_r: "front_r_paw",
+      hind_l: "hind_l_paw", hind_r: "hind_r_paw"
+    };
+    root.p = [0, Math.sin(tt * (cat ? 1.7 : 2.0)) * 0.012, 0];
+    root.r = [0, baseYaw, 0];
+    rot(model, "head", 0, gaze * 0.22,
+        gaze * 0.035 + Math.sin(tt * (cat ? 0.83 : 1.1)) * 0.018);
+    rot(model, "ear_l", 0, 0, cat ? 0.08 : 0.30);
+    rot(model, "ear_r", 0, 0, cat ? -0.08 : -0.30);
+    rot(model, "spine", 0, 0, Math.sin(tt * 1.7) * 0.018);
+    rot(model, "chest", 0, 0, Math.sin(tt * 1.7 + 0.7) * 0.015);
+    for (const name of legNames) {
+      const side = name.endsWith("_l") ? -1 : 1;
+      rot(model, name, -side * 0.08, 0, side * 0.04);
+      rot(model, lowerNames[name], 0, 0, 0);
+      rot(model, pawNames[name], 0, 0, 0);
+    }
     for (let i = 0; i < 4; i++) {
       if (!B(model, "tail_" + i)) continue;
       const sway = Math.sin(tt * (cat ? 1.55 : 4.2) + i * 0.62);
-      rot(model, "tail_" + i, 0,
-        cat ? sway * 0.10 : sway * (s.happy || s.reacting ? 0.42 : 0.23),
-        (cat ? -0.62 : -0.85) + sway * (cat ? 0.12 : 0.08) - i * 0.04);
-    }
-    if (!cat) {
-      addRot(model, "ear_l", Math.sin(phase) * 0.11 * gait, 0, 0);
-      addRot(model, "ear_r", -Math.sin(phase) * 0.11 * gait, 0, 0);
+      rot(model, "tail_" + i, 0, sway * (cat ? 0.10 : 0.20),
+          sway * (cat ? 0.05 : 0.08));
     }
 
-    if (lift) {
-      // Presa per la collottola: il dorso diventa verticale, con la testa in
-      // alto e le zampe che pendono. In braccio il corpo resta raccolto;
-      // la caduta ha invece il riflesso di raddrizzamento.
+    if (moving) {
+      const phase = tt * (cat ? 8.2 : 9.4);
+      const gait = clamp(speed / 85, 0.25, 1);
+      const bob = Math.abs(Math.sin(phase)) * (cat ? 0.035 : 0.055);
+      root.p = [0, 1.02 + bob, 0];
+      root.r = [0, baseYaw, -1.32];
+      rot(model, "head", 0, gaze * 0.14, -1.27 + Math.sin(phase) * 0.025);
+      rot(model, "spine", 0, 0, Math.sin(phase) * 0.035);
+      rot(model, "chest", 0, 0, Math.sin(phase + 0.7) * 0.035);
+      const offsets = [0, Math.PI, Math.PI * 0.5, Math.PI * 1.5];
+      legNames.forEach((name, i) => {
+        const side = name.endsWith("_l") ? -1 : 1;
+        const wave = Math.sin(phase + offsets[i]);
+        const swing = wave * (cat ? 0.42 : 0.50) * gait;
+        rot(model, name, -side * 0.05, 0, 1.43 + swing);
+        rot(model, lowerNames[name], 0, 0, -Math.max(0, -wave) * 0.58 * gait);
+        rot(model, pawNames[name], 0, 0, -swing * 0.45);
+      });
+      for (let i = 0; i < 4; i++) {
+        if (!B(model, "tail_" + i)) continue;
+        const sway = Math.sin(tt * (cat ? 1.8 : 4.5) + i * 0.6);
+        rot(model, "tail_" + i, 0, sway * 0.10, -0.85 + sway * 0.10 - i * 0.04);
+      }
+      if (!cat) {
+        addRot(model, "ear_l", Math.sin(phase) * 0.10 * gait, 0, 0);
+        addRot(model, "ear_r", -Math.sin(phase) * 0.10 * gait, 0, 0);
+      }
+    } else if (lift) {
       const pose = s.lift_pose || (s.falling ? "fall" : "dangle");
       const isFall = ["fall", "fall_left", "fall_right"].includes(pose);
       const held = ["held", "held_left", "held_right"].includes(pose);
-      const isGrab = pose === "grab";
+      const grab = pose === "grab";
       const isLift = ["lift", "lift_left", "lift_right"].includes(pose);
       const isRise = ["rise", "rise_left", "rise_right"].includes(pose);
       const side = /_left$/.test(pose) ? -1 : (/_right$/.test(pose) ? 1 : 0);
       const progress = clamp(s.lift_progress === undefined ? 1 : s.lift_progress, 0, 1);
       const sway = Math.sin(tt * (held ? 4.2 : 1.7));
-      let bodyAngle;
-      if (isFall) bodyAngle = -0.10 + side * 0.10;
-      else if (held) bodyAngle = 0.58 + side * 0.13;
-      else if (isGrab) bodyAngle = 0.08 + 0.22 * progress;
-      else if (isLift) bodyAngle = 0.28 + 0.45 * progress;
-      else if (isRise) bodyAngle = 0.78 + 0.48 * progress;
-      else bodyAngle = 1.50 + side * 0.14;
-      root.r[1] += sway * (held ? 0.035 : 0.075) + side * 0.16;
-      root.r[2] = bodyAngle;
-      root.p[1] += (isGrab || isLift || isRise) ? 0.16 : 0.08;
-      rot(model, "spine", 0, 0,
-        held ? -0.08 : ((isGrab || isLift || isRise) ? -0.15 : -0.05));
-      const scruffHang = !isFall && !held && !isGrab && !isLift && !isRise;
-      if (scruffHang) {
-        // Il peso passa dalla collottola: collo e testa cedono in avanti,
-        // il dorso resta quasi verticale e il muso non punta più in alto.
-        // La testa scende sotto il punto di presa e le orecchie si
-        // afflosciano ai lati: la mano resta davvero sopra la collottola.
-        rot(model, "neck", 0, 0, -1.35);
-        rot(model, "head", 0, gaze * 0.16, -0.10);
-        B(model, "head").p[1] = -0.55;
-        for (const name of ["ear_l", "ear_r"]) {
-          const ear = B(model, name);
-          ear.p[1] = 0.15;
-        }
-        rot(model, "ear_l", 0, 0, 2.20);
-        rot(model, "ear_r", 0, 0, -2.20);
-      } else {
-        rot(model, "neck", 0, 0, 0);
-        rot(model, "head", 0, gaze * 0.22,
-          held ? 0.18 : (isFall ? -0.10 : (isGrab ? 0.28 : 0.12)));
-      }
-      if (isGrab) {
-        // Presa appena accennata: corpo quasi orizzontale, zampe che
-        // cercano ancora il pavimento.
-        rot(model, "front_l", 0, 0, -0.42);
-        rot(model, "front_r", 0, 0, -0.30);
-        rot(model, "fore_l", 0, 0, -0.36);
-        rot(model, "fore_r", 0, 0, -0.28);
-        rot(model, "hind_l", 0, 0, -0.20);
-        rot(model, "hind_r", 0, 0, -0.32);
-        rot(model, "shin_l", 0, 0, -0.18);
-        rot(model, "shin_r", 0, 0, -0.24);
-      } else if (isLift || isRise) {
-        // Appena staccato da terra: le zampe lasciano il pavimento, poi si
-        // raccolgono mentre il corpo si raddrizza.
-        const reach = isLift ? 0.55 + 0.45 * progress
-                             : 0.82 + 0.35 * progress;
-        rot(model, "front_l", 0, 0, -0.25 - reach * 0.75);
-        rot(model, "front_r", 0, 0, -0.15 - reach * 0.75);
-        rot(model, "fore_l", 0, 0, -0.55 - reach * 0.35);
-        rot(model, "fore_r", 0, 0, -0.45 - reach * 0.35);
-        rot(model, "hind_l", 0, 0, -0.40 - reach * 0.35);
-        rot(model, "hind_r", 0, 0, -0.52 - reach * 0.35);
-        rot(model, "shin_l", 0, 0, -0.35 - reach * 0.30);
-        rot(model, "shin_r", 0, 0, -0.42 - reach * 0.30);
-      } else if (isFall) {
-        // In caduta: arti aperti e orecchie indietro, lettura immediata.
-        rot(model, "front_l", 0, 0, 0.30 + side * 0.12);
-        rot(model, "front_r", 0, 0, 0.22 + side * 0.12);
-        rot(model, "fore_l", 0, 0, 0.18);
-        rot(model, "fore_r", 0, 0, 0.12);
-        rot(model, "hind_l", 0, 0, -0.28 + side * 0.10);
-        rot(model, "hind_r", 0, 0, -0.36 + side * 0.10);
-        rot(model, "shin_l", 0, 0, -0.30);
-        rot(model, "shin_r", 0, 0, -0.24);
-        addRot(model, "ear_l", 0, 0, 0.28);
-        addRot(model, "ear_r", 0, 0, -0.28);
+      root.p = [0, 0.07 + (held ? Math.abs(Math.sin(tt * 5.2)) * 0.025 : 0), 0];
+      root.r = [0, baseYaw + sway * 0.045 + side * 0.13,
+        (held ? 0.16 : (isFall ? -0.10 : 0.06)) + side * 0.08];
+      rot(model, "spine", 0, 0, held ? -0.08 : 0.04);
+      rot(model, "head", 0, gaze * 0.16, isFall ? -0.38 : (held ? -0.30 : -0.46));
+      rot(model, "ear_l", 0, 0, cat ? -0.34 : -0.62);
+      rot(model, "ear_r", 0, 0, cat ? 0.34 : 0.62);
+      if (isFall) {
+        rot(model, "front_l", 0.20, 0, -2.35);
+        rot(model, "front_r", -0.20, 0, 2.35);
+        rot(model, "fore_l", 0, 0, -0.30);
+        rot(model, "fore_r", 0, 0, 0.30);
+        rot(model, "hind_l", 0, 0, -0.42);
+        rot(model, "hind_r", 0, 0, 0.42);
       } else if (held) {
-        // In braccio: zampe raccolte e appoggi morbidi.
-        rot(model, "front_l", 0, 0, -0.72 + sway * 0.05 - side * 0.10);
-        rot(model, "front_r", 0, 0, -0.62 - sway * 0.05 - side * 0.10);
-        rot(model, "fore_l", 0, 0, -0.78);
-        rot(model, "fore_r", 0, 0, -0.70);
-        rot(model, "hind_l", 0, 0, -0.92 + side * 0.08);
-        rot(model, "hind_r", 0, 0, -1.02 + side * 0.08);
-        rot(model, "shin_l", 0, 0, -0.50);
-        rot(model, "shin_r", 0, 0, -0.42);
-        root.p[1] += Math.abs(Math.sin(tt * 5.2)) * 0.035;
+        rot(model, "front_l", 0, 0, -0.70 - side * 0.10);
+        rot(model, "front_r", 0, 0, 0.70 - side * 0.10);
+        rot(model, "fore_l", 0, 0, -0.85);
+        rot(model, "fore_r", 0, 0, 0.85);
+        rot(model, "hind_l", 0, 0, -0.35 + sway * 0.05);
+        rot(model, "hind_r", 0, 0, 0.35 - sway * 0.05);
+        rot(model, "shin_l", 0, 0, -0.45);
+        rot(model, "shin_r", 0, 0, 0.45);
       } else {
-        // Penzolamento dalla collottola: le zampe cadono lungo il corpo,
-        // non restano divaricate come se il cane fosse sorretto per la pancia.
-        rot(model, "front_l", 0, 0, -1.22 + sway * 0.07 - side * 0.10);
-        rot(model, "front_r", 0, 0, -1.12 - sway * 0.07 - side * 0.10);
-        rot(model, "fore_l", 0, 0, -0.20);
-        rot(model, "fore_r", 0, 0, -0.30);
-        rot(model, "hind_l", 0, 0, -1.36 + sway * 0.06 + side * 0.08);
-        rot(model, "hind_r", 0, 0, -1.46 - sway * 0.06 + side * 0.08);
-        rot(model, "shin_l", 0, 0, 0.22);
-        rot(model, "shin_r", 0, 0, 0.16);
+        const reach = grab ? 0.18 : (isLift ? 0.30 : (isRise ? 0.42 : 0.24));
+        rot(model, "front_l", 0, 0, -0.30 - reach + sway * 0.04);
+        rot(model, "front_r", 0, 0, 0.30 + reach - sway * 0.04);
+        rot(model, "fore_l", 0, 0, -0.18);
+        rot(model, "fore_r", 0, 0, 0.18);
+        rot(model, "hind_l", 0, 0, -0.20 + sway * 0.05 + side * 0.06);
+        rot(model, "hind_r", 0, 0, 0.20 - sway * 0.05 + side * 0.06);
+        rot(model, "shin_l", 0, 0, 0.18);
+        rot(model, "shin_r", 0, 0, -0.18);
+        if (isRise) root.r[2] -= 0.18 * progress;
       }
       for (let i = 0; i < 4; i++) {
         if (B(model, "tail_" + i))
-          addRot(model, "tail_" + i, 0,
-            Math.sin(tt * (held ? 4.4 : 2.0) + i) *
-              (held && !cat ? 0.30 : 0.10),
-            (held ? -0.10 : -0.20) - i * 0.045 + side * 0.06);
+          addRot(model, "tail_" + i, 0, sway * 0.08, -0.10 - i * 0.03);
       }
     } else if (action === "sleep" || s.sleeping) {
-      root.p[1] = -0.43;
+      root.p = [0, 0.47, 0];
+      root.r = [0, baseYaw, -1.34];
+      rot(model, "head", 0, 0, -1.25);
       rot(model, "spine", 0, 0, 0.08);
-      rot(model, "head", 0, 0, -0.48);
-      for (const name of legNames) {
-        rot(model, name, 0, 0, name.startsWith("front") ? 0.86 : -0.58);
-        const lowerName = name.replace("front", "fore").replace("hind", "shin");
-        rot(model, lowerName, 0, 0, -1.25);
-      }
+      legNames.forEach((name, i) => {
+        rot(model, name, 0, 0, 1.36 + (i < 2 ? 0.16 : -0.10));
+        rot(model, lowerNames[name], 0, 0, -0.95);
+        rot(model, pawNames[name], 0, 0, 0.35);
+      });
       for (let i = 0; i < 4; i++) {
-        if (B(model, "tail_" + i)) rot(model, "tail_" + i, 0, 0, -0.20 - i * 0.10);
+        if (B(model, "tail_" + i)) rot(model, "tail_" + i, 0, 0, -0.55 - i * 0.12);
       }
       doBlink(model, 0, 4.49);
-    } else if (action === "groom") {
-      // Si lecca davvero una zampa e poi l'altra: gesto di pulizia, non
-      // una posa accucciata simile al sonno.
-      const lick = Math.sin(tt * 5.4);
-      const leftPaw = lick >= 0;
-      root.p[1] = -0.07;
-      rot(model, "head", 0.18, leftPaw ? 0.30 : -0.30, -0.66);
-      rot(model, "front_l", 0, 0, leftPaw ? -1.72 : -0.16);
-      rot(model, "fore_l", 0, 0, leftPaw ? -1.12 : -0.10);
-      rot(model, "front_r", 0, 0, leftPaw ? 0.10 : -1.72);
-      rot(model, "fore_r", 0, 0, leftPaw ? -0.10 : -1.12);
-      rot(model, "hind_l", 0, 0, -0.24);
-      rot(model, "hind_r", 0, 0, -0.18);
-      if (!cat) for (let i = 0; i < 4; i++)
-        if (B(model, "tail_" + i)) addRot(model, "tail_" + i, 0, Math.sin(tt * 7) * 0.20, 0);
     } else if (action === "dance") {
-      root.r[1] = baseYaw + Math.sin(tt * 3.4) * 0.68;
-      root.p[1] = Math.abs(Math.sin(tt * 5.0)) * 0.25;
-      root.r[2] = Math.sin(tt * 5.0) * 0.13;
-      rot(model, "front_l", 0, 0, 0.82 + Math.sin(tt * 5.0) * 0.42);
-      rot(model, "front_r", 0, 0, 0.82 - Math.sin(tt * 5.0) * 0.42);
-      rot(model, "fore_l", 0, 0, -0.48);
-      rot(model, "fore_r", 0, 0, -0.48);
-      rot(model, "head", 0, 0, Math.sin(tt * 5.0) * 0.22);
-      if (!cat) for (let i = 0; i < 4; i++)
-        if (B(model, "tail_" + i)) addRot(model, "tail_" + i, 0, Math.sin(tt * 12) * 0.48, 0);
+      root.r = [0, baseYaw + Math.sin(tt * 2.8) * 0.42, Math.sin(tt * 5.0) * 0.09];
+      root.p = [0, Math.abs(Math.sin(tt * 5.0)) * 0.22, 0];
+      rot(model, "front_l", 0, 0, -2.35 + Math.sin(tt * 5.0) * 0.30);
+      rot(model, "front_r", 0, 0, 2.35 - Math.sin(tt * 5.0) * 0.30);
+      rot(model, "fore_l", 0, 0, -0.35);
+      rot(model, "fore_r", 0, 0, 0.35);
+      rot(model, "head", 0, 0, Math.sin(tt * 5.0) * 0.14);
+    } else if (action === "jump" || action === "rear") {
+      root.p = [0, 0.18 + Math.abs(Math.sin(tt * 4.0)) * 0.20, 0];
+      root.r = [0, baseYaw, -0.10];
+      rot(model, "front_l", 0, 0, -2.30);
+      rot(model, "front_r", 0, 0, 2.30);
+      rot(model, "fore_l", 0, 0, -0.45);
+      rot(model, "fore_r", 0, 0, 0.45);
+      rot(model, "head", 0, gaze * 0.20, -0.14);
+    } else if (action === "groom") {
+      const wash = Math.sin(tt * 5.4);
+      const left = wash >= 0;
+      root.p = [0, -0.08, 0];
+      rot(model, "head", 0.12, left ? 0.28 : -0.28, -0.55);
+      rot(model, "front_l", 0, 0, left ? -2.05 + wash * 0.12 : -0.15);
+      rot(model, "fore_l", 0, 0, left ? -0.70 : 0);
+      rot(model, "front_r", 0, 0, left ? 0.15 : 2.05 + wash * 0.12);
+      rot(model, "fore_r", 0, 0, left ? 0 : 0.70);
+      rot(model, "hind_l", 0, 0, -0.18);
+      rot(model, "hind_r", 0, 0, 0.18);
     } else if (action === "play") {
       const pounce = Math.abs(Math.sin(tt * 5.8));
-      root.p[1] = pounce * 0.26;
-      root.r[2] = -0.16 + pounce * 0.20;
-      rot(model, "front_l", 0, 0, -0.90 - pounce * 0.35);
-      rot(model, "front_r", 0, 0, -0.62 - pounce * 0.30);
-      rot(model, "fore_l", 0, 0, -0.70);
-      rot(model, "fore_r", 0, 0, -0.52);
-      rot(model, "hind_l", 0, 0, -0.42);
-      rot(model, "hind_r", 0, 0, -0.52);
-      rot(model, "head", 0, gaze * 0.25, 0.18);
-    } else if (action === "jump" || action === "rear") {
-      root.r[2] = -0.42;
-      root.p[1] = 0.20 + Math.abs(Math.sin(tt * 4.0)) * (s.jumping ? 0.22 : 0.14);
-      rot(model, "front_l", 0, 0, 0.98);
-      rot(model, "front_r", 0, 0, 0.85);
-      rot(model, "fore_l", 0, 0, -0.72);
-      rot(model, "fore_r", 0, 0, -0.60);
-      rot(model, "head", 0, 0, 0.28);
+      root.p = [0, pounce * 0.20, 0];
+      root.r = [0, baseYaw, -0.18 + pounce * 0.14];
+      rot(model, "front_l", 0, 0, -0.85 - pounce * 0.30);
+      rot(model, "front_r", 0, 0, 0.85 + pounce * 0.30);
+      rot(model, "fore_l", 0, 0, -0.65);
+      rot(model, "fore_r", 0, 0, 0.65);
+      rot(model, "head", 0, gaze * 0.20, 0.12);
     } else if (action === "think") {
-      rot(model, "head", 0.10, gaze * 0.30, 0.18);
-      addRot(model, "ear_l", 0, 0, cat ? 0.18 : 0.08);
+      rot(model, "head", 0.10, gaze * 0.28, 0.20);
+      addRot(model, "ear_l", 0, 0, cat ? 0.12 : 0.06);
+      rot(model, "front_l", 0, 0, -0.60);
       root.p[1] = -0.04;
+    } else if (s.sad) {
+      root.p[1] = -0.09;
+      rot(model, "spine", 0, 0, 0.10);
+      rot(model, "head", 0, gaze * 0.10, -0.48);
+      rot(model, "ear_l", 0, 0, cat ? -0.30 : -0.55);
+      rot(model, "ear_r", 0, 0, cat ? 0.30 : 0.55);
+      rot(model, "front_l", 0, 0, -0.12);
+      rot(model, "front_r", 0, 0, 0.12);
+      for (let i = 0; i < 4; i++) {
+        if (B(model, "tail_" + i)) addRot(model, "tail_" + i, 0, 0, -0.18 - i * 0.04);
+      }
     } else if (s.happy || s.reacting) {
-      root.p[1] += Math.abs(Math.sin(tt * 6.0)) * (cat ? 0.055 : 0.085);
-      rot(model, "head", 0, 0, 0.10);
-      if (!cat) for (let i = 0; i < 4; i++)
-        if (B(model, "tail_" + i)) addRot(model, "tail_" + i, 0, Math.sin(tt * 13) * 0.42, 0);
+      root.p[1] += Math.abs(Math.sin(tt * 6.0)) * 0.10;
+      rot(model, "front_l", 0, 0, -0.75);
+      rot(model, "front_r", 0, 0, 0.75);
+      rot(model, "head", 0, gaze * 0.18, 0.08);
     }
     if (s.angry) {
-      root.p[1] = -0.06;
-      rot(model, "head", 0, 0, -0.24);
-      addRot(model, "ear_l", 0, 0, cat ? -0.48 : -0.20);
-      addRot(model, "ear_r", 0, 0, cat ? 0.48 : 0.20);
-      for (let i = 0; i < 4; i++)
-        if (B(model, "tail_" + i)) addRot(model, "tail_" + i, 0, Math.sin(tt * 16) * 0.35, 0.16);
-      if (cat && !lift) {
-        // La tavola originale della rabbia è impennata: lo scheletro la
-        // segue, così la pelle non viene stirata su una posa diversa.
-        root.r[2] = 0.48;
-        root.p[1] += 0.14;
-        rot(model, "front_l", 0, 0, -0.92);
-        rot(model, "front_r", 0, 0, -0.78);
-        rot(model, "fore_l", 0, 0, -0.86);
-        rot(model, "fore_r", 0, 0, -0.72);
-        rot(model, "hind_l", 0, 0, -0.20);
-        rot(model, "hind_r", 0, 0, -0.28);
-        rot(model, "shin_l", 0, 0, -0.18);
-        rot(model, "shin_r", 0, 0, -0.24);
+      root.p[1] -= 0.04;
+      rot(model, "head", 0, 0, -0.26);
+      rot(model, "ear_l", 0, 0, cat ? -0.46 : -0.60);
+      rot(model, "ear_r", 0, 0, cat ? 0.46 : 0.60);
+      rot(model, "front_l", 0, 0, -1.25);
+      rot(model, "front_r", 0, 0, 1.25);
+      addRot(model, "spine", 0, 0, Math.sin(tt * 16) * 0.05);
+      for (let i = 0; i < 4; i++) {
+        if (B(model, "tail_" + i))
+          addRot(model, "tail_" + i, 0, Math.sin(tt * 16 + i) * 0.28, 0);
       }
     }
     if (s.turning && !lift) {
@@ -1062,8 +1009,8 @@ const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare 
      non ci sono tavole appoggiate a cubi/sfere né solidi senza pelle. */
   const ASSET_DATA = global.PENNY_RIG3D_ASSET_DATA || {};
   const ASSET_CACHE = {};
-  const CAMERA_EYE = [6.5, 2.4, 0.0];
-  const CAMERA_TARGET = [0, 1.2, 0];
+  const CAMERA_EYE = [6.4, 2.55, 2.0];
+  const CAMERA_TARGET = [0.12, 1.25, 0];
 
   function textureBasesFor(options) {
     const found = [];
@@ -1100,7 +1047,7 @@ const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare 
   }
 
   function rigidInverse(m) {
-    // Le ossa non hanno scale non uniformi: inversa rigida stabile.
+    // In bind pose la scala è unitaria: inversa rigida stabile.
     return [
       m[0], m[4], m[8], 0,
       m[1], m[5], m[9], 0,
@@ -1165,8 +1112,9 @@ const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare 
     const boneWeights = byteArray(n * 4);
     const frontIndices = shortArray(header.front_triangles * 3);
     const backIndices = shortArray(header.back_triangles * 3);
+    const colors = header.vertex_colors ? floatArray(n * 3) : null;
     return { header, positions, normals, uvs, boneIndices, boneWeights,
-             frontIndices, backIndices };
+             frontIndices, backIndices, colors };
   }
 
   function getAsset(who, state) {
@@ -1275,38 +1223,33 @@ const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare 
     }
     const width = Math.max(0.001, maxx - minx);
     const height = Math.max(0.001, maxy - miny);
-    let scale = Math.min(1, (2 * (w - 18) / w) / width,
-                            (2 * (h - 18) / h) / height);
-    if (lifted && worlds.scruff) {
-      const m = worlds.scruff;
-      const x = m[12], y = m[13], z = m[14];
-      const gx = (vp[0] * x + vp[4] * y + vp[8] * z + vp[12]) /
-                 (vp[3] * x + vp[7] * y + vp[11] * z + vp[15]);
-      const gy = (vp[1] * x + vp[5] * y + vp[9] * z + vp[13]) /
-                 (vp[3] * x + vp[7] * y + vp[11] * z + vp[15]);
-      const halfSpan = Math.max(0.001, gx - minx, maxx - gx);
-      const below = Math.max(0.001, gy - miny);
-      const above = Math.max(0.001, maxy - gy);
-      scale = Math.min(scale, (w - 18) / (w * halfSpan),
-        2 * (h - 20) / (h * below), 20 / (h * above));
-      return { center: [gx, gy], offset: [0, 1 - 2 * 12 / h], scale };
-    }
+    const scale = Math.min(1, (2 * (w - 20) / w) / width,
+                              (2 * (h - 22) / h) / height);
     if (lifted || falling) {
+      // L'inquadratura contiene SEMPRE l'intero volume. Il vecchio aggancio
+      // alla collottola portava la presa in alto e rimpiccioliva o tagliava
+      // il resto del corpo: durante risalita e penzolamento sparivano testa,
+      // zampe e coda. Ora la presa resta naturale e il peluche è intero.
       return { center: [(minx + maxx) * 0.5, (miny + maxy) * 0.5],
                offset: [0, 0], scale };
     }
-    return { center: [(minx + maxx) * 0.5, ground[1]],
+    // Ancoriamo il punto più basso reale, non l'origine del mondo: piccole
+    // rotazioni di zampe e respirazione non devono spingere i piedi fuori
+    // dal canvas. Il personaggio resta intero in ogni posa.
+    return { center: [(minx + maxx) * 0.5, miny],
              offset: [0, desiredY], scale };
   }
 
   const VERTEX_SHADER = [
     "attribute vec3 aPosition; attribute vec3 aNormal; attribute vec2 aUV;",
+    "attribute vec3 aColor;",
     "uniform mat4 uViewProj; uniform vec2 uCenter; uniform vec2 uOffset;",
     "uniform float uScale; uniform vec4 uUVRect;",
     "varying vec3 vNormal; varying vec3 vWorld; varying vec2 vUV;",
+    "varying vec3 vColor;",
     "void main(){",
     " vec4 w = vec4(aPosition,1.0);",
-    " vWorld = aPosition; vNormal = aNormal;",
+    " vWorld = aPosition; vNormal = aNormal; vColor = aColor;",
     " vUV = vec2(uUVRect.x + aUV.x*uUVRect.z,",
     "   1.0-uUVRect.y-uUVRect.w+aUV.y*uUVRect.w);",
     " vec4 clip = uViewProj*w;",
@@ -1317,7 +1260,9 @@ const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare 
     "precision mediump float; uniform sampler2D uTexture;",
     "uniform vec3 uEye; uniform float uTexStrength;",
     "uniform float uTint; uniform float uFur; uniform float uAngry;",
+    "uniform float uVertexColors;",
     "varying vec3 vNormal; varying vec3 vWorld; varying vec2 vUV;",
+    "varying vec3 vColor;",
     "void main(){",
     " vec4 texel = texture2D(uTexture,vUV);",
     " if(texel.a < 0.45) discard;",
@@ -1327,14 +1272,14 @@ const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare 
     " float diff = max(dot(n,lightDir),0.0);",
     " float hemi = 0.5+0.5*n.y;",
     " float rim = pow(1.0-max(dot(n,viewDir),0.0),2.4);",
-    " float strand = sin(vWorld.x*173.0+sin(vWorld.y*91.0))*",
-    "   sin(vWorld.z*149.0+vWorld.y*37.0);",
-    " vec3 albedo = texel.rgb*uTexStrength;",
+    " float strand = sin(vWorld.x*31.0+sin(vWorld.y*17.0))*",
+    "   sin(vWorld.z*27.0+vWorld.y*13.0);",
+    " vec3 albedo = mix(texel.rgb*uTexStrength, vColor, uVertexColors);",
     " vec3 col = albedo*(0.62+0.38*diff+0.10*hemi);",
     " col = mix(col, col*vec3(1.18,0.54,0.44)+vec3(0.10,0.0,0.0),",
     "   clamp(uAngry,0.0,1.0)*0.52);",
-    " col *= 1.0+strand*0.035*uFur;",
-    " col += rim*0.10*vec3(1.0,0.92,0.82)*uFur;",
+    " col *= 1.0+strand*0.010*uFur;",
+    " col += rim*0.055*vec3(1.0,0.92,0.82)*uFur;",
     " float spec = pow(max(dot(reflect(-lightDir,n),viewDir),0.0),32.0);",
     " col += spec*0.10;",
     " gl_FragColor = vec4(col,1.0); }"
@@ -1432,6 +1377,8 @@ const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare 
         pos: gl.getAttribLocation(program, "aPosition"),
         norm: gl.getAttribLocation(program, "aNormal"),
         uv: gl.getAttribLocation(program, "aUV"),
+        color: gl.getAttribLocation(program, "aColor"),
+        vertexColors: gl.getUniformLocation(program, "uVertexColors"),
         vp: gl.getUniformLocation(program, "uViewProj"),
         eye: gl.getUniformLocation(program, "uEye"),
         center: gl.getUniformLocation(program, "uCenter"),
@@ -1447,6 +1394,7 @@ const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare 
       gl.enableVertexAttribArray(this.loc.pos);
       gl.enableVertexAttribArray(this.loc.norm);
       gl.enableVertexAttribArray(this.loc.uv);
+      gl.enableVertexAttribArray(this.loc.color);
       gl.uniform1i(this.loc.texture, 0);
       return program;
     }
@@ -1489,6 +1437,7 @@ const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare 
         pos: make(new Float32Array(asset.header.vertices * 3), gl.ARRAY_BUFFER),
         norm: make(new Float32Array(asset.header.vertices * 3), gl.ARRAY_BUFFER),
         uv: make(asset.uvs, gl.ARRAY_BUFFER),
+        color: asset.colors ? make(asset.colors, gl.ARRAY_BUFFER) : null,
         front: make(asset.frontIndices, gl.ELEMENT_ARRAY_BUFFER),
         back: make(asset.backIndices, gl.ELEMENT_ARRAY_BUFFER),
         frontCount: asset.frontIndices.length,
@@ -1527,6 +1476,13 @@ const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare 
       gl.vertexAttribPointer(this.loc.norm, 3, gl.FLOAT, false, 0, 0);
       gl.bindBuffer(gl.ARRAY_BUFFER, mesh.uv);
       gl.vertexAttribPointer(this.loc.uv, 2, gl.FLOAT, false, 0, 0);
+      gl.uniform1f(this.loc.vertexColors, asset.colors ? 1 : 0);
+      if (mesh.color) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, mesh.color);
+        gl.vertexAttribPointer(this.loc.color, 3, gl.FLOAT, false, 0, 0);
+      } else {
+        gl.vertexAttrib3f(this.loc.color, 1, 1, 1);
+      }
       gl.uniform4fv(this.loc.uvRect, new Float32Array([0, 0, 1, 1]));
       gl.uniform1f(this.loc.fur, this.who === "penny" ? 0.35 : 1.0);
       gl.uniform1f(this.loc.tint, 0);
@@ -1687,7 +1643,7 @@ const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare 
       return screenFrame(positions, worlds, vp, w, h, lifted, falling);
     }
     _raster(image, positions, normals, uvs, faces, texture, frame, vp, w, h,
-            zbuffer, eye) {
+            zbuffer, eye, colors) {
       const data = image.data;
       const tw = texture.width, th = texture.height, tex = texture.data;
       const focal = (h * 0.5) / Math.tan(32 * Math.PI / 180 / 2);
@@ -1728,15 +1684,23 @@ const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare 
             const z = wa * a[2] + wb * b[2] + wc * c[2];
             const zi = y * w + x;
             if (z <= zbuffer[zi]) continue;
-            const u = wa * uvs[ia / 3 * 2] + wb * uvs[ib / 3 * 2] +
-                      wc * uvs[ic / 3 * 2];
-            const v = wa * uvs[ia / 3 * 2 + 1] + wb * uvs[ib / 3 * 2 + 1] +
-                      wc * uvs[ic / 3 * 2 + 1];
-            const tx = Math.max(0, Math.min(tw - 1, Math.floor(u * (tw - 1))));
-            const ty = Math.max(0, Math.min(th - 1,
-                                Math.floor((1 - v) * (th - 1))));
-            const ti = (ty * tw + tx) * 4;
-            if (tex[ti + 3] < 115) continue;
+            let cr, cg, cb;
+            if (colors) {
+              cr = wa * colors[ia] + wb * colors[ib] + wc * colors[ic];
+              cg = wa * colors[ia + 1] + wb * colors[ib + 1] + wc * colors[ic + 1];
+              cb = wa * colors[ia + 2] + wb * colors[ib + 2] + wc * colors[ic + 2];
+            } else {
+              const u = wa * uvs[ia / 3 * 2] + wb * uvs[ib / 3 * 2] +
+                        wc * uvs[ic / 3 * 2];
+              const v = wa * uvs[ia / 3 * 2 + 1] + wb * uvs[ib / 3 * 2 + 1] +
+                        wc * uvs[ic / 3 * 2 + 1];
+              const tx = Math.max(0, Math.min(tw - 1, Math.floor(u * (tw - 1))));
+              const ty = Math.max(0, Math.min(th - 1,
+                                  Math.floor((1 - v) * (th - 1))));
+              const ti = (ty * tw + tx) * 4;
+              if (tex[ti + 3] < 115) continue;
+              cr = tex[ti] / 255; cg = tex[ti + 1] / 255; cb = tex[ti + 2] / 255;
+            }
             const nx = wa * normals[ia] + wb * normals[ib] + wc * normals[ic];
             const ny = wa * normals[ia + 1] + wb * normals[ib + 1] +
                        wc * normals[ic + 1];
@@ -1747,9 +1711,9 @@ const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare 
             const shade = 0.70 + 0.30 * diffuse;
             zbuffer[zi] = z;
             const di = zi * 4;
-            data[di] = Math.min(255, tex[ti] * shade);
-            data[di + 1] = Math.min(255, tex[ti + 1] * shade);
-            data[di + 2] = Math.min(255, tex[ti + 2] * shade);
+            data[di] = Math.min(255, cr * 255 * shade);
+            data[di + 1] = Math.min(255, cg * 255 * shade);
+            data[di + 2] = Math.min(255, cb * 255 * shade);
             data[di + 3] = 255;
           }
         }
@@ -1781,9 +1745,11 @@ const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare 
       const zbuffer = new Float32Array(w * h);
       zbuffer.fill(-1e9);
       this._raster(image, positions, this._normals, asset.uvs,
-        asset.frontIndices, front, frame, vp, w, h, zbuffer, CAMERA_EYE);
+        asset.frontIndices, front, frame, vp, w, h, zbuffer, CAMERA_EYE,
+        asset.colors);
       this._raster(image, positions, this._normals, asset.uvs,
-        asset.backIndices, back, frame, vp, w, h, zbuffer, CAMERA_EYE);
+        asset.backIndices, back, frame, vp, w, h, zbuffer, CAMERA_EYE,
+        asset.colors);
       if (this.ctx.putImageData) this.ctx.putImageData(image, 0, 0);
       if (state.angry && this.ctx.save && this.ctx.fillRect) {
         this.ctx.save();
@@ -1898,6 +1864,7 @@ const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare 
     SoftRenderer,
     parseP3D,
     getAsset,
+    skinAsset,
     matrices: { mIdentity, mMultiply, mCompose, mPerspective, mLookAt },
     shapes: { sphere: makeSphere, cylinder: makeCylinder }
   };

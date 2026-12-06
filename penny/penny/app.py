@@ -759,7 +759,7 @@ class PetWindow(QWidget):
             "talking": "happy",
             "thinking": "think",
             "sleep": "sleep",
-            "sad": "think",
+            "sad": "sad",
             "dizzy": "think",
         }.get(name, "idle")
         override = getattr(self.pet, "_override", None)
@@ -798,6 +798,7 @@ class PetWindow(QWidget):
             "sleeping": bool(self.brain.sleeping),
             "happy": name in ("happy", "wave", "talking"),
             "reacting": name in ("happy", "wave", "talking"),
+            "sad": name == "sad",
             "angry": name == "dizzy",
             "lean": math.radians(tilt),
             "reduced": motion_is_reduced(),

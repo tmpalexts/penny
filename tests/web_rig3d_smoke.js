@@ -58,44 +58,60 @@ for (const who of ["nina", "buddy", "penny"]) {
     const worlds = renderer._worldMatrices();
     const vp = context.PennyRig3D.matrices.mMultiply(
       context.PennyRig3D.matrices.mPerspective(32 * Math.PI / 180, 190 / 210, 0.1, 30),
-      context.PennyRig3D.matrices.mLookAt([3.4, 2.5, 6.3], [0, 1.2, 0], [0, 1, 0]));
-    const gripFrame = renderer._screenFrame(worlds, vp, 190, 210, true, false);
-    if (Math.abs(gripFrame.offset[1] - (1 - 24 / 210)) > 1e-6) {
-      throw new Error(`${who}: la presa non resta sul punto della collottola`);
+      context.PennyRig3D.matrices.mLookAt([4.8, 2.6, 4.8], [0.12, 1.25, 0], [0, 1, 0]));
+    const state = { time: 1050, yaw: -0.25, lifting: true, lift_pose: "dangle",
+                    lift_progress: 1 };
+    const frame = renderer._screenFrame(worlds, vp, 190, 210, true, false);
+    if (!frame.center.every(Number.isFinite) || !Number.isFinite(frame.scale) ||
+        frame.scale <= 0 || frame.scale > 1) {
+      throw new Error(`${who}: inquadratura del sollevamento non valida`);
     }
-    if (gripFrame.scale < 0.72) {
-      throw new Error(`${who}: sollevamento troppo rimpicciolito (${gripFrame.scale})`);
+    if (Math.abs(frame.offset[0]) > 1e-6 || Math.abs(frame.offset[1]) > 1e-6) {
+      throw new Error(`${who}: il sollevamento deve contenere tutto il corpo`);
     }
-    const grip = renderer._clip(vp, [worlds.scruff[12], worlds.scruff[13],
-                                     worlds.scruff[14]]);
-    if (Math.abs(gripFrame.center[0] - grip[0] / grip[3]) > 1e-6 ||
-        Math.abs(gripFrame.center[1] - grip[1] / grip[3]) > 1e-6) {
-      throw new Error(`${who}: inquadratura non ancorata alla collottola`);
+    const asset = context.PennyRig3D.getAsset(who, "dangle");
+    const positions = context.PennyRig3D.skinAsset(renderer, asset, worlds);
+    let minx = Infinity, maxx = -Infinity, miny = Infinity, maxy = -Infinity;
+    for (let i = 0; i < positions.length; i += 3) {
+      const x = positions[i], y = positions[i + 1], z = positions[i + 2];
+      const cx = vp[0] * x + vp[4] * y + vp[8] * z + vp[12];
+      const cy = vp[1] * x + vp[5] * y + vp[9] * z + vp[13];
+      const cw = vp[3] * x + vp[7] * y + vp[11] * z + vp[15];
+      if (cw <= 0.02) continue;
+      const nx = (cx / cw - frame.center[0]) * frame.scale + frame.offset[0];
+      const ny = (cy / cw - frame.center[1]) * frame.scale + frame.offset[1];
+      minx = Math.min(minx, nx); maxx = Math.max(maxx, nx);
+      miny = Math.min(miny, ny); maxy = Math.max(maxy, ny);
+    }
+    if (minx < -1.01 || maxx > 1.01 || miny < -1.01 || maxy > 1.01) {
+      throw new Error(`${who}: modello tagliato nel sollevamento ` +
+        `(${minx}, ${miny})-(${maxx}, ${maxy})`);
     }
   }
-  // Le pelli complete degli originali coprono il modello nelle pose in cui
-  // prima riappariva il solido "nudo": sollevamento e rabbia.
+  // Tutti gli stati usano la stessa mesh chiusa e il materiale procedurale.
   const skinStates = [
     ["dangle", { time: 1050, yaw: -0.25, lifting: true, lift_pose: "dangle",
-       lift_progress: 1 }, `${who}_dangle`],
-    ["angry", { time: 1200, yaw: -0.25, action: "think", angry: true },
-     who === "buddy" ? "buddy_sad" :
-       (who === "nina" ? "nina_rear" : "penny_sad")],
-    ["base", { time: 0, yaw: -0.25, action: "idle" }, `${who}_idle`]
+       lift_progress: 1 }],
+    ["angry", { time: 1200, yaw: -0.25, action: "think", angry: true }],
+    ["base", { time: 0, yaw: -0.25, action: "idle" }]
   ];
-  for (const [stateName, skinState, expected] of skinStates) {
-    if (!renderer.render(skinState)) throw new Error(`${who}: skin non resa`);
+  for (const [stateName, skinState] of skinStates) {
+    if (!renderer.render(skinState)) throw new Error(`${who}: modello non reso`);
     const asset = context.PennyRig3D.getAsset(who, stateName);
-    if (!asset || asset.header.front_texture !== expected) {
-      throw new Error(`${who}/${stateName}: attesa pelle ${expected}, trovata ` +
-                      `${asset && asset.header.front_texture}`);
+    if (!asset || asset.header.front_texture !== `plush_${who}` ||
+        asset.header.back_texture !== `plush_${who}`) {
+      throw new Error(`${who}/${stateName}: materiale peluche non applicato`);
     }
-    if (!asset.header.back_texture || asset.header.vertices < 500 ||
+    if (asset.header.kind !== "continuous_plush_mesh" ||
+        asset.header.material !== "vertex_color" ||
+        asset.header.vertex_colors !== true ||
+        asset.header.vertices < 800 ||
+        !asset.colors || asset.colors.length !== asset.header.vertices * 3 ||
         !asset.frontIndices.length || !asset.backIndices.length) {
       throw new Error(`${who}/${stateName}: mesh continua incompleta`);
     }
     if (!renderer.isReady(skinState)) {
-      throw new Error(`${who}/${stateName}: texture non pronte`);
+      throw new Error(`${who}/${stateName}: materiale non pronto`);
     }
   }
   const loaded = Object.values(renderer.textureCache || {})

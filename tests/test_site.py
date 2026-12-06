@@ -163,34 +163,18 @@ class SiteTests(unittest.TestCase):
         self.assertNotIn("perspective(700px) rotateY", self.index)
         self.assertNotIn("/*__RIG3D_MODEL__*/", self.index)
 
-    def test_texture_originale_e_collottola(self):
+    def test_materiale_3d_continuo_e_collottola(self):
+        for name in ("plush_buddy", "plush_nina", "plush_penny"):
+            self.assertTrue((DOCS / "assets" / "textures" / f"{name}.png").exists(), name)
+        # Le vecchie pelli 2D per osso non fanno più parte del sito.
         for name in (
-            "rig_buddy_body",
-            "rig_buddy_head",
-            "rig_buddy_ear",
-            "rig_buddy_leg_fu",
-            "rig_buddy_leg_fl",
-            "rig_buddy_leg_hu",
-            "rig_buddy_leg_hl",
-            "rig_buddy_tail_base",
-            "rig_buddy_tail_tip",
-            "rig_nina_body",
             "rig_nina_head",
-            "penny_idle",
-            "buddy_idle",
-            "buddy_dangle",
-            "buddy_dangle_back",
-            "buddy_sad",
-            "buddy_blink_aligned",
+            "rig_buddy_head",
             "nina_idle",
             "nina_dangle",
-            "nina_dangle_back",
-            "nina_rear",
-            "nina_blink_aligned",
-            "penny_dangle_back",
-            "penny_blink_aligned",
+            "penny_idle",
         ):
-            self.assertTrue((DOCS / "assets" / "textures" / f"{name}.png").exists(), name)
+            self.assertFalse((DOCS / "assets" / "textures" / f"{name}.png").exists(), name)
         self.assertIn('const RIG_TEXTURE_BASE = "assets/textures";', self.index)
         self.assertIn("uUVRect", self.index)
         self.assertIn("uTexStrength", self.index)
@@ -205,23 +189,13 @@ class SiteTests(unittest.TestCase):
         self.assertIn("scruff", self.index)
         self.assertIn(" Presa per la collottola", self.index)
 
-        # Ogni stato usa una mesh continua UV e le pelli originali previste:
-        # il bundle è verificato nei dati, non soltanto nel nome del file.
+        # Ogni stato usa la stessa mesh chiusa, non una tavola ritagliata.
         bundle = (DOCS / "rig3d_assets.js").read_text(encoding="utf-8")
         payload = json.loads(
             re.search(r"window\.PENNY_RIG3D_ASSET_DATA = (\{.*\});", bundle).group(1)
         )
-        expected = {
-            "buddy": {"base": "buddy_idle", "dangle": "buddy_dangle", "angry": "buddy_sad"},
-            "nina": {"base": "nina_idle", "dangle": "nina_dangle", "angry": "nina_rear"},
-            "penny": {
-                "base": "penny_idle",
-                "dangle": "penny_dangle",
-                "angry": "penny_sad",
-            },
-        }
-        for who, states in expected.items():
-            for state, front in states.items():
+        for who in ("buddy", "nina", "penny"):
+            for state in ("base", "dangle", "angry"):
                 key = f"{who}_{state}"
                 self.assertIn(key, payload)
                 raw = base64.b64decode(payload[key])
@@ -230,23 +204,25 @@ class SiteTests(unittest.TestCase):
                 header = json.loads(raw[8 : 8 + header_len].decode("utf-8"))
                 self.assertEqual(header["who"], who)
                 self.assertEqual(header["state"], state)
-                self.assertEqual(header["front_texture"], front)
-                self.assertTrue(header["back_texture"].endswith("_back"))
-                self.assertGreater(header["vertices"], 1500)
-                self.assertGreater(header["front_triangles"], 1000)
-                self.assertGreater(header["back_triangles"], 1000)
+                self.assertEqual(header["kind"], "continuous_plush_mesh")
+                self.assertEqual(header["material"], "vertex_color")
+                self.assertTrue(header["vertex_colors"])
+                self.assertEqual(header["front_texture"], f"plush_{who}")
+                self.assertEqual(header["back_texture"], f"plush_{who}")
+                self.assertIsNone(header["blink_texture"])
+                self.assertGreater(header["vertices"], 800)
+                self.assertGreater(header["front_triangles"], 500)
+                self.assertGreater(header["back_triangles"], 500)
                 self.assertIn("head", header["bones"])
                 if who != "penny":
                     self.assertIn("scruff", header["bones"])
-                if state == "base":
-                    self.assertTrue(header["blink_texture"].endswith("_blink_aligned"))
 
-        # Le pose non devono riscrivere le tavole originali del sollevamento.
-        build_poses = (ROOT / "tools" / "build_poses.py").read_text(encoding="utf-8")
-        self.assertIn('originali = {("buddy", "dangle"), ("nina", "dangle")}', build_poses)
-        self.assertIn('rot(model, "ear_l", 0, 0, 2.20)', self.index)
-        self.assertIn('rot(model, "ear_r", 0, 0, -2.20)', self.index)
-        self.assertIn('B(model, "head").p[1] = -0.55', self.index)
+        build = (ROOT / "tools" / "build_plush3d.py").read_text(encoding="utf-8")
+        self.assertIn("measure.marching_cubes", build)
+        self.assertIn("skin_weights", build)
+        self.assertNotIn(
+            "tavole ritagliate, collage", build.replace("Niente tavole ritagliate, collage", "")
+        )
 
     def test_azioni_visibili_e_segui_che_salta(self):
         self.assertIn('id="followBtn"', self.index)

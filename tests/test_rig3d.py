@@ -87,13 +87,11 @@ class Rig3DModelTests(unittest.TestCase):
             ]
             root = transform_point(worlds["root"], (0, 0, 0))
             self.assertGreater(head[1] - root[1], 0.9)
-            self.assertGreater(model.root.r[2], 1.2)
-            self.assertGreater(scruff[1], head[1])
-            self.assertGreater(model.bones["ear_l"].r[2], 1.0)
-            self.assertLess(model.bones["ear_r"].r[2], -1.0)
-            self.assertLess(model.bones["head"].p[1], -0.4)
-            self.assertLess(model.bones["ear_l"].p[1], 0.2)
-            self.assertLess(model.bones["ear_r"].p[1], 0.2)
+            self.assertGreater(head[1], scruff[1])
+            self.assertLess(abs(model.root.r[2]), 0.5)
+            self.assertLess(model.bones["ear_l"].r[2], 0)
+            self.assertGreater(model.bones["ear_r"].r[2], 0)
+            self.assertLess(model.bones["head"].r[2], -0.3)
             self.assertTrue(all(p[1] < scruff[1] for p in paws))
             dangle = {n: b.r for n, b in model.bones.items()}
             model.apply(
@@ -109,11 +107,11 @@ class Rig3DModelTests(unittest.TestCase):
             )
             held = {n: b.r for n, b in model.bones.items()}
             self.assertNotEqual(dangle, held)
-            self.assertLess(model.root.r[2], 1.0)
+            self.assertLess(abs(model.root.r[2]), 0.5)
             model.apply(
                 {"time": 1200, "yaw": -0.25, "lifting": True, "lift_pose": "fall", "falling": True}
             )
-            self.assertLess(model.root.r[2], 0.3)
+            self.assertLess(abs(model.root.r[2]), 0.3)
             model.apply(
                 {
                     "time": 1200,
@@ -123,7 +121,7 @@ class Rig3DModelTests(unittest.TestCase):
                     "lift_progress": 0.6,
                 }
             )
-            self.assertGreater(model.root.r[2], 0.7)
+            self.assertNotEqual(dangle, {n: b.r for n, b in model.bones.items()})
             rise = {n: b.r for n, b in model.bones.items()}
             model.apply(
                 {

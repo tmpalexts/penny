@@ -101,6 +101,7 @@ class Bone:
     bind_p: Vec3 = field(default_factory=tuple)  # type: ignore[assignment]
     bind_r: Vec3 = field(default_factory=tuple)  # type: ignore[assignment]
     bind_scale: Optional[Vec3] = None
+    pose_scale: Vec3 = (1.0, 1.0, 1.0)
     children: List[str] = field(default_factory=list)
 
     def __post_init__(self):
@@ -176,6 +177,7 @@ class Model3D:
             b.p, b.r = b.bind_p, b.bind_r
             b.ms = b.bind_scale or (1, 1, 1)
             b.moff = tuple(b.offset)
+            b.pose_scale = (1.0, 1.0, 1.0)
 
     @staticmethod
     def blink(t: float, offset: float = 0.0) -> float:
@@ -188,11 +190,11 @@ class Model3D:
         v = self.blink(t, offset)
         for side in ("l", "r"):
             eye = self.b("eye_" + side)
-            if eye and eye.bind_scale:
-                eye.ms = (eye.bind_scale[0], eye.bind_scale[1] * v, eye.bind_scale[2])
+            if eye:
+                eye.pose_scale = (1.0, v, 1.0)
             pupil = self.b("pupil_" + side)
-            if pupil and pupil.bind_scale:
-                pupil.ms = (pupil.bind_scale[0], pupil.bind_scale[1] * v, pupil.bind_scale[2])
+            if pupil:
+                pupil.pose_scale = (1.0, v, 1.0)
 
     def apply(self, state: Optional[dict] = None) -> "Model3D":
         """Calcola una posa. Non tocca la grafica: è verificabile da sola."""
@@ -209,6 +211,10 @@ class Model3D:
         root = self.root
         root.r = (root.r[0], base_yaw, root.r[2])
         tt = 0.0 if reduced else t
+        if s.get("bind"):
+            root.r = (0.0, base_yaw, 0.0)
+            self.last_pose = {"rootY": 0.0, "yaw": base_yaw, "action": "bind", "lift": False}
+            return self
 
         if self.kind == "pen":
             self._pen_pose(s, tt, moving, lift, action, gaze, base_yaw)
@@ -324,232 +330,225 @@ class Model3D:
         elif action in ("groom", "think"):
             self.rot("head", 0.10, gaze * 0.25, -0.42 if action == "groom" else 0.18)
             self.add_rot("arm_l", z=-0.65)
+        elif s.get("sad"):
+            root.p = (root.p[0], -0.08, root.p[2])
+            self.rot("body", 0, 0, 0.16)
+            self.rot("head", 0, gaze * 0.10, -0.34)
+            self.rot("arm_l", 0.20, 0, -0.12)
+            self.rot("arm_r", 0.20, 0, 0.12)
+            self.rot("star", 0, 0, -0.35)
         elif s.get("happy") or s.get("reacting"):
             root.p = (root.p[0], root.p[1] + abs(math.sin(t * 6.0)) * 0.10, root.p[2])
             self.rot("arm_l", -0.6, 0, -0.70)
             self.rot("arm_r", -0.6, 0, 0.70)
 
     def _quadruped_pose(self, s, t, moving, speed, lift, action, gaze, base_yaw, cat):
+        """Peluche bipede: in riposo sta eretto, cammina a quattro zampe.
+
+        Lo scheletro è lo stesso per ogni posa: nessun cambio di immagine o
+        di sagoma. Le transizioni sono rotazioni continue di bacino, colonna,
+        testa e arti; la collottola resta un osso reale per il sollevamento.
+        """
         root = self.root
-        gait_rate = 8.2 if cat else 9.4
-        phase = t * gait_rate
-        gait = clamp(speed / 85.0, 0.25, 1.0) if moving else 0.0
-        bob = (
-            abs(math.sin(phase)) * (0.035 if cat else 0.065)
-            if moving
-            else math.sin(t * (1.7 if cat else 2.0)) * 0.018
-        )
-        root.p = (root.p[0], bob, root.p[2])
-        self.rot("spine", 0, 0, math.sin(phase) * 0.025 if moving else 0)
-        self.rot("chest", 0, 0, math.sin(phase + 0.7) * 0.035 if moving else 0)
-        self.rot(
-            "head",
-            0,
-            gaze * 0.20,
-            gaze * 0.045 + math.sin(t * (0.83 if cat else 1.1)) * (0.025 if cat else 0.018),
-        )
-        self.rot("ear_l", 0, 0, 0.10 if cat else 0.46)
-        self.rot("ear_r", 0, 0, -0.10 if cat else -0.46)
-
         names = ("front_l", "front_r", "hind_l", "hind_r")
-        offsets = (0, math.pi, math.pi * 0.5, math.pi * 1.5)
+        lowers = {
+            "front_l": "fore_l",
+            "front_r": "fore_r",
+            "hind_l": "shin_l",
+            "hind_r": "shin_r",
+        }
+        paws = {
+            "front_l": "front_l_paw",
+            "front_r": "front_r_paw",
+            "hind_l": "hind_l_paw",
+            "hind_r": "hind_r_paw",
+        }
+        root.r = (0.0, base_yaw, 0.0)
+        root.p = (0.0, math.sin(t * (1.7 if cat else 2.0)) * 0.012, 0.0)
+        self.rot(
+            "head", 0, gaze * 0.22, gaze * 0.035 + math.sin(t * (0.83 if cat else 1.1)) * 0.018
+        )
+        self.rot("ear_l", 0, 0, 0.08 if cat else 0.30)
+        self.rot("ear_r", 0, 0, -0.08 if cat else -0.30)
+        self.rot("spine", 0, 0, math.sin(t * 1.7) * 0.018)
+        self.rot("chest", 0, 0, math.sin(t * 1.7 + 0.7) * 0.015)
         for i, name in enumerate(names):
-            lower = name.replace("front", "fore").replace("hind", "shin")
-            wave = math.sin(phase + offsets[i])
-            swing = wave * (0.43 if cat else 0.52) * gait
-            self.rot(name, 0, 0, swing)
-            self.rot(lower, 0, 0, -max(0.0, -wave) * 0.62 * gait)
-            self.rot(name + "_paw", 0, 0, -swing * 0.45)
+            side = -1 if name.endswith("_l") else 1
+            self.rot(name, -side * 0.08, 0, side * 0.04)
+            self.rot(lowers[name], 0, 0, 0)
+            self.rot(paws[name], 0, 0, 0)
         for i in range(4):
-            if not self.b(f"tail_{i}"):
-                continue
-            sway = math.sin(t * (1.55 if cat else 4.2) + i * 0.62)
-            self.rot(
-                f"tail_{i}",
-                0,
-                sway * (0.10 if cat else (0.42 if s.get("happy") or s.get("reacting") else 0.23)),
-                (-0.62 if cat else -0.85) + sway * (0.12 if cat else 0.08) - i * 0.04,
-            )
-        if not cat:
-            self.add_rot("ear_l", x=math.sin(phase) * 0.11 * gait)
-            self.add_rot("ear_r", x=-math.sin(phase) * 0.11 * gait)
+            if self.b(f"tail_{i}"):
+                sway = math.sin(t * (1.55 if cat else 4.2) + i * 0.62)
+                self.rot(
+                    f"tail_{i}", 0, sway * (0.10 if cat else 0.20), sway * (0.05 if cat else 0.08)
+                )
 
-        if lift:
+        if moving:
+            # Camminata quadrupede: il tronco si porta in avanti e la testa
+            # compensa, restando rivolta nella direzione di marcia.
+            phase = t * (8.2 if cat else 9.4)
+            gait = clamp(speed / 85.0, 0.25, 1.0)
+            bob = abs(math.sin(phase)) * (0.035 if cat else 0.055)
+            root.p = (0.0, 1.02 + bob, 0.0)
+            root.r = (0.0, base_yaw, -1.32)
+            self.rot("head", 0, gaze * 0.14, -1.27 + math.sin(phase) * 0.025)
+            self.rot("spine", 0, 0, math.sin(phase) * 0.035)
+            self.rot("chest", 0, 0, math.sin(phase + 0.7) * 0.035)
+            offsets = (0.0, math.pi, math.pi * 0.5, math.pi * 1.5)
+            for i, name in enumerate(names):
+                side = -1 if name.endswith("_l") else 1
+                wave = math.sin(phase + offsets[i])
+                swing = wave * (0.42 if cat else 0.50) * gait
+                self.rot(name, -side * 0.05, 0, 1.43 + swing)
+                self.rot(lowers[name], 0, 0, -max(0.0, -wave) * 0.58 * gait)
+                self.rot(paws[name], 0, 0, -swing * 0.45)
+            for i in range(4):
+                if self.b(f"tail_{i}"):
+                    sway = math.sin(t * (1.8 if cat else 4.5) + i * 0.6)
+                    self.rot(f"tail_{i}", 0, sway * 0.10, -0.85 + sway * 0.10 - i * 0.04)
+            if not cat:
+                self.add_rot("ear_l", x=math.sin(phase) * 0.10 * gait)
+                self.add_rot("ear_r", x=-math.sin(phase) * 0.10 * gait)
+        elif lift:
             pose = s.get("lift_pose") or ("fall" if s.get("falling") else "dangle")
             is_fall = pose in ("fall", "fall_left", "fall_right")
-            is_held = pose in ("held", "held_left", "held_right")
-            is_grab = pose == "grab"
+            held = pose in ("held", "held_left", "held_right")
+            grab = pose == "grab"
             is_lift = pose in ("lift", "lift_left", "lift_right")
             is_rise = pose in ("rise", "rise_left", "rise_right")
             side = -1 if pose.endswith("_left") else (1 if pose.endswith("_right") else 0)
-            held = is_held
             progress = clamp(float(s.get("lift_progress", 1.0)), 0.0, 1.0)
             sway = math.sin(t * (4.2 if held else 1.7))
-            # Presa per la collottola: prima il corpo è quasi orizzontale,
-            # poi si raddrizza e infine penzola. In braccio resta raccolto;
-            # la caduta è una posa distinta.
-            if is_fall:
-                body_angle = -0.10 + side * 0.10
-            elif held:
-                body_angle = 0.58 + side * 0.13
-            elif is_grab:
-                body_angle = 0.08 + 0.22 * progress
-            elif is_lift:
-                body_angle = 0.28 + 0.45 * progress
-            elif is_rise:
-                body_angle = 0.78 + 0.48 * progress
-            else:
-                body_angle = 1.50 + side * 0.14
+            root.p = (0.0, 0.07 + abs(math.sin(t * 5.2)) * (0.025 if held else 0.0), 0.0)
             root.r = (
-                root.r[0],
-                root.r[1] + sway * (0.035 if held else 0.075) + side * 0.16,
-                body_angle,
+                0.0,
+                base_yaw + sway * 0.045 + side * 0.13,
+                (0.16 if held else (-0.10 if is_fall else 0.06)) + side * 0.08,
             )
-            root.p = (
-                root.p[0],
-                root.p[1] + (0.16 if (is_grab or is_lift or is_rise) else 0.08),
-                root.p[2],
-            )
-            self.rot(
-                "spine",
-                0,
-                0,
-                -0.08 if held else (-0.15 if (is_grab or is_lift or is_rise) else -0.05),
-            )
-            scruff_hang = not (is_fall or held or is_grab or is_lift or is_rise)
-            if scruff_hang:
-                # Il cucciolo è davvero sospeso per la collottola: il collo
-                # cede sotto il peso e le zampe scendono lungo il corpo.
-                self.rot("neck", 0, 0, -1.35)
-                self.rot("head", 0, gaze * 0.16, -0.10)
-                head = self.b("head")
-                head.p = (head.p[0], -0.55, head.p[2])
-                for name, angle in (("ear_l", 2.20), ("ear_r", -2.20)):
-                    ear = self.b(name)
-                    ear.p = (ear.p[0], 0.15, ear.p[2])
-                    self.rot(name, 0, 0, angle)
-            else:
-                self.rot("neck", 0, 0, 0)
-                self.rot(
-                    "head",
-                    0,
-                    gaze * 0.22,
-                    0.18 if held else (-0.10 if is_fall else (0.28 if is_grab else 0.12)),
-                )
-            if is_grab:
-                # Presa appena accennata: il corpo è ancora quasi orizzontale.
-                self.rot("front_l", 0, 0, -0.42)
-                self.rot("front_r", 0, 0, -0.30)
-                self.rot("fore_l", 0, 0, -0.36)
-                self.rot("fore_r", 0, 0, -0.28)
-                self.rot("hind_l", 0, 0, -0.20)
-                self.rot("hind_r", 0, 0, -0.32)
-                self.rot("shin_l", 0, 0, -0.18)
-                self.rot("shin_r", 0, 0, -0.24)
-            elif is_lift or is_rise:
-                # Appena staccato da terra: le zampe lasciano il pavimento,
-                # poi si raccolgono mentre il corpo si raddrizza.
-                reach = (0.55 + 0.45 * progress) if is_lift else (0.82 + 0.35 * progress)
-                self.rot("front_l", 0, 0, -0.25 - reach * 0.75)
-                self.rot("front_r", 0, 0, -0.15 - reach * 0.75)
-                self.rot("fore_l", 0, 0, -0.55 - reach * 0.35)
-                self.rot("fore_r", 0, 0, -0.45 - reach * 0.35)
-                self.rot("hind_l", 0, 0, -0.40 - reach * 0.35)
-                self.rot("hind_r", 0, 0, -0.52 - reach * 0.35)
-                self.rot("shin_l", 0, 0, -0.35 - reach * 0.30)
-                self.rot("shin_r", 0, 0, -0.42 - reach * 0.30)
-            elif is_fall:
-                # Riflesso di raddrizzamento: zampe aperte verso il basso.
-                self.rot("front_l", 0, 0, 0.30 + side * 0.12)
-                self.rot("front_r", 0, 0, 0.22 + side * 0.12)
-                self.rot("fore_l", 0, 0, 0.18)
-                self.rot("fore_r", 0, 0, 0.12)
-                self.rot("hind_l", 0, 0, -0.28 + side * 0.10)
-                self.rot("hind_r", 0, 0, -0.36 + side * 0.10)
-                self.rot("shin_l", 0, 0, -0.30)
-                self.rot("shin_r", 0, 0, -0.24)
-                self.add_rot("ear_l", z=0.28)
-                self.add_rot("ear_r", z=-0.28)
+            self.rot("spine", 0, 0, -0.08 if held else 0.04)
+            self.rot("head", 0, gaze * 0.16, -0.38 if is_fall else (-0.30 if held else -0.46))
+            self.rot("ear_l", 0, 0, -0.34 if cat else -0.62)
+            self.rot("ear_r", 0, 0, 0.34 if cat else 0.62)
+            if is_fall:
+                self.rot("front_l", 0.20, 0, -2.35)
+                self.rot("front_r", -0.20, 0, 2.35)
+                self.rot("fore_l", 0, 0, -0.30)
+                self.rot("fore_r", 0, 0, 0.30)
+                self.rot("hind_l", 0, 0, -0.42)
+                self.rot("hind_r", 0, 0, 0.42)
             elif held:
-                # In braccio: zampe raccolte, non rigide come nel penzolamento.
-                self.rot("front_l", 0, 0, -0.72 + sway * 0.05 - side * 0.10)
-                self.rot("front_r", 0, 0, -0.62 - sway * 0.05 - side * 0.10)
-                self.rot("fore_l", 0, 0, -0.78)
-                self.rot("fore_r", 0, 0, -0.70)
-                self.rot("hind_l", 0, 0, -0.92 + side * 0.08)
-                self.rot("hind_r", 0, 0, -1.02 + side * 0.08)
-                self.rot("shin_l", 0, 0, -0.50)
-                self.rot("shin_r", 0, 0, -0.42)
-                root.p = (root.p[0], root.p[1] + abs(math.sin(t * 5.2)) * 0.035, root.p[2])
+                self.rot("front_l", 0, 0, -0.70 - side * 0.10)
+                self.rot("front_r", 0, 0, 0.70 - side * 0.10)
+                self.rot("fore_l", 0, 0, -0.85)
+                self.rot("fore_r", 0, 0, 0.85)
+                self.rot("hind_l", 0, 0, -0.35 + sway * 0.05)
+                self.rot("hind_r", 0, 0, 0.35 - sway * 0.05)
+                self.rot("shin_l", 0, 0, -0.45)
+                self.rot("shin_r", 0, 0, 0.45)
             else:
-                # Penzolamento dalla collottola: gli arti seguono la gravità
-                # lungo il dorso, non restano aperti come su un tavolo.
-                self.rot("front_l", 0, 0, -1.22 + sway * 0.07 - side * 0.10)
-                self.rot("front_r", 0, 0, -1.12 - sway * 0.07 - side * 0.10)
-                self.rot("fore_l", 0, 0, -0.20)
-                self.rot("fore_r", 0, 0, -0.30)
-                self.rot("hind_l", 0, 0, -1.36 + sway * 0.06 + side * 0.08)
-                self.rot("hind_r", 0, 0, -1.46 - sway * 0.06 + side * 0.08)
-                self.rot("shin_l", 0, 0, 0.22)
-                self.rot("shin_r", 0, 0, 0.16)
+                reach = 0.18 if grab else (0.30 if is_lift else (0.42 if is_rise else 0.24))
+                self.rot("front_l", 0, 0, -0.30 - reach + sway * 0.04)
+                self.rot("front_r", 0, 0, 0.30 + reach - sway * 0.04)
+                self.rot("fore_l", 0, 0, -0.18)
+                self.rot("fore_r", 0, 0, 0.18)
+                self.rot("hind_l", 0, 0, -0.20 + sway * 0.05 + side * 0.06)
+                self.rot("hind_r", 0, 0, 0.20 - sway * 0.05 + side * 0.06)
+                self.rot("shin_l", 0, 0, 0.18)
+                self.rot("shin_r", 0, 0, -0.18)
+                if is_rise:
+                    root.r = (root.r[0], root.r[1], root.r[2] - 0.18 * progress)
             for i in range(4):
                 if self.b(f"tail_{i}"):
-                    self.add_rot(
-                        f"tail_{i}",
-                        y=math.sin(t * (4.4 if held else 2.0) + i)
-                        * (0.30 if held and not cat else 0.10),
-                        z=(-0.10 if held else -0.20) - i * 0.045 + side * 0.06,
-                    )
+                    self.add_rot(f"tail_{i}", y=sway * 0.08, z=-0.10 - i * 0.03)
         elif action == "sleep" or s.get("sleeping"):
-            root.p = (root.p[0], -0.43, root.p[2])
+            root.p = (0.0, 0.47, 0.0)
+            root.r = (0.0, base_yaw, -1.34)
+            self.rot("head", 0, 0, -1.25)
             self.rot("spine", 0, 0, 0.08)
-            self.rot("head", 0, 0, -0.48)
-            for name in names:
-                self.rot(name, 0, 0, 0.86 if name.startswith("front") else -0.58)
-                lower = name.replace("front", "fore").replace("hind", "shin")
-                self.rot(lower, 0, 0, -1.25)
+            for i, name in enumerate(names):
+                self.rot(name, 0, 0, 1.36 + (0.16 if i < 2 else -0.10))
+                self.rot(lowers[name], 0, 0, -0.95)
+                self.rot(paws[name], 0, 0, 0.35)
             for i in range(4):
                 if self.b(f"tail_{i}"):
-                    self.rot(f"tail_{i}", 0, 0, -0.20 - i * 0.10)
+                    self.rot(f"tail_{i}", 0, 0, -0.55 - i * 0.12)
             self.do_blink(0, 4.49)
-        elif action == "groom":
-            self.rot("head", 0.12, 0.15, -0.62)
-            self.rot("front_l", 0, 0, -1.25)
-            self.rot("fore_l", 0, 0, -0.75)
-            self.rot("front_r", 0, 0, 0.10)
-            root.p = (root.p[0], -0.12, root.p[2])
         elif action == "dance":
-            root.r = (root.r[0], base_yaw + math.sin(t * 3.4) * 0.42, root.r[2])
-            root.p = (root.p[0], abs(math.sin(t * 4.2)) * 0.15, root.p[2])
-            self.rot("front_l", 0, 0, 0.60 + math.sin(t * 4.2) * 0.30)
-            self.rot("front_r", 0, 0, 0.60 - math.sin(t * 4.2) * 0.30)
-            self.rot("head", 0, 0, math.sin(t * 4.2) * 0.14)
+            root.r = (0.0, base_yaw + math.sin(t * 2.8) * 0.42, math.sin(t * 5.0) * 0.09)
+            root.p = (0.0, abs(math.sin(t * 5.0)) * 0.22, 0.0)
+            self.rot("front_l", 0, 0, -2.35 + math.sin(t * 5.0) * 0.30)
+            self.rot("front_r", 0, 0, 2.35 - math.sin(t * 5.0) * 0.30)
+            self.rot("fore_l", 0, 0, -0.35)
+            self.rot("fore_r", 0, 0, 0.35)
+            self.rot("head", 0, 0, math.sin(t * 5.0) * 0.14)
         elif action in ("jump", "rear"):
-            root.r = (root.r[0], root.r[1], -0.52)
-            root.p = (root.p[0], 0.16 + abs(math.sin(t * 4.0)) * 0.10, root.p[2])
-            self.rot("front_l", 0, 0, 0.88)
-            self.rot("front_r", 0, 0, 0.75)
-            self.rot("fore_l", 0, 0, -0.55)
-            self.rot("fore_r", 0, 0, -0.42)
-            self.rot("head", 0, 0, 0.22)
+            root.p = (0.0, 0.18 + abs(math.sin(t * 4.0)) * 0.20, 0.0)
+            root.r = (0.0, base_yaw, -0.10)
+            self.rot("front_l", 0, 0, -2.30)
+            self.rot("front_r", 0, 0, 2.30)
+            self.rot("fore_l", 0, 0, -0.45)
+            self.rot("fore_r", 0, 0, 0.45)
+            self.rot("head", 0, gaze * 0.20, -0.14)
+        elif action == "groom":
+            wash = math.sin(t * 5.4)
+            left = wash >= 0
+            root.p = (0.0, -0.08, 0.0)
+            self.rot("head", 0.12, 0.28 if left else -0.28, -0.55)
+            self.rot("front_l", 0, 0, -2.05 + wash * 0.12 if left else -0.15)
+            self.rot("fore_l", 0, 0, -0.70 if left else 0.0)
+            self.rot("front_r", 0, 0, 0.15 if left else 2.05 + wash * 0.12)
+            self.rot("fore_r", 0, 0, 0.0 if left else 0.70)
+            self.rot("hind_l", 0, 0, -0.18)
+            self.rot("hind_r", 0, 0, 0.18)
+        elif action == "play":
+            pounce = abs(math.sin(t * 5.8))
+            root.p = (0.0, pounce * 0.20, 0.0)
+            root.r = (0.0, base_yaw, -0.18 + pounce * 0.14)
+            self.rot("front_l", 0, 0, -0.85 - pounce * 0.30)
+            self.rot("front_r", 0, 0, 0.85 + pounce * 0.30)
+            self.rot("fore_l", 0, 0, -0.65)
+            self.rot("fore_r", 0, 0, 0.65)
+            self.rot("head", 0, gaze * 0.20, 0.12)
         elif action == "think":
-            self.rot("head", 0.10, gaze * 0.30, 0.18)
-            self.add_rot("ear_l", z=0.18 if cat else 0.08)
+            self.rot("head", 0.10, gaze * 0.28, 0.20)
+            self.add_rot("ear_l", z=0.12 if cat else 0.06)
+            self.rot("front_l", 0, 0, -0.60)
             root.p = (root.p[0], -0.04, root.p[2])
+        elif s.get("sad"):
+            root.p = (root.p[0], -0.09, root.p[2])
+            self.rot("spine", 0, 0, 0.10)
+            self.rot("head", 0, gaze * 0.10, -0.48)
+            self.rot("ear_l", 0, 0, -0.30 if cat else -0.55)
+            self.rot("ear_r", 0, 0, 0.30 if cat else 0.55)
+            self.rot("front_l", 0, 0, -0.12)
+            self.rot("front_r", 0, 0, 0.12)
+            for i in range(4):
+                if self.b(f"tail_{i}"):
+                    self.add_rot(f"tail_{i}", z=-0.18 - i * 0.04)
         elif s.get("happy") or s.get("reacting"):
-            root.p = (
-                root.p[0],
-                root.p[1] + abs(math.sin(t * 6.0)) * (0.055 if cat else 0.085),
-                root.p[2],
-            )
-            self.rot("head", 0, 0, 0.10)
+            root.p = (root.p[0], root.p[1] + abs(math.sin(t * 6.0)) * 0.10, root.p[2])
+            self.rot("front_l", 0, 0, -0.75)
+            self.rot("front_r", 0, 0, 0.75)
+            self.rot("head", 0, gaze * 0.18, 0.08)
+        if s.get("angry"):
+            root.p = (root.p[0], root.p[1] - 0.04, root.p[2])
+            self.rot("head", 0, 0, -0.26)
+            self.rot("ear_l", 0, 0, -0.46 if cat else -0.60)
+            self.rot("ear_r", 0, 0, 0.46 if cat else 0.60)
+            self.rot("front_l", 0, 0, -1.25)
+            self.rot("front_r", 0, 0, 1.25)
+            self.add_rot("spine", z=math.sin(t * 16) * 0.05)
+            for i in range(4):
+                if self.b(f"tail_{i}"):
+                    self.add_rot(f"tail_{i}", y=math.sin(t * 16 + i) * 0.28)
 
     def world_matrices(self) -> Dict[str, List[float]]:
         out: Dict[str, List[float]] = {}
 
         def walk(name: str, parent: List[float]):
             b = self.bones[name]
-            local = compose(b.p, b.r)
+            local = compose(b.p, b.r, b.pose_scale)
             world = multiply(parent, local)
             out[name] = world
             for child in b.children:
