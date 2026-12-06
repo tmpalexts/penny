@@ -32,7 +32,8 @@ for (const who of ['nina', 'buddy', 'penny']) {
       shape: b.mesh ? b.mesh.shape : null,
       scale: b.mesh ? b.mesh.scale : null,
       color: b.mesh ? b.mesh.color : null,
-      offset: b.mesh ? b.mesh.offset : null
+      offset: b.mesh ? b.mesh.offset : null,
+      texture: b.mesh ? b.mesh.texture : null
     });
     b.children.forEach(c => walk(c, b.name));
   }

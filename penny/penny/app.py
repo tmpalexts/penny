@@ -746,8 +746,12 @@ class PetWindow(QWidget):
             self._drag_speed = (vx ** 2 + vy ** 2) ** 0.5
 
             if self._drag_moved and not self._carrying:
-                # Preso per la collottola: prima la presa, poi la risalita.
+                # Preso per la collottola: il puntatore passa davvero sul
+                # punto di presa in alto, anche se il clic era sulla pancia.
                 self._carrying = True
+                if self.rig3d is not None:
+                    self._drag_pos = QPoint(self.width() // 2, 12)
+                    self.move(g - self._drag_pos)
                 self._lift_started_at = time.monotonic()
                 self._held_until = 0.0
                 self._lift_pose_name = "lift"

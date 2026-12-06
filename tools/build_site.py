@@ -166,6 +166,19 @@ def build_motion(optimize: bool) -> None:
         count=1,
         flags=re.S,
     )
+    # Le pelli 3D sono ritagli delle tavole originali, copiate come file:
+    # il renderer non incorpora mai immagini né dati nel codice.
+    texture_dir = OUT / "assets" / "textures"
+    texture_dir.mkdir(parents=True, exist_ok=True)
+    texture_names = sorted({p.name for p in ASSET_SRC.glob("rig_*.png")}
+                           | {"penny_idle.png"})
+    for name in texture_names:
+        shutil.copyfile(ASSET_SRC / name, texture_dir / name)
+    text = text.replace(
+        'const RIG_TEXTURE_BASE = window.PENNY_RIG3D_TEXTURE_BASE || ASSET_BASE;',
+        'const RIG_TEXTURE_BASE = "assets/textures";',
+        1,
+    )
     text = text.replace('<html lang="it">', '<html lang="it" data-static="true">')
     text = text.replace(
         "<title>Penny &amp; Friends — come appare installato</title>",

@@ -277,6 +277,8 @@
 const ASSET_BASE = window.PENNY_ASSET_BASE ||
   (location.protocol === "file:" ? "penny/characters/assets" : "/assets");
 const SPRITE_EXT = window.PENNY_SPRITE_EXT || ".png";
+// Tavole originali usate come pelle del modello volumetrico.
+const RIG_TEXTURE_BASE = window.PENNY_RIG3D_TEXTURE_BASE || ASSET_BASE;
 const SPRITE_DATA = Object.fromEntries(
   ["nina_idle", "nina_walk1", "nina_walk2", "nina_walk3", "nina_happy",
    "nina_blink", "nina_rear", "nina_groom", "nina_sleep", "nina_thinking",
@@ -568,7 +570,8 @@ function initRig3D() {
   if (!window.PennyRig3D) return;
   const canvas = document.getElementById("pet3d");
   if (!canvas) return;
-  rig3d = window.PennyRig3D.create(canvas, pet);
+  rig3d = window.PennyRig3D.create(canvas, pet,
+    { textureBase: RIG_TEXTURE_BASE });
   rig3dReady = !!rig3d;
   petEl.classList.toggle("rig3d", rig3dReady);
 }

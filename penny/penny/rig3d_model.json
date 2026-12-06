@@ -18,7 +18,8 @@
     "shape": null,
     "scale": null,
     "color": null,
-    "offset": null
+    "offset": null,
+    "texture": null
    },
    {
     "name": "hips",
@@ -48,7 +49,18 @@
      0,
      0,
      0
-    ]
+    ],
+    "texture": {
+     "source": "rig_nina_body",
+     "rect": [
+      0.18,
+      0.16,
+      0.82,
+      0.84
+     ],
+     "fur": 1,
+     "tint": 1
+    }
    },
    {
     "name": "spine",
@@ -66,7 +78,8 @@
     "shape": null,
     "scale": null,
     "color": null,
-    "offset": null
+    "offset": null,
+    "texture": null
    },
    {
     "name": "chest",
@@ -96,7 +109,18 @@
      0,
      0,
      0
-    ]
+    ],
+    "texture": {
+     "source": "rig_nina_body",
+     "rect": [
+      0.2,
+      0.1,
+      0.84,
+      0.78
+     ],
+     "fur": 1,
+     "tint": 1
+    }
    },
    {
     "name": "neck",
@@ -114,14 +138,34 @@
     "shape": null,
     "scale": null,
     "color": null,
-    "offset": null
+    "offset": null,
+    "texture": null
+   },
+   {
+    "name": "scruff",
+    "parent": "neck",
+    "p": [
+     0.16,
+     0.4,
+     0
+    ],
+    "r": [
+     0,
+     0,
+     0
+    ],
+    "shape": null,
+    "scale": null,
+    "color": null,
+    "offset": null,
+    "texture": null
    },
    {
     "name": "head",
-    "parent": "neck",
+    "parent": "scruff",
     "p": [
-     0.24,
-     0.3,
+     0.08,
+     -0.1,
      0
     ],
     "r": [
@@ -144,7 +188,18 @@
      0,
      0,
      0
-    ]
+    ],
+    "texture": {
+     "source": "rig_nina_head",
+     "rect": [
+      0.56,
+      0.26,
+      0.94,
+      0.76
+     ],
+     "fur": 1,
+     "tint": 1
+    }
    },
    {
     "name": "muzzle",
@@ -174,7 +229,18 @@
      0,
      0,
      0
-    ]
+    ],
+    "texture": {
+     "source": "rig_nina_head",
+     "rect": [
+      0.5,
+      0.52,
+      0.9,
+      0.88
+     ],
+     "fur": 1,
+     "tint": 1
+    }
    },
    {
     "name": "nose",
@@ -204,7 +270,8 @@
      0,
      0,
      0
-    ]
+    ],
+    "texture": null
    },
    {
     "name": "mouth",
@@ -234,7 +301,8 @@
      0,
      0,
      0
-    ]
+    ],
+    "texture": null
    },
    {
     "name": "ear_l",
@@ -264,7 +332,18 @@
      0,
      0,
      0
-    ]
+    ],
+    "texture": {
+     "source": "rig_nina_ear",
+     "rect": [
+      0.24,
+      0.16,
+      0.76,
+      0.8
+     ],
+     "fur": 1,
+     "tint": 1
+    }
    },
    {
     "name": "eye_l",
@@ -294,7 +373,8 @@
      0,
      0,
      0
-    ]
+    ],
+    "texture": null
    },
    {
     "name": "pupil_l",
@@ -324,7 +404,8 @@
      0,
      0,
      0
-    ]
+    ],
+    "texture": null
    },
    {
     "name": "glint_l",
@@ -354,7 +435,8 @@
      0,
      0,
      0
-    ]
+    ],
+    "texture": null
    },
    {
     "name": "ear_r",
@@ -384,7 +466,18 @@
      0,
      0,
      0
-    ]
+    ],
+    "texture": {
+     "source": "rig_nina_ear",
+     "rect": [
+      0.24,
+      0.16,
+      0.76,
+      0.8
+     ],
+     "fur": 1,
+     "tint": 1
+    }
    },
    {
     "name": "eye_r",
@@ -414,7 +507,8 @@
      0,
      0,
      0
-    ]
+    ],
+    "texture": null
    },
    {
     "name": "pupil_r",
@@ -444,7 +538,8 @@
      0,
      0,
      0
-    ]
+    ],
+    "texture": null
    },
    {
     "name": "glint_r",
@@ -474,7 +569,8 @@
      0,
      0,
      0
-    ]
+    ],
+    "texture": null
    },
    {
     "name": "front_l",
@@ -504,7 +600,18 @@
      0,
      -0.27,
      0
-    ]
+    ],
+    "texture": {
+     "source": "rig_nina_leg_fu",
+     "rect": [
+      0.22,
+      0.1,
+      0.78,
+      0.66
+     ],
+     "fur": 1,
+     "tint": 1
+    }
    },
    {
     "name": "fore_l",
@@ -534,7 +641,18 @@
      0,
      -0.22,
      0
-    ]
+    ],
+    "texture": {
+     "source": "rig_nina_leg_fl",
+     "rect": [
+      0.2,
+      0.34,
+      0.8,
+      0.88
+     ],
+     "fur": 1,
+     "tint": 1
+    }
    },
    {
     "name": "front_l_paw",
@@ -564,7 +682,18 @@
      0.05,
      -0.025,
      0
-    ]
+    ],
+    "texture": {
+     "source": "rig_nina_leg_fl",
+     "rect": [
+      0.18,
+      0.66,
+      0.82,
+      0.96
+     ],
+     "fur": 1,
+     "tint": 1
+    }
    },
    {
     "name": "front_r",
@@ -594,7 +723,18 @@
      0,
      -0.27,
      0
-    ]
+    ],
+    "texture": {
+     "source": "rig_nina_leg_fu",
+     "rect": [
+      0.22,
+      0.1,
+      0.78,
+      0.66
+     ],
+     "fur": 1,
+     "tint": 1
+    }
    },
    {
     "name": "fore_r",
@@ -624,7 +764,18 @@
      0,
      -0.22,
      0
-    ]
+    ],
+    "texture": {
+     "source": "rig_nina_leg_fl",
+     "rect": [
+      0.2,
+      0.34,
+      0.8,
+      0.88
+     ],
+     "fur": 1,
+     "tint": 1
+    }
    },
    {
     "name": "front_r_paw",
@@ -654,7 +805,18 @@
      0.05,
      -0.025,
      0
-    ]
+    ],
+    "texture": {
+     "source": "rig_nina_leg_fl",
+     "rect": [
+      0.18,
+      0.66,
+      0.82,
+      0.96
+     ],
+     "fur": 1,
+     "tint": 1
+    }
    },
    {
     "name": "hind_l",
@@ -684,7 +846,18 @@
      0,
      -0.27,
      0
-    ]
+    ],
+    "texture": {
+     "source": "rig_nina_leg_hu",
+     "rect": [
+      0.22,
+      0.1,
+      0.78,
+      0.66
+     ],
+     "fur": 1,
+     "tint": 1
+    }
    },
    {
     "name": "shin_l",
@@ -714,7 +887,18 @@
      0,
      -0.22,
      0
-    ]
+    ],
+    "texture": {
+     "source": "rig_nina_leg_hl",
+     "rect": [
+      0.2,
+      0.34,
+      0.8,
+      0.88
+     ],
+     "fur": 1,
+     "tint": 1
+    }
    },
    {
     "name": "hind_l_paw",
@@ -744,7 +928,18 @@
      0.05,
      -0.025,
      0
-    ]
+    ],
+    "texture": {
+     "source": "rig_nina_leg_hl",
+     "rect": [
+      0.18,
+      0.66,
+      0.82,
+      0.96
+     ],
+     "fur": 1,
+     "tint": 1
+    }
    },
    {
     "name": "hind_r",
@@ -774,7 +969,18 @@
      0,
      -0.27,
      0
-    ]
+    ],
+    "texture": {
+     "source": "rig_nina_leg_hu",
+     "rect": [
+      0.22,
+      0.1,
+      0.78,
+      0.66
+     ],
+     "fur": 1,
+     "tint": 1
+    }
    },
    {
     "name": "shin_r",
@@ -804,7 +1010,18 @@
      0,
      -0.22,
      0
-    ]
+    ],
+    "texture": {
+     "source": "rig_nina_leg_hl",
+     "rect": [
+      0.2,
+      0.34,
+      0.8,
+      0.88
+     ],
+     "fur": 1,
+     "tint": 1
+    }
    },
    {
     "name": "hind_r_paw",
@@ -834,7 +1051,18 @@
      0.05,
      -0.025,
      0
-    ]
+    ],
+    "texture": {
+     "source": "rig_nina_leg_hl",
+     "rect": [
+      0.18,
+      0.66,
+      0.82,
+      0.96
+     ],
+     "fur": 1,
+     "tint": 1
+    }
    },
    {
     "name": "tail_0",
@@ -864,7 +1092,18 @@
      -0.2064,
      0,
      0
-    ]
+    ],
+    "texture": {
+     "source": "rig_nina_tail_base",
+     "rect": [
+      0.14,
+      0.18,
+      0.86,
+      0.82
+     ],
+     "fur": 1,
+     "tint": 1
+    }
    },
    {
     "name": "tail_1",
@@ -894,7 +1133,18 @@
      -0.1896,
      0,
      0
-    ]
+    ],
+    "texture": {
+     "source": "rig_nina_tail_base",
+     "rect": [
+      0.14,
+      0.18,
+      0.86,
+      0.82
+     ],
+     "fur": 1,
+     "tint": 1
+    }
    },
    {
     "name": "tail_2",
@@ -924,7 +1174,18 @@
      -0.17279999999999998,
      0,
      0
-    ]
+    ],
+    "texture": {
+     "source": "rig_nina_tail_base",
+     "rect": [
+      0.14,
+      0.18,
+      0.86,
+      0.82
+     ],
+     "fur": 1,
+     "tint": 1
+    }
    },
    {
     "name": "tail_3",
@@ -954,7 +1215,18 @@
      -0.15599999999999997,
      0,
      0
-    ]
+    ],
+    "texture": {
+     "source": "rig_nina_tail_tip",
+     "rect": [
+      0.14,
+      0.18,
+      0.86,
+      0.82
+     ],
+     "fur": 1,
+     "tint": 1
+    }
    }
   ]
  },
@@ -977,7 +1249,8 @@
     "shape": null,
     "scale": null,
     "color": null,
-    "offset": null
+    "offset": null,
+    "texture": null
    },
    {
     "name": "hips",
@@ -1007,7 +1280,18 @@
      0,
      0,
      0
-    ]
+    ],
+    "texture": {
+     "source": "rig_buddy_body",
+     "rect": [
+      0.18,
+      0.16,
+      0.82,
+      0.84
+     ],
+     "fur": 1,
+     "tint": 1
+    }
    },
    {
     "name": "spine",
@@ -1025,7 +1309,8 @@
     "shape": null,
     "scale": null,
     "color": null,
-    "offset": null
+    "offset": null,
+    "texture": null
    },
    {
     "name": "chest",
@@ -1055,7 +1340,18 @@
      0,
      0,
      0
-    ]
+    ],
+    "texture": {
+     "source": "rig_buddy_body",
+     "rect": [
+      0.2,
+      0.1,
+      0.84,
+      0.78
+     ],
+     "fur": 1,
+     "tint": 1
+    }
    },
    {
     "name": "neck",
@@ -1073,14 +1369,34 @@
     "shape": null,
     "scale": null,
     "color": null,
-    "offset": null
+    "offset": null,
+    "texture": null
+   },
+   {
+    "name": "scruff",
+    "parent": "neck",
+    "p": [
+     0.16,
+     0.4,
+     0
+    ],
+    "r": [
+     0,
+     0,
+     0
+    ],
+    "shape": null,
+    "scale": null,
+    "color": null,
+    "offset": null,
+    "texture": null
    },
    {
     "name": "head",
-    "parent": "neck",
+    "parent": "scruff",
     "p": [
-     0.24,
-     0.3,
+     0.08,
+     -0.1,
      0
     ],
     "r": [
@@ -1103,7 +1419,18 @@
      0,
      0,
      0
-    ]
+    ],
+    "texture": {
+     "source": "rig_buddy_head",
+     "rect": [
+      0.56,
+      0.26,
+      0.94,
+      0.76
+     ],
+     "fur": 1,
+     "tint": 1
+    }
    },
    {
     "name": "muzzle",
@@ -1133,7 +1460,18 @@
      0,
      0,
      0
-    ]
+    ],
+    "texture": {
+     "source": "rig_buddy_head",
+     "rect": [
+      0.5,
+      0.52,
+      0.9,
+      0.88
+     ],
+     "fur": 1,
+     "tint": 1
+    }
    },
    {
     "name": "nose",
@@ -1163,7 +1501,8 @@
      0,
      0,
      0
-    ]
+    ],
+    "texture": null
    },
    {
     "name": "mouth",
@@ -1193,7 +1532,8 @@
      0,
      0,
      0
-    ]
+    ],
+    "texture": null
    },
    {
     "name": "ear_l",
@@ -1223,7 +1563,18 @@
      0,
      0,
      0
-    ]
+    ],
+    "texture": {
+     "source": "rig_buddy_ear",
+     "rect": [
+      0.24,
+      0.16,
+      0.76,
+      0.8
+     ],
+     "fur": 1,
+     "tint": 1
+    }
    },
    {
     "name": "eye_l",
@@ -1253,7 +1604,8 @@
      0,
      0,
      0
-    ]
+    ],
+    "texture": null
    },
    {
     "name": "pupil_l",
@@ -1283,7 +1635,8 @@
      0,
      0,
      0
-    ]
+    ],
+    "texture": null
    },
    {
     "name": "glint_l",
@@ -1313,7 +1666,8 @@
      0,
      0,
      0
-    ]
+    ],
+    "texture": null
    },
    {
     "name": "ear_r",
@@ -1343,7 +1697,18 @@
      0,
      0,
      0
-    ]
+    ],
+    "texture": {
+     "source": "rig_buddy_ear",
+     "rect": [
+      0.24,
+      0.16,
+      0.76,
+      0.8
+     ],
+     "fur": 1,
+     "tint": 1
+    }
    },
    {
     "name": "eye_r",
@@ -1373,7 +1738,8 @@
      0,
      0,
      0
-    ]
+    ],
+    "texture": null
    },
    {
     "name": "pupil_r",
@@ -1403,7 +1769,8 @@
      0,
      0,
      0
-    ]
+    ],
+    "texture": null
    },
    {
     "name": "glint_r",
@@ -1433,7 +1800,8 @@
      0,
      0,
      0
-    ]
+    ],
+    "texture": null
    },
    {
     "name": "front_l",
@@ -1463,7 +1831,18 @@
      0,
      -0.27,
      0
-    ]
+    ],
+    "texture": {
+     "source": "rig_buddy_leg_fu",
+     "rect": [
+      0.22,
+      0.1,
+      0.78,
+      0.66
+     ],
+     "fur": 1,
+     "tint": 1
+    }
    },
    {
     "name": "fore_l",
@@ -1493,7 +1872,18 @@
      0,
      -0.22,
      0
-    ]
+    ],
+    "texture": {
+     "source": "rig_buddy_leg_fl",
+     "rect": [
+      0.2,
+      0.34,
+      0.8,
+      0.88
+     ],
+     "fur": 1,
+     "tint": 1
+    }
    },
    {
     "name": "front_l_paw",
@@ -1523,7 +1913,18 @@
      0.05,
      -0.025,
      0
-    ]
+    ],
+    "texture": {
+     "source": "rig_buddy_leg_fl",
+     "rect": [
+      0.18,
+      0.66,
+      0.82,
+      0.96
+     ],
+     "fur": 1,
+     "tint": 1
+    }
    },
    {
     "name": "front_r",
@@ -1553,7 +1954,18 @@
      0,
      -0.27,
      0
-    ]
+    ],
+    "texture": {
+     "source": "rig_buddy_leg_fu",
+     "rect": [
+      0.22,
+      0.1,
+      0.78,
+      0.66
+     ],
+     "fur": 1,
+     "tint": 1
+    }
    },
    {
     "name": "fore_r",
@@ -1583,7 +1995,18 @@
      0,
      -0.22,
      0
-    ]
+    ],
+    "texture": {
+     "source": "rig_buddy_leg_fl",
+     "rect": [
+      0.2,
+      0.34,
+      0.8,
+      0.88
+     ],
+     "fur": 1,
+     "tint": 1
+    }
    },
    {
     "name": "front_r_paw",
@@ -1613,7 +2036,18 @@
      0.05,
      -0.025,
      0
-    ]
+    ],
+    "texture": {
+     "source": "rig_buddy_leg_fl",
+     "rect": [
+      0.18,
+      0.66,
+      0.82,
+      0.96
+     ],
+     "fur": 1,
+     "tint": 1
+    }
    },
    {
     "name": "hind_l",
@@ -1643,7 +2077,18 @@
      0,
      -0.27,
      0
-    ]
+    ],
+    "texture": {
+     "source": "rig_buddy_leg_hu",
+     "rect": [
+      0.22,
+      0.1,
+      0.78,
+      0.66
+     ],
+     "fur": 1,
+     "tint": 1
+    }
    },
    {
     "name": "shin_l",
@@ -1673,7 +2118,18 @@
      0,
      -0.22,
      0
-    ]
+    ],
+    "texture": {
+     "source": "rig_buddy_leg_hl",
+     "rect": [
+      0.2,
+      0.34,
+      0.8,
+      0.88
+     ],
+     "fur": 1,
+     "tint": 1
+    }
    },
    {
     "name": "hind_l_paw",
@@ -1703,7 +2159,18 @@
      0.05,
      -0.025,
      0
-    ]
+    ],
+    "texture": {
+     "source": "rig_buddy_leg_hl",
+     "rect": [
+      0.18,
+      0.66,
+      0.82,
+      0.96
+     ],
+     "fur": 1,
+     "tint": 1
+    }
    },
    {
     "name": "hind_r",
@@ -1733,7 +2200,18 @@
      0,
      -0.27,
      0
-    ]
+    ],
+    "texture": {
+     "source": "rig_buddy_leg_hu",
+     "rect": [
+      0.22,
+      0.1,
+      0.78,
+      0.66
+     ],
+     "fur": 1,
+     "tint": 1
+    }
    },
    {
     "name": "shin_r",
@@ -1763,7 +2241,18 @@
      0,
      -0.22,
      0
-    ]
+    ],
+    "texture": {
+     "source": "rig_buddy_leg_hl",
+     "rect": [
+      0.2,
+      0.34,
+      0.8,
+      0.88
+     ],
+     "fur": 1,
+     "tint": 1
+    }
    },
    {
     "name": "hind_r_paw",
@@ -1793,7 +2282,18 @@
      0.05,
      -0.025,
      0
-    ]
+    ],
+    "texture": {
+     "source": "rig_buddy_leg_hl",
+     "rect": [
+      0.18,
+      0.66,
+      0.82,
+      0.96
+     ],
+     "fur": 1,
+     "tint": 1
+    }
    },
    {
     "name": "tail_0",
@@ -1823,7 +2323,18 @@
      -0.17279999999999998,
      0,
      0
-    ]
+    ],
+    "texture": {
+     "source": "rig_buddy_tail_base",
+     "rect": [
+      0.14,
+      0.18,
+      0.86,
+      0.82
+     ],
+     "fur": 1,
+     "tint": 1
+    }
    },
    {
     "name": "tail_1",
@@ -1853,7 +2364,18 @@
      -0.15599999999999997,
      0,
      0
-    ]
+    ],
+    "texture": {
+     "source": "rig_buddy_tail_base",
+     "rect": [
+      0.14,
+      0.18,
+      0.86,
+      0.82
+     ],
+     "fur": 1,
+     "tint": 1
+    }
    },
    {
     "name": "tail_2",
@@ -1883,7 +2405,18 @@
      -0.1392,
      0,
      0
-    ]
+    ],
+    "texture": {
+     "source": "rig_buddy_tail_tip",
+     "rect": [
+      0.14,
+      0.18,
+      0.86,
+      0.82
+     ],
+     "fur": 1,
+     "tint": 1
+    }
    }
   ]
  },
@@ -1906,7 +2439,8 @@
     "shape": null,
     "scale": null,
     "color": null,
-    "offset": null
+    "offset": null,
+    "texture": null
    },
    {
     "name": "body",
@@ -1936,7 +2470,18 @@
      0,
      0,
      0
-    ]
+    ],
+    "texture": {
+     "source": "penny_idle",
+     "rect": [
+      0.26,
+      0.22,
+      0.74,
+      0.76
+     ],
+     "fur": 0,
+     "tint": 0
+    }
    },
    {
     "name": "band",
@@ -1966,7 +2511,18 @@
      0,
      0,
      0
-    ]
+    ],
+    "texture": {
+     "source": "penny_idle",
+     "rect": [
+      0.25,
+      0.12,
+      0.75,
+      0.28
+     ],
+     "fur": 0,
+     "tint": 0
+    }
    },
    {
     "name": "cap",
@@ -1996,7 +2552,18 @@
      0,
      0,
      0
-    ]
+    ],
+    "texture": {
+     "source": "penny_idle",
+     "rect": [
+      0.24,
+      0.04,
+      0.76,
+      0.22
+     ],
+     "fur": 0,
+     "tint": 0
+    }
    },
    {
     "name": "tip",
@@ -2026,7 +2593,18 @@
      0,
      -0.2,
      0
-    ]
+    ],
+    "texture": {
+     "source": "penny_idle",
+     "rect": [
+      0.24,
+      0.8,
+      0.76,
+      0.98
+     ],
+     "fur": 0,
+     "tint": 0
+    }
    },
    {
     "name": "star",
@@ -2056,7 +2634,8 @@
      0,
      0,
      0
-    ]
+    ],
+    "texture": null
    },
    {
     "name": "head",
@@ -2074,7 +2653,8 @@
     "shape": null,
     "scale": null,
     "color": null,
-    "offset": null
+    "offset": null,
+    "texture": null
    },
    {
     "name": "eye_l",
@@ -2104,7 +2684,8 @@
      0,
      0,
      0
-    ]
+    ],
+    "texture": null
    },
    {
     "name": "pupil_l",
@@ -2134,7 +2715,8 @@
      0,
      0,
      0
-    ]
+    ],
+    "texture": null
    },
    {
     "name": "glint_l",
@@ -2164,7 +2746,8 @@
      0,
      0,
      0
-    ]
+    ],
+    "texture": null
    },
    {
     "name": "eye_r",
@@ -2194,7 +2777,8 @@
      0,
      0,
      0
-    ]
+    ],
+    "texture": null
    },
    {
     "name": "pupil_r",
@@ -2224,7 +2808,8 @@
      0,
      0,
      0
-    ]
+    ],
+    "texture": null
    },
    {
     "name": "glint_r",
@@ -2254,7 +2839,8 @@
      0,
      0,
      0
-    ]
+    ],
+    "texture": null
    },
    {
     "name": "mouth",
@@ -2284,7 +2870,8 @@
      0,
      0,
      0
-    ]
+    ],
+    "texture": null
    },
    {
     "name": "arm_l",
@@ -2314,7 +2901,18 @@
      0,
      -0.24,
      0
-    ]
+    ],
+    "texture": {
+     "source": "penny_idle",
+     "rect": [
+      0.2,
+      0.3,
+      0.8,
+      0.66
+     ],
+     "fur": 0,
+     "tint": 0
+    }
    },
    {
     "name": "hand_l",
@@ -2344,7 +2942,18 @@
      0,
      0,
      0
-    ]
+    ],
+    "texture": {
+     "source": "penny_idle",
+     "rect": [
+      0.18,
+      0.05,
+      0.82,
+      0.25
+     ],
+     "fur": 0,
+     "tint": 0
+    }
    },
    {
     "name": "arm_r",
@@ -2374,7 +2983,18 @@
      0,
      -0.24,
      0
-    ]
+    ],
+    "texture": {
+     "source": "penny_idle",
+     "rect": [
+      0.2,
+      0.3,
+      0.8,
+      0.66
+     ],
+     "fur": 0,
+     "tint": 0
+    }
    },
    {
     "name": "hand_r",
@@ -2404,7 +3024,18 @@
      0,
      0,
      0
-    ]
+    ],
+    "texture": {
+     "source": "penny_idle",
+     "rect": [
+      0.18,
+      0.05,
+      0.82,
+      0.25
+     ],
+     "fur": 0,
+     "tint": 0
+    }
    }
   ]
  }

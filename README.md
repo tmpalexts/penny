@@ -34,7 +34,7 @@ domande e cancellare in ogni momento i dati salvati nel browser.
 | 🚶 **Vivono da soli** | Camminano, saltano, si voltano, si stiracchiano e ogni tanto fanno una sorpresa. |
 | 🌅 **Seguono il ritmo del giorno** | Energia, sonno e attività cambiano con l'ora e con il carattere di ciascuno. |
 | 🧠 **Non sono mai prevedibili** | Ritmo vitale, catena di Markov e memoria anti-ripetizione guidano le azioni. |
-| 🦴 **Hanno un vero corpo 3D** | Nina, Buddy e Penny sono modelli volumetrici con scheletro, profondità e movimenti personalizzati: non ruotano come carte. |
+| 🦴 **Hanno un vero corpo 3D** | Nina, Buddy e Penny sono modelli volumetrici con scheletro, profondità, pelo e texture originali: non ruotano come carte. |
 | 🎾 **Giocano con te** | Palla, biscotti, coccole, corsa, ballo e «segui il cursore». |
 | 🖐️ **Puoi prenderli in braccio** | Trascinali delicatamente: penzolano, scalciando e poi tornano sul pavimento, anche su più monitor. |
 | 💤 **Hanno bisogni e routine** | Energia e allegria cambiano; di notte dormono e puoi svegliarli con un tocco. |
@@ -210,9 +210,13 @@ Il **ritmo vitale** combina quattro ingredienti:
 4. una memoria che penalizza ripetizioni e percorsi già fatti.
 
 Nina, Buddy e Penny condividono la struttura del modello 3D ma hanno
-ritmi, appoggi e gesti differenti. Quando vengono sollevati, lo scheletro
-passa a una posa di presa e le zampe reagiscono alla direzione del
-trascinamento: non viene mai mostrata una sprite in piedi per errore.
+ritmi, appoggi, pelo e colori differenti. Le texture sono ricavate dagli
+sprite originali: ogni osso usa la propria porzione di pelle, con rilievo,
+ciuffi e venature, quindi il dolce cucciolo resta riconoscibile anche in
+volume. Quando vengono sollevati, lo scheletro passa a una posa di presa
+sulla collottola: quel punto resta sotto il cursore e il corpo pende verso
+il basso, con orecchie e zampe che reagiscono alla direzione del
+trascinamento. Non viene mai mostrata una sprite in piedi per errore.
 
 ---
 

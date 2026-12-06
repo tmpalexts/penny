@@ -11,11 +11,13 @@ sta in ``rig3d_core.py``.
 from __future__ import annotations
 
 import math
+import os
 import time
 from typing import Dict, List, Optional, Sequence, Tuple
 
-from PySide6.QtCore import QPointF, Qt
-from PySide6.QtGui import QColor, QLinearGradient, QPainterPath, QRadialGradient
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import (QColor, QImage, QLinearGradient, QPainter,
+                           QPainterPath, QRadialGradient)
 from PySide6.QtGui import QBrush, QPen, QPolygonF
 
 from .rig3d_core import Model3D, look_at, multiply, transform_point
@@ -40,6 +42,10 @@ class Rig3DView:
         self.who = who
         self._yaw = -0.25 if who != "penny" else -0.25
         self._last = time.monotonic()
+        self._texture_images: Dict[str, Optional[QImage]] = {}
+        self._texture_surfaces: Dict[tuple, QImage] = {}
+        self._texture_root = os.path.join(
+            os.path.dirname(__file__), "characters", "assets")
 
     def _camera(self, w: int, h: int, state: Optional[dict] = None):
         eye = (3.3, 2.6, 6.4) if self.who == "penny" else (3.4, 2.5, 6.3)
@@ -100,6 +106,138 @@ class Rig3DView:
         painter.setPen(QPen(_shade(color, 0.43), 0.7))
         painter.setBrush(QBrush(grad))
         painter.drawPolygon(poly)
+
+    @staticmethod
+    def _path(points) -> QPainterPath:
+        path = QPainterPath()
+        path.moveTo(points[0][0], points[0][1])
+        for x, y in points[1:]:
+            path.lineTo(x, y)
+        path.closeSubpath()
+        return path
+
+    def _texture_image(self, desc: Optional[dict]) -> Optional[QImage]:
+        """Pelle originale del personaggio, caricata una sola volta."""
+        if not desc or not desc.get("source"):
+            return None
+        key = str(desc["source"])
+        if key in self._texture_images:
+            return self._texture_images[key]
+        path = os.path.join(self._texture_root, key + ".png")
+        image = QImage(path) if os.path.exists(path) else QImage()
+        if not image.isNull():
+            image = image.convertToFormat(QImage.Format.Format_ARGB32)
+        self._texture_images[key] = None if image.isNull() else image
+        return self._texture_images[key]
+
+    def _surface_image(self, desc: dict, color: Sequence[float],
+                       image: QImage, source: QRectF):
+        """Prepara la pelle originale conservandone colori e trasparenza.
+
+        Il colore anatomico resta solo sotto le parti trasparenti del
+        ritaglio; sopra restano i pixel disegnati negli originali, con i
+        loro ciuffi e le loro venature. La luce 3D viene aggiunta dopo.
+        """
+        if not desc.get("tint", 1):
+            return image, source
+        key = (desc.get("source"), tuple(round(float(c), 4) for c in color),
+               tuple(round(float(v), 4) for v in desc.get("rect", ())))
+        cached = self._texture_surfaces.get(key)
+        if cached is not None:
+            return cached, QRectF(0, 0, cached.width(), cached.height())
+        crop = image.copy(source.toRect())
+        base = QImage(crop.size(), QImage.Format.Format_ARGB32)
+        base.fill(_shade(color, 1.0))
+        painter = QPainter(base)
+        painter.setCompositionMode(
+            QPainter.CompositionMode.CompositionMode_SourceOver)
+        painter.setOpacity(0.96)
+        painter.drawImage(0, 0, crop)
+        painter.end()
+        self._texture_surfaces[key] = base
+        return base, QRectF(0, 0, base.width(), base.height())
+
+    def _fur_edge(self, painter, points, bone, strength: float) -> None:
+        """Piccoli ciuffi sul profilo: il volume resta, il pelo si vede."""
+        if strength <= 0 or len(points) < 4:
+            return
+        cx = sum(p[0] for p in points) / len(points)
+        cy = sum(p[1] for p in points) / len(points)
+        painter.save()
+        painter.setRenderHint(painter.RenderHint.Antialiasing, True)
+        seed = sum(ord(c) for c in bone.name) * 0.37
+        for i in range(0, len(points), 2):
+            x, y = points[i]
+            nx, ny = points[(i + 1) % len(points)]
+            dx, dy = nx - x, ny - y
+            if dx * dx + dy * dy < 4.0:
+                continue
+            rx, ry = x - cx, y - cy
+            length = math.hypot(rx, ry)
+            if length < 0.5:
+                continue
+            wave = 0.5 + 0.5 * math.sin(seed + i * 2.17)
+            reach = (0.8 + 1.7 * wave) * strength
+            pen = QPen(_shade(bone.color or (0.6, 0.5, 0.4),
+                              1.10 + wave * 0.12), 0.62)
+            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+            painter.setPen(pen)
+            painter.drawLine(QPointF(x, y),
+                             QPointF(x + rx / length * reach,
+                                     y + ry / length * reach))
+        painter.restore()
+
+    def _paint_mesh(self, painter, bone, points) -> None:
+        if bone.shape == "sphere":
+            self._sphere(painter, points, bone.color, 0.0)
+        else:
+            self._solid(painter, points, bone.color)
+        desc = bone.texture
+        image = self._texture_image(desc)
+        if image is None or len(points) < 3:
+            return
+        xs = [p[0] for p in points]
+        ys = [p[1] for p in points]
+        left, right = min(xs), max(xs)
+        top, bottom = min(ys), max(ys)
+        if right - left < 1 or bottom - top < 1:
+            return
+        rect = desc.get("rect") or [0, 0, 1, 1]
+        source = QRectF(
+            float(rect[0]) * image.width(),
+            float(rect[1]) * image.height(),
+            max(1.0, (float(rect[2]) - float(rect[0])) * image.width()),
+            max(1.0, (float(rect[3]) - float(rect[1])) * image.height()),
+        )
+        target = QRectF(left, top, right - left, bottom - top)
+        image, source = self._surface_image(desc, bone.color or (0.6, 0.5, 0.4),
+                                            image, source)
+        path = self._path(points)
+        painter.save()
+        painter.setClipPath(path)
+        painter.setOpacity(0.96 if desc.get("tint", 1) else 0.90)
+        painter.drawImage(target, image, source)
+        painter.setOpacity(1.0)
+        # La stessa luce morbida della mesh, sopra la texture: il pelo non
+        # sembra incollato e gli occhi restano lucidi e volumetrici.
+        if bone.shape == "sphere":
+            shade = QRadialGradient(
+                QPointF(left + (right - left) * 0.34,
+                        top + (bottom - top) * 0.28),
+                max(right - left, bottom - top) * 0.72)
+            shade.setColorAt(0.0, QColor(255, 255, 255, 28))
+            shade.setColorAt(0.50, QColor(255, 255, 255, 0))
+            shade.setColorAt(1.0, QColor(20, 14, 10, 92))
+        else:
+            shade = QLinearGradient(QPointF(left, top), QPointF(right, bottom))
+            shade.setColorAt(0.0, QColor(255, 255, 255, 24))
+            shade.setColorAt(0.55, QColor(255, 255, 255, 0))
+            shade.setColorAt(1.0, QColor(20, 14, 10, 88))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(shade))
+        painter.drawPath(path)
+        painter.restore()
+        self._fur_edge(painter, points, bone, float(desc.get("fur", 0)))
 
     def _mesh_points(self, matrix, view, focal, cx, cy, shape):
         """Punti proiettati di sfera/cilindro/cono; niente sprite piatte."""
@@ -221,27 +359,44 @@ class Rig3DView:
             max_y = max(p[1] for p in all_points)
             scale = min(1.0, (w - 18) / max(1.0, max_x - min_x),
                         (h - 18) / max(1.0, max_y - min_y))
-            dx = w * 0.5 - (min_x + max_x) * 0.5
-            adjusted = []
-            for depth, bone, points in draw_list:
-                moved = []
-                for x, y in points:
-                    moved.append((w * 0.5 + (x + dx - w * 0.5) * scale,
-                                  ground_y + (y - ground_y) * scale))
-                adjusted.append((depth, bone, moved))
-            if state.get("lifting") or state.get("falling"):
-                # Sospeso non c'è un pavimento sotto le zampe: centra il
-                # volume verticale, altrimenti coda e arti escono dal basso.
-                ys = [y for _, _, points in adjusted for _, y in points]
-                dy = h * 0.5 - (min(ys) + max(ys)) * 0.5
-                adjusted = [(depth, bone, [(x, y + dy) for x, y in points])
-                            for depth, bone, points in adjusted]
+            if state.get("lifting") and "scruff" in worlds:
+                # Il mouse tiene la collottola: quel punto resta fermo in
+                # alto e il cucciolo pende da lì, con testa e zampe in basso.
+                grip_world = transform_point(worlds["scruff"], (0, 0, 0))
+                grip = self._project(self._cam_point(view, grip_world),
+                                     focal, cx, cy)
+                half_span = max(1.0, grip[0] - min_x, max_x - grip[0])
+                below = max(1.0, max_y - grip[1])
+                above = max(1.0, grip[1] - min_y)
+                scale = min(scale, (w * 0.5 - 9) / half_span,
+                            (h - 20) / below, 10.0 / above)
+                adjusted = []
+                for depth, bone, points in draw_list:
+                    moved = [(w * 0.5 + (x - grip[0]) * scale,
+                              12.0 + (y - grip[1]) * scale)
+                             for x, y in points]
+                    adjusted.append((depth, bone, moved))
+            elif state.get("falling"):
+                # In caduta non c'è più una presa: il volume resta intero.
+                mid_x = (min_x + max_x) * 0.5
+                mid_y = (min_y + max_y) * 0.5
+                adjusted = [
+                    (depth, bone,
+                     [(w * 0.5 + (x - mid_x) * scale,
+                       h * 0.5 + (y - mid_y) * scale) for x, y in points])
+                    for depth, bone, points in draw_list]
+            else:
+                dx = w * 0.5 - (min_x + max_x) * 0.5
+                adjusted = []
+                for depth, bone, points in draw_list:
+                    moved = []
+                    for x, y in points:
+                        moved.append((w * 0.5 + (x + dx - w * 0.5) * scale,
+                                      ground_y + (y - ground_y) * scale))
+                    adjusted.append((depth, bone, moved))
             draw_list = adjusted
         painter.save()
         painter.setRenderHint(painter.RenderHint.Antialiasing, True)
         for depth, bone, points in _depth_sorted(draw_list):
-            if bone.shape == "sphere":
-                self._sphere(painter, points, bone.color, depth)
-            else:
-                self._solid(painter, points, bone.color)
+            self._paint_mesh(painter, bone, points)
         painter.restore()

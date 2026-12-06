@@ -15,7 +15,7 @@ from penny.rig3d_core import Model3D, look_at, transform_point
 
 class Rig3DModelTests(unittest.TestCase):
     def test_modelli_condivisi_hanno_scheletro_gerarchico(self):
-        expected = {"nina": 33, "buddy": 32, "penny": 18}
+        expected = {"nina": 34, "buddy": 33, "penny": 18}
         for who, count in expected.items():
             model = Model3D.load(who)
             self.assertEqual(len(model.bones), count)
@@ -25,6 +25,25 @@ class Rig3DModelTests(unittest.TestCase):
                     self.assertIn(bone.parent, model.bones)
                     self.assertIn(bone.name, model.bones[bone.parent].children)
             self.assertIn("head", model.bones)
+            if who != "penny":
+                self.assertIn("scruff", model.bones)
+
+    def test_pelle_originale_e_punto_di_presa(self):
+        assets = Path(__file__).resolve().parents[1] / "penny" / "penny" / "characters" / "assets"
+        for who, minimum in (("nina", 20), ("buddy", 19), ("penny", 8)):
+            model = Model3D.load(who)
+            textured = [b for b in model.bones.values() if b.texture]
+            self.assertGreaterEqual(len(textured), minimum)
+            for bone in textured:
+                desc = bone.texture
+                self.assertTrue((assets / (desc["source"] + ".png")).exists(),
+                                f"{who}/{bone.name}: {desc['source']}")
+                self.assertEqual(len(desc["rect"]), 4)
+                self.assertLess(desc["rect"][0], desc["rect"][2])
+                self.assertLess(desc["rect"][1], desc["rect"][3])
+            if who != "penny":
+                furry = [b for b in textured if b.texture.get("fur", 0) > 0]
+                self.assertGreaterEqual(len(furry), 15)
 
     def test_pose_personalizzate_e_niente_piano_che_sparisce(self):
         for who in ("nina", "buddy", "penny"):
@@ -54,9 +73,20 @@ class Rig3DModelTests(unittest.TestCase):
                          "lift_pose": "dangle", "lift_progress": 1.0})
             worlds = model.world_matrices()
             head = transform_point(worlds["head"], (0, 0, 0))
+            scruff = transform_point(worlds["scruff"], (0, 0, 0))
+            paws = [transform_point(worlds[name], (0, 0, 0))
+                    for name in ("front_l_paw", "front_r_paw",
+                                 "hind_l_paw", "hind_r_paw")]
             root = transform_point(worlds["root"], (0, 0, 0))
             self.assertGreater(head[1] - root[1], 0.9)
             self.assertGreater(model.root.r[2], 1.2)
+            self.assertGreater(scruff[1], head[1])
+            self.assertGreater(model.bones["ear_l"].r[2], 1.0)
+            self.assertLess(model.bones["ear_r"].r[2], -1.0)
+            self.assertLess(model.bones["head"].p[1], -0.4)
+            self.assertLess(model.bones["ear_l"].p[1], 0.2)
+            self.assertLess(model.bones["ear_r"].p[1], 0.2)
+            self.assertTrue(all(p[1] < scruff[1] for p in paws))
             dangle = {n: b.r for n, b in model.bones.items()}
             model.apply({"time": 1200, "yaw": -0.25, "lifting": True,
                          "lift_pose": "held", "lift_progress": 1.0,
@@ -117,6 +147,7 @@ class HoverMelodyTests(unittest.TestCase):
         self.assertNotIn("QSoundEffect", app)
         self.assertIn("Rig3DView", app)
         self.assertIn("def on_pet_hover", app)
+        self.assertIn("self._drag_pos = QPoint(self.width() // 2, 12)", app)
         chat = (Path(root) / "penny" / "penny" / "chatpanel.py").read_text(
             encoding="utf-8")
         self.assertIn("https://duck.ai/", chat)

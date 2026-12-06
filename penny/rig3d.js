@@ -1,8 +1,9 @@
 /*
  * Penny & Friends — modello 3D originale e scheletro gerarchico.
  *
- * Nessuna libreria, texture o modello di terzi: i personaggi sono costruiti
- * con solidi semplici (sfere, cilindri e coni) e animati osso per osso.
+ * Nessuna libreria o modello di terzi: i personaggi sono costruiti con
+ * solidi volumetrici e animati osso per osso. La pelle arriva dalle tavole
+ * originali (pelo, orecchie, zampe e coda), non da texture generiche.
  * Il renderer WebGL mostra volume reale quando si voltano: non è una carta
  * che ruota e non scompare di profilo.
  *
@@ -126,9 +127,30 @@
     if (bones) bones[name] = b;
     return b;
   }
-  function M(shape, scale, color, offset) {
-    return { shape, scale, color, offset: offset || [0, 0, 0] };
+  function M(shape, scale, color, offset, texture) {
+    return { shape, scale, color, offset: offset || [0, 0, 0],
+             texture: texture || null };
   }
+  // Le texture non sono immagini di terzi: sono ritagli delle tavole
+  // originali già disegnate per Nina, Buddy e Penny. Ogni osso conserva
+  // anche il colore anatomico di base, così il pelo bianco/crema resta tale.
+  function RT(who, part, rect, fur) {
+    return { source: `rig_${who}_${part}`,
+             rect: rect || [0.16, 0.12, 0.84, 0.88],
+             fur: fur === undefined ? 1 : fur, tint: 1 };
+  }
+  function PT(rect, fur) {
+    return { source: "penny_idle", rect: rect || [0.20, 0.10, 0.80, 0.90],
+             fur: fur || 0, tint: 0 };
+  }
+  const FUR_BODY = [0.18, 0.16, 0.82, 0.84];
+  const FUR_HEAD = [0.56, 0.26, 0.94, 0.76];
+  const FUR_MUZZLE = [0.50, 0.52, 0.90, 0.88];
+  const FUR_EAR = [0.24, 0.16, 0.76, 0.80];
+  const FUR_LEG_U = [0.22, 0.10, 0.78, 0.66];
+  const FUR_LEG_L = [0.20, 0.34, 0.80, 0.88];
+  const FUR_PAW = [0.18, 0.66, 0.82, 0.96];
+  const FUR_TAIL = [0.14, 0.18, 0.86, 0.82];
 
   function buildQuadruped(who) {
     const bones = {};
@@ -140,15 +162,22 @@
     const iris = cat ? [0.38, 0.72, 0.38] : [0.32, 0.18, 0.08];
     const root = makeBone("root", null, [0, 0, 0], [0, 0, 0], null, bones);
     const hips = makeBone("hips", root, [0, 1.34, 0], [0, 0, 0],
-      M("sphere", cat ? [0.74, 0.54, 0.43] : [0.82, 0.58, 0.47], body), bones);
+      M("sphere", cat ? [0.74, 0.54, 0.43] : [0.82, 0.58, 0.47], body,
+        null, RT(who, "body", FUR_BODY, 1)), bones);
     const spine = makeBone("spine", hips, [0.24, 0.13, 0], [0, 0, 0], null, bones);
     const chest = makeBone("chest", spine, [0.43, 0.10, 0], [0, 0, 0],
-      M("sphere", cat ? [0.58, 0.60, 0.43] : [0.64, 0.64, 0.48], body), bones);
+      M("sphere", cat ? [0.58, 0.60, 0.43] : [0.64, 0.64, 0.48], body,
+        null, RT(who, "body", [0.20, 0.10, 0.84, 0.78], 1)), bones);
     const neck = makeBone("neck", chest, [0.43, 0.34, 0], [0, 0, 0], null, bones);
-    const head = makeBone("head", neck, [0.24, 0.30, 0], [0, 0, 0],
-      M("sphere", cat ? [0.53, 0.49, 0.46] : [0.57, 0.53, 0.49], body), bones);
+    // Il punto di presa è un osso vero: la collottola resta l'ancora anche
+    // quando il corpo e la testa cambiano posa.
+    const scruff = makeBone("scruff", neck, [0.16, 0.40, 0], [0, 0, 0], null, bones);
+    const head = makeBone("head", scruff, [0.08, -0.10, 0], [0, 0, 0],
+      M("sphere", cat ? [0.53, 0.49, 0.46] : [0.57, 0.53, 0.49], body,
+        null, RT(who, "head", FUR_HEAD, 1)), bones);
     makeBone("muzzle", head, [0.42, -0.11, 0], [0, 0, 0],
-      M("sphere", cat ? [0.29, 0.19, 0.25] : [0.35, 0.22, 0.29], light), bones);
+      M("sphere", cat ? [0.29, 0.19, 0.25] : [0.35, 0.22, 0.29], light,
+        null, RT(who, "head", FUR_MUZZLE, 1)), bones);
     makeBone("nose", head, [0.65, -0.055, 0], [0, 0, 0],
       M("sphere", [0.105, 0.085, 0.115], nose), bones);
     makeBone("mouth", head, [0.62, -0.21, 0], [0, 0, 0],
@@ -161,7 +190,8 @@
       makeBone("ear_" + tag, head,
         cat ? [-0.02, 0.45, side * 0.29] : [0.02, 0.35, side * 0.40],
         [0, 0, side * (cat ? 0.12 : 0.48)],
-        M(cat ? "cone" : "sphere", earScale, dark), bones);
+        M(cat ? "cone" : "sphere", earScale, dark, null,
+          RT(who, "ear", FUR_EAR, 1)), bones);
       const eye = makeBone("eye_" + tag, head, [0.40, 0.11, side * 0.225],
         [0, 0, 0], M("sphere", [0.105, 0.125, 0.075], [0.95, 0.94, 0.86]), bones);
       makeBone("pupil_" + tag, eye, [0.064, 0, 0], [0, 0, 0],
@@ -179,14 +209,18 @@
     ];
     for (const [name, parent, x, z, side] of legs) {
       const front = name.startsWith("front");
+      const upperPart = front ? "leg_fu" : "leg_hu";
+      const lowerPart = front ? "leg_fl" : "leg_hl";
       const upper = makeBone(name, parent, [x, -0.32, z * side], [0, 0, 0],
         M("sphere", front ? [0.15, 0.34, 0.15] : [0.20, 0.35, 0.19], body,
-          [0, -0.27, 0]), bones);
+          [0, -0.27, 0], RT(who, upperPart, FUR_LEG_U, 1)), bones);
       const lower = makeBone(name.replace("front", "fore").replace("hind", "shin"),
         upper, [0, -0.50, 0], [0, 0, 0],
-        M("sphere", [0.115, 0.28, 0.115], dark, [0, -0.22, 0]), bones);
+        M("sphere", [0.115, 0.28, 0.115], dark, [0, -0.22, 0],
+          RT(who, lowerPart, FUR_LEG_L, 1)), bones);
       makeBone(name + "_paw", lower, [0, -0.44, 0], [0, 0, 0],
-        M("sphere", [0.18, 0.11, 0.21], light, [0.05, -0.025, 0]), bones);
+        M("sphere", [0.18, 0.11, 0.21], light, [0.05, -0.025, 0],
+          RT(who, lowerPart, FUR_PAW, 1)), bones);
     }
 
     // Coda a catena: ogni segmento eredita il movimento del precedente.
@@ -200,7 +234,8 @@
         i === 0 ? [tailX, 0.20, 0] : [-len * 1.18, 0, 0],
         [0, 0, cat ? -0.62 : -0.85],
         M("sphere", [len * 0.62, radius, radius], i === tailCount - 1 ? light : body,
-          [-len * 0.48, 0, 0]), bones);
+          [-len * 0.48, 0, 0],
+          RT(who, i < tailCount - 1 ? "tail_base" : "tail_tip", FUR_TAIL, 1)), bones);
       tailParent = node;
       tailX = -len;
     }
@@ -217,13 +252,17 @@
     const root = makeBone("root", null, [0, 0, 0], [0, 0, 0], null, bones);
     // La punta appoggia davvero sul pavimento: niente pennina sospesa.
     const body = makeBone("body", root, [0, 1.11, 0], [0, 0, 0],
-      M("cylinder", [0.40, 0.86, 0.40], blue), bones);
+      M("cylinder", [0.40, 0.86, 0.40], blue, null,
+        PT([0.26, 0.22, 0.74, 0.76], 0)), bones);
     makeBone("band", body, [0, 0.50, 0], [0, 0, 0],
-      M("cylinder", [0.415, 0.10, 0.415], coral), bones);
+      M("cylinder", [0.415, 0.10, 0.415], coral, null,
+        PT([0.25, 0.12, 0.75, 0.28], 0)), bones);
     makeBone("cap", body, [0, 0.93, 0], [0, 0, 0],
-      M("sphere", [0.43, 0.17, 0.43], pale), bones);
+      M("sphere", [0.43, 0.17, 0.43], pale, null,
+        PT([0.24, 0.04, 0.76, 0.22], 0)), bones);
     makeBone("tip", body, [0, -0.99, 0], [0, 0, Math.PI],
-      M("cone", [0.39, 0.64, 0.39], pale, [0, -0.20, 0]), bones);
+      M("cone", [0.39, 0.64, 0.39], pale, [0, -0.20, 0],
+        PT([0.24, 0.80, 0.76, 0.98], 0)), bones);
     makeBone("star", body, [0, 1.16, 0], [0, 0, 0],
       M("sphere", [0.17, 0.17, 0.10], gold), bones);
     makeBone("head", body, [0.02, 0.22, 0], [0, 0, 0], null, bones);
@@ -238,9 +277,11 @@
         M("sphere", [0.013, 0.013, 0.013], [1, 1, 1]), bones);
       const arm = makeBone("arm_" + tag, body, [0.02, 0.18, side * 0.40],
         [side * 0.25, 0, side * 0.25],
-        M("sphere", [0.09, 0.30, 0.09], blue, [0, -0.24, 0]), bones);
+        M("sphere", [0.09, 0.30, 0.09], blue, [0, -0.24, 0],
+          PT([0.20, 0.30, 0.80, 0.66], 0)), bones);
       makeBone("hand_" + tag, arm, [0, -0.47, 0], [0, 0, 0],
-        M("sphere", [0.11, 0.11, 0.11], pale), bones);
+        M("sphere", [0.11, 0.11, 0.11], pale, null,
+          PT([0.18, 0.05, 0.82, 0.25], 0)), bones);
     }
     makeBone("mouth", bones.head, [0.39, 0.01, 0], [0, 0, 0],
       M("sphere", [0.055, 0.030, 0.085], ink), bones);
@@ -469,14 +510,32 @@
       else if (isGrab) bodyAngle = 0.08 + 0.22 * progress;
       else if (isLift) bodyAngle = 0.28 + 0.45 * progress;
       else if (isRise) bodyAngle = 0.78 + 0.48 * progress;
-      else bodyAngle = 1.43 + side * 0.17;
+      else bodyAngle = 1.50 + side * 0.14;
       root.r[1] += sway * (held ? 0.035 : 0.075) + side * 0.16;
       root.r[2] = bodyAngle;
       root.p[1] += (isGrab || isLift || isRise) ? 0.16 : 0.08;
       rot(model, "spine", 0, 0,
         held ? -0.08 : ((isGrab || isLift || isRise) ? -0.15 : -0.05));
-      rot(model, "head", 0, gaze * 0.22,
-        held ? 0.18 : (isFall ? -0.10 : (isGrab ? 0.28 : 0.12)));
+      const scruffHang = !isFall && !held && !isGrab && !isLift && !isRise;
+      if (scruffHang) {
+        // Il peso passa dalla collottola: collo e testa cedono in avanti,
+        // il dorso resta quasi verticale e il muso non punta più in alto.
+        // La testa scende sotto il punto di presa e le orecchie si
+        // afflosciano ai lati: la mano resta davvero sopra la collottola.
+        rot(model, "neck", 0, 0, -1.35);
+        rot(model, "head", 0, gaze * 0.16, -0.10);
+        B(model, "head").p[1] = -0.55;
+        for (const name of ["ear_l", "ear_r"]) {
+          const ear = B(model, name);
+          ear.p[1] = 0.15;
+        }
+        rot(model, "ear_l", 0, 0, 2.20);
+        rot(model, "ear_r", 0, 0, -2.20);
+      } else {
+        rot(model, "neck", 0, 0, 0);
+        rot(model, "head", 0, gaze * 0.22,
+          held ? 0.18 : (isFall ? -0.10 : (isGrab ? 0.28 : 0.12)));
+      }
       if (isGrab) {
         // Presa appena accennata: corpo quasi orizzontale, zampe che
         // cercano ancora il pavimento.
@@ -525,15 +584,16 @@
         rot(model, "shin_r", 0, 0, -0.42);
         root.p[1] += Math.abs(Math.sin(tt * 5.2)) * 0.035;
       } else {
-        // Penzolamento libero: gli arti seguono la gravità.
-        rot(model, "front_l", 0, 0, -0.94 + sway * 0.08 - side * 0.13);
-        rot(model, "front_r", 0, 0, -0.84 - sway * 0.08 - side * 0.13);
-        rot(model, "fore_l", 0, 0, -0.58);
-        rot(model, "fore_r", 0, 0, -0.68);
-        rot(model, "hind_l", 0, 0, -1.08 + sway * 0.07 + side * 0.10);
-        rot(model, "hind_r", 0, 0, -1.18 - sway * 0.07 + side * 0.10);
-        rot(model, "shin_l", 0, 0, -0.34);
-        rot(model, "shin_r", 0, 0, -0.26);
+        // Penzolamento dalla collottola: le zampe cadono lungo il corpo,
+        // non restano divaricate come se il cane fosse sorretto per la pancia.
+        rot(model, "front_l", 0, 0, -1.22 + sway * 0.07 - side * 0.10);
+        rot(model, "front_r", 0, 0, -1.12 - sway * 0.07 - side * 0.10);
+        rot(model, "fore_l", 0, 0, -0.20);
+        rot(model, "fore_r", 0, 0, -0.30);
+        rot(model, "hind_l", 0, 0, -1.36 + sway * 0.06 + side * 0.08);
+        rot(model, "hind_r", 0, 0, -1.46 - sway * 0.06 + side * 0.08);
+        rot(model, "shin_l", 0, 0, 0.22);
+        rot(model, "shin_r", 0, 0, 0.16);
       }
       for (let i = 0; i < 4; i++) {
         if (B(model, "tail_" + i))
@@ -607,7 +667,7 @@
 
   /* ---------------------------------------------------------------- WebGL */
   function makeSphere(lat, lon) {
-    const pos = [], norm = [], idx = [];
+    const pos = [], norm = [], uv = [], idx = [];
     for (let y = 0; y <= lat; y++) {
       const v = y / lat;
       const phi = v * Math.PI;
@@ -619,6 +679,9 @@
         const nz = Math.sin(phi) * Math.sin(theta);
         pos.push(nx, ny, nz);
         norm.push(nx, ny, nz);
+        // v=1 in alto: con UNPACK_FLIP_Y_WEBGL la parte alta dello
+        // sprite originale resta in alto anche sulla sfera.
+        uv.push(u, 1 - v);
       }
     }
     for (let y = 0; y < lat; y++) {
@@ -628,15 +691,17 @@
         idx.push(a, b, a + 1, b, b + 1, a + 1);
       }
     }
-    return { pos, norm, idx };
+    return { pos, norm, uv, idx };
   }
   function makeCylinder(sides, cone) {
-    const pos = [], norm = [], idx = [];
+    const pos = [], norm = [], uv = [], idx = [];
     for (let i = 0; i <= sides; i++) {
-      const a = i / sides * TAU;
+      const u = i / sides;
+      const a = u * TAU;
       const x = Math.cos(a), z = Math.sin(a);
       pos.push(x, -0.5, z, cone ? 0 : x, 0.5, cone ? 0 : z);
       norm.push(x, 0, z, x, 0, z);
+      uv.push(u, 0, u, 1);
       if (i < sides) {
         const k = i * 2;
         idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
@@ -646,43 +711,74 @@
     const center = pos.length / 3;
     pos.push(0, -0.5, 0);
     norm.push(0, -1, 0);
+    uv.push(0.5, 0.5);
     for (let i = 0; i < sides; i++) {
       const a = i / sides * TAU, b = (i + 1) / sides * TAU;
       pos.push(Math.cos(a), -0.5, Math.sin(a), Math.cos(b), -0.5, Math.sin(b));
       norm.push(0, -1, 0, 0, -1, 0);
+      uv.push(a / TAU, 0, b / TAU, 0);
       const k = center + 1 + i * 2;
       idx.push(center, k + 1, k);
     }
-    return { pos, norm, idx };
+    return { pos, norm, uv, idx };
   }
 
   const VERTEX_SHADER = [
-    "attribute vec3 aPosition;", "attribute vec3 aNormal;",
+    "attribute vec3 aPosition;", "attribute vec3 aNormal;", "attribute vec2 aUV;",
     "uniform mat4 uModel;", "uniform mat4 uViewProj;", "uniform mat3 uNormal;",
     "uniform vec2 uCenter;", "uniform vec2 uOffset;", "uniform float uScale;",
-    "varying vec3 vNormal;", "varying vec3 vWorld;",
-    "void main(){ vec4 w = uModel * vec4(aPosition,1.0);",
+    "uniform vec4 uUVRect; uniform float uFur;",
+    "varying vec3 vNormal; varying vec3 vWorld; varying vec2 vUV;",
+    "void main(){ float strand = sin(aPosition.x*91.0+aPosition.y*47.0+",
+    "   aPosition.z*63.0)*0.5+0.5;",
+    " vec3 p = aPosition + aNormal*uFur*0.020*(0.35+0.65*strand);",
+    " vec4 w = uModel * vec4(p,1.0);",
     " vWorld = w.xyz; vNormal = normalize(uNormal * aNormal);",
+    // Le tavole originali hanno y=0 in alto; WebGL, dopo il flip,
+    // usa y=1 in alto. Il ritaglio resta quindi dritto.
+    " vUV = vec2(uUVRect.x + aUV.x*uUVRect.z,",
+    "            1.0 - uUVRect.y - uUVRect.w + aUV.y*uUVRect.w);",
     " vec4 clip = uViewProj * w;",
     " gl_Position = vec4((clip.xy-uCenter*clip.w)*uScale+uOffset*clip.w,",
     "                     clip.z, clip.w); }"
   ].join("\n");
   const FRAGMENT_SHADER = [
     "precision mediump float;", "uniform vec3 uColor; uniform vec3 uEye;",
-    "varying vec3 vNormal; varying vec3 vWorld;",
+    "uniform sampler2D uTexture; uniform float uTexStrength;",
+    "uniform float uTint; uniform float uFur;",
+    "varying vec3 vNormal; varying vec3 vWorld; varying vec2 vUV;",
     "void main(){ vec3 n = normalize(vNormal);",
     " vec3 lightDir = normalize(vec3(0.45,0.82,0.55));",
     " float diff = max(dot(n,lightDir),0.0);",
     " vec3 viewDir = normalize(uEye-vWorld);",
-    " float rim = pow(1.0-max(dot(n,viewDir),0.0),2.2)*0.18;",
+    " float rim = pow(1.0-max(dot(n,viewDir),0.0),2.2)*0.20;",
     " float spec = pow(max(dot(reflect(-lightDir,n),viewDir),0.0),24.0)*0.20;",
-    " vec3 col = uColor*(0.43+0.57*diff)+vec3(rim+spec);",
+    " vec4 texel = texture2D(uTexture, vUV);",
+    " vec3 tex = texel.rgb;",
+    " float lum = dot(tex, vec3(0.299,0.587,0.114));",
+    " vec3 fur = mix(uColor*(0.46+1.12*lum),",
+    "                tex*(0.62+0.38*uColor), 0.55);",
+    " fur += (tex-vec3(lum))*0.24;",
+    // Le parti ritagliate hanno angoli trasparenti: non devono diventare
+    " float texMask = uTexStrength*smoothstep(0.02,0.92,texel.a);",
+    // macchie nere né coprire il colore anatomico.
+    " vec3 bodyTex = mix(mix(uColor, tex, uTexStrength),",
+    "                    mix(uColor, fur, uTexStrength), uTint);",
+    " vec3 base = mix(uColor, bodyTex, texMask);",
+    " float strands = sin(vWorld.x*173.0+sin(vWorld.y*91.0))*",
+    "                  sin(vWorld.z*149.0+vWorld.y*37.0);",
+    " base *= 1.0 + strands*0.045*uFur;",
+    " float furShade = uFur>0.0 ? strands*0.024*uFur : 0.0;",
+    " vec3 col = base*(0.43+0.57*diff)+vec3(rim+spec+furShade);",
     " gl_FragColor = vec4(col,1.0); }"
   ].join("\n");
 
   class Renderer {
-    constructor(canvas, who) {
+    constructor(canvas, who, options) {
       this.canvas = canvas;
+      const opts = options || {};
+      this.textureBase = opts.textureBase || global.PENNY_RIG3D_TEXTURE_BASE || "";
+      this.textureCache = {};
       const gl = canvas.getContext && (canvas.getContext("webgl", {
         alpha: true, antialias: true, premultipliedAlpha: false,
         preserveDrawingBuffer: false
@@ -701,6 +797,40 @@
       gl.depthFunc(gl.LEQUAL);
       gl.disable(gl.CULL_FACE);
       gl.clearColor(0, 0, 0, 0);
+      this._preloadTextures();
+    }
+    _preloadTextures() {
+      for (const b of Object.values(this.model.bones)) {
+        if (b.mesh && b.mesh.texture) this._texture(b.mesh.texture);
+      }
+    }
+    _texture(desc) {
+      if (!desc || !this.textureBase || typeof global.Image !== "function") return null;
+      const key = desc.source;
+      if (this.textureCache[key]) return this.textureCache[key];
+      const gl = this.gl;
+      const entry = { ready: false, texture: gl.createTexture() };
+      this.textureCache[key] = entry;
+      const image = new global.Image();
+      image.onload = () => {
+        try {
+          gl.bindTexture(gl.TEXTURE_2D, entry.texture);
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA,
+                        gl.UNSIGNED_BYTE, image);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          entry.ready = true;
+        } catch (error) {
+          // file:// può negare l'upload della texture: resta il volume 3D.
+          entry.failed = true;
+        }
+      };
+      image.onerror = () => { entry.failed = true; };
+      image.src = this.textureBase.replace(/\/$/, "") + "/" + key + ".png";
+      return entry;
     }
     _shader(type, source) {
       const gl = this.gl;
@@ -723,6 +853,7 @@
       this.loc = {
         pos: gl.getAttribLocation(p, "aPosition"),
         norm: gl.getAttribLocation(p, "aNormal"),
+        uv: gl.getAttribLocation(p, "aUV"),
         model: gl.getUniformLocation(p, "uModel"),
         vp: gl.getUniformLocation(p, "uViewProj"),
         normal: gl.getUniformLocation(p, "uNormal"),
@@ -730,10 +861,17 @@
         eye: gl.getUniformLocation(p, "uEye"),
         center: gl.getUniformLocation(p, "uCenter"),
         offset: gl.getUniformLocation(p, "uOffset"),
-        scale: gl.getUniformLocation(p, "uScale")
+        scale: gl.getUniformLocation(p, "uScale"),
+        uvRect: gl.getUniformLocation(p, "uUVRect"),
+        fur: gl.getUniformLocation(p, "uFur"),
+        texture: gl.getUniformLocation(p, "uTexture"),
+        texStrength: gl.getUniformLocation(p, "uTexStrength"),
+        tint: gl.getUniformLocation(p, "uTint")
       };
       gl.enableVertexAttribArray(this.loc.pos);
       gl.enableVertexAttribArray(this.loc.norm);
+      gl.enableVertexAttribArray(this.loc.uv);
+      gl.uniform1i(this.loc.texture, 0);
       return p;
     }
     _mesh(data) {
@@ -745,6 +883,9 @@
       out.norm = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, out.norm);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data.norm), gl.STATIC_DRAW);
+      out.uv = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, out.uv);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data.uv), gl.STATIC_DRAW);
       out.idx = gl.createBuffer();
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, out.idx);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,
@@ -755,6 +896,7 @@
       if (who !== this.who) {
         this.model = buildModel(who);
         this.who = who;
+        this._preloadTextures();
       }
     }
     _worldMatrices() {
@@ -802,7 +944,7 @@
         m[3] * x + m[7] * y + m[11] * z + m[15]
       ];
     }
-    _screenFrame(worlds, vp, w, h, lifted) {
+    _screenFrame(worlds, vp, w, h, lifted, falling) {
       let minx = Infinity, maxx = -Infinity, miny = Infinity, maxy = -Infinity;
       for (const b of Object.values(this.model.bones)) {
         if (!b.mesh) continue;
@@ -825,9 +967,27 @@
       const height = Math.max(0.001, maxy - miny);
       const scale = Math.min(1, (2 * (w - 18) / w) / width,
                                 (2 * (h - 18) / h) / height);
-      if (lifted) {
-        // Sospeso: il volume va centrato, non ancorato a un pavimento che
-        // in quel momento non è sotto le zampe.
+      if (lifted && worlds.scruff) {
+        // Presa per la collottola: il punto di presa resta in alto e tutto
+        // il corpo pende da lì. Non è una sprite centrata nella finestra.
+        const grip = this._clip(vp, [worlds.scruff[12], worlds.scruff[13],
+                                     worlds.scruff[14]]);
+        const gx = grip[0] / grip[3], gy = grip[1] / grip[3];
+        const halfSpan = Math.max(0.001, gx - minx, maxx - gx);
+        const below = Math.max(0.001, gy - miny);
+        const above = Math.max(0.001, maxy - gy);
+        const gripScale = Math.min(scale,
+          (w - 18) / (w * halfSpan),
+          2 * (h - 20) / (h * below),
+          20 / (h * above));
+        return {
+          center: [gx, gy],
+          offset: [0, 1 - 2 * 12 / h],
+          scale: gripScale
+        };
+      }
+      if (lifted || falling) {
+        // In caduta il volume resta intero; non è più appeso alla presa.
         return {
           center: [(minx + maxx) * 0.5, (miny + maxy) * 0.5],
           offset: [0, 0],
@@ -848,14 +1008,29 @@
         mm = mMultiply(mm, mScale(b.ms[0], b.ms[1], b.ms[2]));
         const mesh = this.meshes[b.mesh.shape] || this.meshes.sphere;
         const gl = this.gl;
+        const desc = b.mesh.texture;
+        const entry = this._texture(desc);
+        const rect = desc && desc.rect ? desc.rect : [0, 0, 1, 1];
         gl.uniformMatrix4fv(this.loc.model, false, new Float32Array(mm));
         gl.uniformMatrix3fv(this.loc.normal, false,
           new Float32Array(normalMatrix(mm)));
         gl.uniform3fv(this.loc.color, new Float32Array(b.mesh.color));
+        gl.uniform4fv(this.loc.uvRect, new Float32Array([
+          rect[0], rect[1], rect[2] - rect[0], rect[3] - rect[1]
+        ]));
+        gl.uniform1f(this.loc.fur, desc ? (desc.fur || 0) : 0);
+        gl.uniform1f(this.loc.tint, desc ? (desc.tint || 0) : 0);
+        gl.uniform1f(this.loc.texStrength, entry && entry.ready ? 1 : 0);
+        if (entry && entry.ready) {
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, entry.texture);
+        }
         gl.bindBuffer(gl.ARRAY_BUFFER, mesh.pos);
         gl.vertexAttribPointer(this.loc.pos, 3, gl.FLOAT, false, 0, 0);
         gl.bindBuffer(gl.ARRAY_BUFFER, mesh.norm);
         gl.vertexAttribPointer(this.loc.norm, 3, gl.FLOAT, false, 0, 0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, mesh.uv);
+        gl.vertexAttribPointer(this.loc.uv, 2, gl.FLOAT, false, 0, 0);
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.idx);
         gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
       }
@@ -882,7 +1057,7 @@
       gl.uniform3fv(this.loc.eye, new Float32Array(eye));
       const worlds = this._worldMatrices();
       const frame = this._screenFrame(worlds, vp, w, h,
-        !!(state.lifting || state.falling));
+        !!state.lifting, !!state.falling);
       gl.uniform2fv(this.loc.center, new Float32Array(frame.center));
       gl.uniform2fv(this.loc.offset, new Float32Array(frame.offset));
       gl.uniform1f(this.loc.scale, frame.scale);
@@ -925,19 +1100,40 @@
   }
 
   class SoftRenderer {
-    constructor(canvas, who) {
+    constructor(canvas, who, options) {
       const ctx = canvas.getContext && canvas.getContext("2d", { alpha: true });
       if (!ctx) throw new Error("canvas 2D non disponibile");
+      const opts = options || {};
       this.canvas = canvas;
       this.ctx = ctx;
       this.who = who || "nina";
+      this.textureBase = opts.textureBase || global.PENNY_RIG3D_TEXTURE_BASE || "";
+      this.textureCache = {};
       this.model = buildModel(this.who);
       this.kind = "canvas2d";
+      this._preloadTextures();
+    }
+    _preloadTextures() {
+      for (const b of Object.values(this.model.bones)) {
+        if (b.mesh && b.mesh.texture) this._texture(b.mesh.texture);
+      }
+    }
+    _texture(desc) {
+      if (!desc || !this.textureBase || typeof global.Image !== "function") return null;
+      const key = desc.source;
+      if (this.textureCache[key]) return this.textureCache[key];
+      const entry = { ready: false, image: new global.Image() };
+      entry.image.onload = () => { entry.ready = true; };
+      entry.image.onerror = () => { entry.failed = true; };
+      this.textureCache[key] = entry;
+      entry.image.src = this.textureBase.replace(/\/$/, "") + "/" + key + ".png";
+      return entry;
     }
     setCharacter(who) {
       if (who !== this.who) {
         this.model = buildModel(who);
         this.who = who;
+        this._preloadTextures();
       }
     }
     _worldMatrices() {
@@ -986,7 +1182,7 @@
       }
       return pts;
     }
-    _frame(worlds, vp, w, h, lifted) {
+    _frame(worlds, vp, w, h, lifted, falling) {
       let minx = Infinity, maxx = -Infinity, miny = Infinity, maxy = -Infinity;
       for (const b of Object.values(this.model.bones)) {
         if (!b.mesh) continue;
@@ -1008,7 +1204,21 @@
       const width = Math.max(0.001, maxx - minx), height = Math.max(0.001, maxy - miny);
       const scale = Math.min(1, (2 * (w - 18) / w) / width,
                                 (2 * (h - 18) / h) / height);
-      if (lifted) {
+      if (lifted && worlds.scruff) {
+        const grip = this._clip(vp, [worlds.scruff[12], worlds.scruff[13],
+                                     worlds.scruff[14]]);
+        const gx = grip[0] / grip[3], gy = grip[1] / grip[3];
+        const halfSpan = Math.max(0.001, gx - minx, maxx - gx);
+        const below = Math.max(0.001, gy - miny);
+        const above = Math.max(0.001, maxy - gy);
+        const gripScale = Math.min(scale,
+          (w - 18) / (w * halfSpan),
+          2 * (h - 20) / (h * below),
+          20 / (h * above));
+        return { center: [gx, gy], offset: [0, 1 - 2 * 12 / h],
+                 scale: gripScale };
+      }
+      if (lifted || falling) {
         return { center: [(minx + maxx) * 0.5, (miny + maxy) * 0.5],
                  offset: [0, 0], scale };
       }
@@ -1080,6 +1290,26 @@
       ctx.lineWidth = 0.75;
       ctx.fill();
       ctx.stroke();
+      // La pelle arriva dalle tavole originali; il solido 3D sotto resta
+      // come riserva finché l'immagine non è pronta e nelle trasparenze.
+      const desc = item.texture;
+      const entry = this._texture(desc);
+      if (entry && entry.ready && ctx.save && ctx.clip && ctx.drawImage) {
+        const img = entry.image;
+        const iw = img.naturalWidth || img.width;
+        const ih = img.naturalHeight || img.height;
+        const r = desc.rect || [0, 0, 1, 1];
+        const sx = r[0] * iw, sy = r[1] * ih;
+        const sw = Math.max(1, (r[2] - r[0]) * iw);
+        const sh = Math.max(1, (r[3] - r[1]) * ih);
+        ctx.save();
+        ctx.clip();
+        ctx.globalAlpha = desc.tint ? 0.96 : 0.90;
+        if (desc.tint) ctx.globalCompositeOperation = "luminosity";
+        ctx.drawImage(img, sx, sy, sw, sh, left, top,
+                      Math.max(1, right - left), Math.max(1, bottom - top));
+        ctx.restore();
+      }
     }
     render(state) {
       const dpr = Math.min(2, global.devicePixelRatio || 1);
@@ -1096,13 +1326,14 @@
       const vp = mMultiply(proj, mLookAt(eye, [0,1.20,0], [0,1,0]));
       const worlds = this._worldMatrices();
       const frame = this._frame(worlds, vp, w, h,
-        !!(state.lifting || state.falling));
+        !!state.lifting, !!state.falling);
       const draw = [];
       for (const b of Object.values(this.model.bones)) {
         if (!b.mesh || b.visible === false) continue;
         const shape = this._meshShape(worlds[b.name], b, vp, frame, w, h);
         if (shape) draw.push({ depth: shape.center[2], points: shape.points,
-                               color: b.mesh.color, sphere: shape.sphere });
+                               color: b.mesh.color, sphere: shape.sphere,
+                               texture: b.mesh.texture });
       }
       draw.sort((a,b) => b.depth - a.depth);
       for (const item of draw) this._paint(item);
@@ -1110,12 +1341,12 @@
     }
   }
 
-  function create(canvas, who) {
+  function create(canvas, who, options) {
     try {
-      return new Renderer(canvas, who || "nina");
+      return new Renderer(canvas, who || "nina", options);
     } catch (webglError) {
       try {
-        return new SoftRenderer(canvas, who || "nina");
+        return new SoftRenderer(canvas, who || "nina", options);
       } catch (e) {
         if (global.console && console.debug)
           console.debug("Penny 3D:", (e && e.message) || webglError || e);

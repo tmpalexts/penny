@@ -1,8 +1,9 @@
 """Modello 3D originale e scheletro gerarchico di Penny & Friends.
 
-Nessuna libreria, texture o modello esterno: il corpo è fatto di solidi
-volumetrici collegati da ossa. Questo modulo contiene solo matematica e
-animazione; il disegno con Qt vive in ``rig3d.py``.
+Nessuna libreria o modello di terzi: il corpo è fatto di solidi volumetrici
+collegati da ossa, mentre la pelle arriva dalle tavole originali disegnate
+per i personaggi. Questo modulo contiene solo matematica e animazione; il
+disegno con Qt vive in ``rig3d.py``.
 
 La struttura iniziale arriva da ``rig3d_model.json`` (condivisa con la demo
 web). Le pose sono riscritte qui con tempi propri di Nina, Buddy e Penny.
@@ -91,6 +92,7 @@ class Bone:
     scale: Optional[Vec3] = None
     color: Optional[Vec3] = None
     offset: Vec3 = (0, 0, 0)
+    texture: Optional[dict] = None
     bind_p: Vec3 = field(default_factory=tuple)  # type: ignore[assignment]
     bind_r: Vec3 = field(default_factory=tuple)  # type: ignore[assignment]
     bind_scale: Optional[Vec3] = None
@@ -133,6 +135,7 @@ class Model3D:
                 scale=tuple(row["scale"]) if row.get("scale") else None,
                 color=tuple(row["color"]) if row.get("color") else None,
                 offset=tuple(row.get("offset") or (0, 0, 0)),
+                texture=row.get("texture"),
             ))
         return cls(key, data[key]["kind"], bones)
 
@@ -364,7 +367,7 @@ class Model3D:
             elif is_rise:
                 body_angle = 0.78 + 0.48 * progress
             else:
-                body_angle = 1.43 + side * 0.17
+                body_angle = 1.50 + side * 0.14
             root.r = (root.r[0],
                       root.r[1] + sway * (0.035 if held else 0.075) + side * 0.16,
                       body_angle)
@@ -374,9 +377,23 @@ class Model3D:
             self.rot("spine", 0, 0,
                      -0.08 if held else
                      (-0.15 if (is_grab or is_lift or is_rise) else -0.05))
-            self.rot("head", 0, gaze * 0.22,
-                     0.18 if held else
-                     (-0.10 if is_fall else (0.28 if is_grab else 0.12)))
+            scruff_hang = not (is_fall or held or is_grab or is_lift or is_rise)
+            if scruff_hang:
+                # Il cucciolo è davvero sospeso per la collottola: il collo
+                # cede sotto il peso e le zampe scendono lungo il corpo.
+                self.rot("neck", 0, 0, -1.35)
+                self.rot("head", 0, gaze * 0.16, -0.10)
+                head = self.b("head")
+                head.p = (head.p[0], -0.55, head.p[2])
+                for name, angle in (("ear_l", 2.20), ("ear_r", -2.20)):
+                    ear = self.b(name)
+                    ear.p = (ear.p[0], 0.15, ear.p[2])
+                    self.rot(name, 0, 0, angle)
+            else:
+                self.rot("neck", 0, 0, 0)
+                self.rot("head", 0, gaze * 0.22,
+                         0.18 if held else
+                         (-0.10 if is_fall else (0.28 if is_grab else 0.12)))
             if is_grab:
                 # Presa appena accennata: il corpo è ancora quasi orizzontale.
                 self.rot("front_l", 0, 0, -0.42)
@@ -425,15 +442,16 @@ class Model3D:
                 root.p = (root.p[0], root.p[1] + abs(math.sin(t * 5.2)) * 0.035,
                           root.p[2])
             else:
-                # Penzolamento libero: gli arti seguono la gravità.
-                self.rot("front_l", 0, 0, -0.94 + sway * 0.08 - side * 0.13)
-                self.rot("front_r", 0, 0, -0.84 - sway * 0.08 - side * 0.13)
-                self.rot("fore_l", 0, 0, -0.58)
-                self.rot("fore_r", 0, 0, -0.68)
-                self.rot("hind_l", 0, 0, -1.08 + sway * 0.07 + side * 0.10)
-                self.rot("hind_r", 0, 0, -1.18 - sway * 0.07 + side * 0.10)
-                self.rot("shin_l", 0, 0, -0.34)
-                self.rot("shin_r", 0, 0, -0.26)
+                # Penzolamento dalla collottola: gli arti seguono la gravità
+                # lungo il dorso, non restano aperti come su un tavolo.
+                self.rot("front_l", 0, 0, -1.22 + sway * 0.07 - side * 0.10)
+                self.rot("front_r", 0, 0, -1.12 - sway * 0.07 - side * 0.10)
+                self.rot("fore_l", 0, 0, -0.20)
+                self.rot("fore_r", 0, 0, -0.30)
+                self.rot("hind_l", 0, 0, -1.36 + sway * 0.06 + side * 0.08)
+                self.rot("hind_r", 0, 0, -1.46 - sway * 0.06 + side * 0.08)
+                self.rot("shin_l", 0, 0, 0.22)
+                self.rot("shin_r", 0, 0, 0.16)
             for i in range(4):
                 if self.b(f"tail_{i}"):
                     self.add_rot(

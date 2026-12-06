@@ -5,6 +5,16 @@ const path = require("path");
 const vm = require("vm");
 const root = path.resolve(__dirname, "..");
 const context = { console, devicePixelRatio: 1 };
+// Finto caricatore: verifica che le pelli originali arrivino davvero al
+// renderer e non soltanto che il modello abbia una texture assegnata.
+context.Image = class {
+  constructor() { this.width = 256; this.height = 256; this.onload = null; }
+  set src(value) {
+    this._src = value;
+    if (this.onload) this.onload();
+  }
+  get src() { return this._src; }
+};
 vm.createContext(context);
 vm.runInContext(fs.readFileSync(path.join(root, "penny", "rig3d.js"), "utf8"), context);
 const gl = new Proxy({}, { get(target, key) {
@@ -20,8 +30,52 @@ const gl = new Proxy({}, { get(target, key) {
 } });
 const canvas = { clientWidth: 190, clientHeight: 210, getContext: () => gl };
 for (const who of ["nina", "buddy", "penny"]) {
-  const renderer = context.PennyRig3D.create(canvas, who);
+  const renderer = context.PennyRig3D.create(canvas, who,
+    { textureBase: "assets/textures" });
   if (!renderer) throw new Error(`${who}: renderer non creato`);
+  const model = context.PennyRig3D.buildModel(who);
+  const textured = Object.values(model.bones).filter(b => b.mesh && b.mesh.texture);
+  if (textured.length < (who === "penny" ? 8 : 19)) {
+    throw new Error(`${who}: pelle originale non assegnata alle ossa`);
+  }
+  for (const b of textured) {
+    if (!b.mesh.texture.source || !b.mesh.texture.rect) {
+      throw new Error(`${who}/${b.name}: texture incompleta`);
+    }
+  }
+  if (who !== "penny") {
+    if (!model.bones.scruff || model.bones.head.parent !== model.bones.scruff) {
+      throw new Error(`${who}: la testa non è appesa alla collottola`);
+    }
+    context.PennyRig3D.applyPose(renderer.model, {
+      time: 1050, yaw: -0.25, lifting: true, lift_pose: "dangle",
+      lift_progress: 1
+    });
+    const worlds = renderer._worldMatrices();
+    const vp = context.PennyRig3D.matrices.mMultiply(
+      context.PennyRig3D.matrices.mPerspective(32 * Math.PI / 180, 190 / 210, 0.1, 30),
+      context.PennyRig3D.matrices.mLookAt([3.4, 2.5, 6.3], [0, 1.2, 0], [0, 1, 0]));
+    const gripFrame = renderer._screenFrame(worlds, vp, 190, 210, true, false);
+    if (Math.abs(gripFrame.offset[1] - (1 - 24 / 210)) > 1e-6) {
+      throw new Error(`${who}: la presa non resta sul punto della collottola`);
+    }
+    if (gripFrame.scale < 0.72) {
+      throw new Error(`${who}: sollevamento troppo rimpicciolito (${gripFrame.scale})`);
+    }
+    const grip = renderer._clip(vp, [worlds.scruff[12], worlds.scruff[13],
+                                     worlds.scruff[14]]);
+    if (Math.abs(gripFrame.center[0] - grip[0] / grip[3]) > 1e-6 ||
+        Math.abs(gripFrame.center[1] - grip[1] / grip[3]) > 1e-6) {
+      throw new Error(`${who}: inquadratura non ancorata alla collottola`);
+    }
+  }
+  const loaded = Object.values(renderer.textureCache || {})
+    .filter(entry => entry.ready);
+  if (!loaded.length) throw new Error(`${who}: texture originali non caricate`);
+  const sphere = context.PennyRig3D.shapes.sphere(4, 6);
+  if (!sphere.uv || sphere.uv.length !== sphere.pos.length / 3 * 2) {
+    throw new Error("UV della pelle mancanti");
+  }
   for (const yaw of [-0.25, Math.PI / 2, Math.PI]) {
     context.PennyRig3D.applyPose(renderer.model, {
       time: 1200, yaw, action: "idle", moving: false

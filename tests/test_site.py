@@ -110,6 +110,28 @@ class SiteTests(unittest.TestCase):
         self.assertNotIn("perspective(700px) rotateY", self.index)
         self.assertNotIn("/*__RIG3D_MODEL__*/", self.index)
 
+    def test_texture_originale_e_collottola(self):
+        for name in ("rig_buddy_body", "rig_buddy_head", "rig_buddy_ear",
+                     "rig_buddy_leg_fu", "rig_buddy_leg_fl",
+                     "rig_buddy_leg_hu", "rig_buddy_leg_hl",
+                     "rig_buddy_tail_base", "rig_buddy_tail_tip",
+                     "rig_nina_body", "rig_nina_head", "penny_idle"):
+            self.assertTrue((DOCS / "assets" / "textures" / f"{name}.png").exists(),
+                            name)
+        self.assertIn('const RIG_TEXTURE_BASE = "assets/textures";', self.index)
+        self.assertIn("uUVRect", self.index)
+        self.assertIn("uTexStrength", self.index)
+        self.assertIn("uFur", self.index)
+        self.assertIn("texture2D(uTexture, vUV)", self.index)
+        self.assertIn("texel.a", self.index)
+        self.assertIn("UNPACK_FLIP_Y_WEBGL", self.index)
+        self.assertIn("1.0 - uUVRect.y - uUVRect.w", self.index)
+        self.assertIn("scruff", self.index)
+        self.assertIn(" Presa per la collottola", self.index)
+        self.assertIn('rot(model, "ear_l", 0, 0, 2.20)', self.index)
+        self.assertIn('rot(model, "ear_r", 0, 0, -2.20)', self.index)
+        self.assertIn('B(model, "head").p[1] = -0.55', self.index)
+
     def test_audio_solo_al_passaggio_e_senza_campanella(self):
         self.assertIn("function hoverMelody()", self.index)
         self.assertIn('addEventListener("pointerenter", hoverMelody)', self.index)
