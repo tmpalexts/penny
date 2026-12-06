@@ -35,7 +35,8 @@ def main() -> int:
         report["challenge_chars"] = len(challenge)
         (OUT / "challenge.b64").write_text(challenge, encoding="ascii")
         print("challenge chars:", len(challenge))
-        proof = duckai.solve_challenge(challenge, stack=client.fe_stack)
+        proof = duckai.solve_challenge(
+            challenge, stack=client.fe_stack, fe_version=client.fe_version)
         decoded = json.loads(__import__("base64").b64decode(proof))
         report["solved"] = {
             "keys": sorted(decoded),

@@ -23,7 +23,9 @@ from penny import duckai  # noqa: E402
 from penny.duckai import DuckAIClient  # noqa: E402
 
 CHALLENGE = """(async function() {
-  return {client_hashes: [navigator.userAgent, "prova"],
+  return {client_hashes: [navigator.userAgent,
+                          window.top.__DDG_BE_VERSION__,
+                          window.top.__DDG_FE_CHAT_HASH__],
           meta: {origin: "https://duck.ai"}};
 })()"""
 
@@ -107,6 +109,12 @@ class DuckAIEndToEndTests(unittest.TestCase):
         self.assertEqual(first_chat["model"], client.model)
         self.assertEqual(first_chat["version"], "test-abc123")
         self.assertTrue(first_chat["proof"])
+        proof = json.loads(base64.b64decode(first_chat["proof"]))
+        self.assertEqual(proof["client_hashes"][1],
+                         duckai._b64_sha256("test"))
+        self.assertEqual(proof["client_hashes"][2],
+                         duckai._b64_sha256("abc123"))
+        self.assertIn("entry.duckai", proof["meta"]["stack"])
         self.assertTrue(json.loads(base64.b64decode(
             first_chat["signals"]))["events"])
         message = second_chat["body"]["messages"][0]

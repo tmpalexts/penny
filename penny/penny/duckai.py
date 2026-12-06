@@ -83,7 +83,7 @@ _MODEL_EFFORT: Dict[str, str] = {
     "mistral-small-2603": "none",
 }
 
-_MIN_INTERVAL = 15.0  # secondi fra una richiesta e l'altra (rate limit duck.ai)
+_MIN_INTERVAL = 1.0  # pausa minima; il 429 usa il backoff del server
 
 
 class DuckAIError(Exception):
@@ -187,12 +187,15 @@ def _b64_sha256(s: str) -> str:
     return base64.b64encode(hashlib.sha256(s.encode("utf-8")).digest()).decode("ascii")
 
 
-def _prepare_stubs(challenge_js: str) -> str:
+def _prepare_stubs(challenge_js: str, fe_tag: str = "dev",
+                    fe_sha: str = "hash") -> str:
     lookup = _build_html_lookup(challenge_js)
     return (
         _load_stubs()
         .replace("__UA_JSON__", json.dumps(USER_AGENT))
         .replace("__HTML_LOOKUP_JSON__", json.dumps(lookup))
+        .replace("__FE_TAG_JSON__", json.dumps(fe_tag))
+        .replace("__FE_SHA_JSON__", json.dumps(fe_sha))
     )
 
 
@@ -218,7 +221,10 @@ def _finish_result(res: Dict[str, Any], started: Optional[float] = None,
     meta = res.get("meta") or {}
     meta["origin"] = "https://duck.ai"
     bundle = stack or "https://duck.ai/dist/duckai-dist/entry.duckai.js"
-    meta["stack"] = f"Error\n    at {bundle}:2:1308110"
+    meta["stack"] = (
+        f"Error\n    at l ({bundle}:2:1695625)\n"
+        f"    at async {bundle}:2:1519117"
+    )
     elapsed = int((time.monotonic() - started) * 1000) if started else 15
     # Il browser misura solo l'esecuzione della sfida (tipicamente 8–27 ms),
     # non l'avvio del runtime: un valore enorme sembra automazione.
@@ -354,8 +360,13 @@ def _solve_with_engine(challenge_js: str, stubs: str) -> Dict[str, Any]:
     raise ChallengeError("; ".join(errors) or "nessun runtime JS disponibile")
 
 
-def solve_challenge(challenge_b64: str, stack: Optional[str] = None) -> str:
-    """Risolve la sfida x-vqd-hash-1 e restituisce l'header da inviare."""
+def solve_challenge(challenge_b64: str, stack: Optional[str] = None,
+                    fe_version: Optional[str] = None) -> str:
+    """Risolve la sfida x-vqd-hash-1 e restituisce l'header da inviare.
+
+    ``fe_version`` è ``<tag>-<sha>`` e viene esposto alla pagina come
+    ``__DDG_BE_VERSION__`` / ``__DDG_FE_CHAT_HASH__``.
+    """
     started = time.monotonic()
     try:
         raw = str(challenge_b64).strip()
@@ -364,7 +375,10 @@ def solve_challenge(challenge_b64: str, stack: Optional[str] = None) -> str:
     except Exception as e:
         raise ChallengeError(f"sfida non valida: {e}")
 
-    stubs = _prepare_stubs(js)
+    tag, sha = "dev", "hash"
+    if fe_version and "-" in fe_version:
+        tag, sha = fe_version.rsplit("-", 1)
+    stubs = _prepare_stubs(js, tag, sha)
     res: Optional[Dict[str, Any]] = None
     try:
         res = _solve_with_node(js, stubs)
@@ -382,17 +396,33 @@ def solve_challenge(challenge_b64: str, stack: Optional[str] = None) -> str:
 def make_fe_signals() -> str:
     """Telemetria di interazione del frontend (header x-fe-signals).
 
-    Il frontend reale invia b64(JSON({start, events, end})); per un client
-    headless l'oggetto minimo è sufficiente.
+    La forma segue il flusso reale della pagina: prime impressioni, apertura
+    della chat, alcuni eventi di digitazione e invio. I delta sono crescenti
+    e ``end`` è successivo all'ultimo evento, come nel frontend.
     """
     now = int(time.time() * 1000)
-    delta = 40 + int(time.time() * 1000) % 200
+    delta = 80 + int(time.time() * 1000) % 101
+    events = [
+        {"name": "onboarding_impression_1", "delta": delta},
+    ]
+    delta += 120 + int(time.time() * 1000) % 141
+    events.append({"name": "onboarding_impression_2", "delta": delta})
+    delta += 200 + int(time.time() * 1000) % 301
+    events.append({"name": "startNewChat", "delta": delta})
+    for _ in range(6 + int(time.time() * 1000) % 13):
+        delta += 40 + int(time.time() * 1000) % 141
+        events.append({"name": "user_input", "delta": delta,
+                       "trusted": True})
+    delta += 120 + int(time.time() * 1000) % 231
+    events.append({"name": "user_submit", "delta": delta,
+                   "trusted": True})
     payload = {
-        "start": now,
-        "events": [{"name": "action", "delta": delta, "trusted": True}],
-        "end": delta + 15 + int(time.time() * 1000) % 60,
+        "start": now - 3000,
+        "events": events,
+        "end": max(delta + 20 + int(time.time() * 1000) % 71, 3000),
     }
-    return base64.b64encode(json.dumps(payload, separators=(",", ":")).encode()).decode("ascii")
+    return base64.b64encode(
+        json.dumps(payload, separators=(",", ":")).encode()).decode("ascii")
 
 
 # ---------------------------------------------------------------------
@@ -420,6 +450,7 @@ class DuckAIClient:
         self._conn_key = None
         self._cookies: Dict[str, str] = {}
         self._pending_hash: Optional[str] = None
+        self._vqd4: Optional[str] = None
         self._last_request = 0.0
         self._warmed = False
         self._lock = threading.Lock()
@@ -617,6 +648,7 @@ class DuckAIClient:
             self._check_cancel(cancel_event)
             raise TransientNetworkError(f"connessione a duck.ai non riuscita: {e}") from e
         self._check_cancel(cancel_event)
+        self._vqd4 = r.headers.get("x-vqd-4") or self._vqd4
         challenge = r.headers.get("x-vqd-hash-1")
         if not challenge:
             raise ChallengeError("il server non ha restituito x-vqd-hash-1")
@@ -787,7 +819,8 @@ class DuckAIClient:
         challenge = self._fetch_challenge(cancel_event)
         self._check_cancel(cancel_event)
         self._notify(on_status, "challenge", "Verifico l'accesso al servizio…")
-        solution = solve_challenge(challenge, stack=self.fe_stack)
+        solution = solve_challenge(
+            challenge, stack=self.fe_stack, fe_version=self.fe_version)
         self._check_cancel(cancel_event)
         self._last_request = time.monotonic()
 
@@ -802,6 +835,7 @@ class DuckAIClient:
                     "X-Vqd-Hash-1": solution,
                     "x-fe-signals": make_fe_signals(),
                     "x-fe-version": self.fe_version,
+                    **({"x-vqd-4": self._vqd4} if self._vqd4 else {}),
                     "x-ddg-journey-id": uuid.uuid4().hex,
                     "x-duckai-chat-model": str(body.get("model", "")),
                     "x-duckai-response-id": uuid.uuid4().hex,
@@ -821,6 +855,7 @@ class DuckAIClient:
         new_hash = r.headers.get("x-vqd-hash-1")
         if new_hash:
             self._pending_hash = new_hash
+        self._vqd4 = r.headers.get("x-vqd-4") or self._vqd4
 
         saw_message = False
         buf = b""

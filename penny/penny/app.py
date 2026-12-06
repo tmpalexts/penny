@@ -552,7 +552,10 @@ class PetWindow(QWidget):
         self.save_position()
 
     def _rig_tick(self):
-        """Sincronizza lo scheletro 3D con la finestra e il cursore reali."""
+        """Sincronizza la posa (e lo scheletro 3D, se attivo) con il gesto."""
+        # La scelta della posa vale anche per le sprite di riserva: non deve
+        # dipendere dalla riuscita dell'inizializzazione del renderer 3D.
+        self._sync_lift_pose()
         if self.rig3d is None:
             return
         now = self.pos()

@@ -14,6 +14,8 @@
 
 var __UA = __UA_JSON__;
 var __HTML_LOOKUP = __HTML_LOOKUP_JSON__;
+var __FE_TAG = __FE_TAG_JSON__;
+var __FE_SHA = __FE_SHA_JSON__;
 
 /* ------------------------------------------------------------------ */
 /* universal "ghost" object: any property yields a callable ghost, so  */
@@ -228,6 +230,9 @@ var __iframeDoc = __ghost('iframeDocument', {
 
 var __iframeWindow = __ghost('iframeWindow', {
   document: __iframeDoc,
+  // In un browser reale window.get non esiste: la sonda verifica proprio
+  // l'assenza di proprietà esotiche sull'iframe.
+  get: undefined,
   Error: { toString: function () { return 'function Error() { [native code] }'; } }
 });
 __iframeWindow.self = __iframeWindow;
@@ -299,8 +304,8 @@ var document = __ghost('document', {
 /* ------------------------------------------------------------------ */
 var window = __ghost('window', {
   document: document,
-  __DDG_BE_VERSION__: 1,
-  __DDG_FE_CHAT_HASH__: 1,
+  __DDG_BE_VERSION__: __FE_TAG,
+  __DDG_FE_CHAT_HASH__: __FE_SHA,
   navigator: __ghost('navigator', {
     userAgent: __UA,
     webdriver: false,
@@ -370,11 +375,23 @@ var window = __ghost('window', {
 });
 window.window = window;
 window.self = window;
-// La sfida gira dentro un iframe nascosto del sito: top e parent sono
-// davvero esterni, come nel contesto originale.
-window.top = __ghost('topWindow', { document: __ghost('topDocument') });
-window.parent = window.top;
+// La sfida gira dentro un iframe del sito: la pagina ospite espone il
+// documento con #jsa e i due identificativi del frontend.
+var __topWindow = __ghost('topWindow', {
+  document: document,
+  __DDG_BE_VERSION__: __FE_TAG,
+  __DDG_FE_CHAT_HASH__: __FE_SHA
+});
+window.top = __topWindow;
+window.parent = __topWindow;
 window.globalThis = window;
+__iframeWindow.top = __topWindow;
+__iframeWindow.parent = __topWindow;
+try {
+  Object.defineProperty(window, Symbol.toStringTag, {
+    get: function () { return 'Window'; }, configurable: true
+  });
+} catch (e) { /* alcuni engine non consentono il ridefinire il tag */ }
 
 /* free identifiers some scripts expect */
 var top = window.top, self = window, parent = window.parent;
@@ -388,6 +405,34 @@ var sessionStorage = window.sessionStorage;
 function getComputedStyle(el) { return __computedStyle(el); }
 function addEventListener() {}
 function removeEventListener() {}
+
+/* ------------------------------------------------------------------ */
+/* atob / btoa (alcuni controlli li verificano o li usano)             */
+/* ------------------------------------------------------------------ */
+var __B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=';
+function atob(value) {
+  var s = String(value).replace(/[\s=]+$/, '');
+  var out = '', bits = 0, val = 0;
+  for (var i = 0; i < s.length; i++) {
+    var idx = __B64.indexOf(s.charAt(i));
+    if (idx < 0) continue;
+    val = (val << 6) | idx; bits += 6;
+    if (bits >= 8) { bits -= 8; out += String.fromCharCode((val >> bits) & 255); }
+  }
+  return out;
+}
+function btoa(value) {
+  var s = String(value), out = '';
+  for (var i = 0; i < s.length; i += 3) {
+    var a = s.charCodeAt(i), b = i + 1 < s.length ? s.charCodeAt(i + 1) : 0;
+    var c = i + 2 < s.length ? s.charCodeAt(i + 2) : 0;
+    out += __B64.charAt(a >> 2);
+    out += __B64.charAt(((a & 3) << 4) | (b >> 4));
+    out += i + 1 < s.length ? __B64.charAt(((b & 15) << 2) | (c >> 6)) : '=';
+    out += i + 2 < s.length ? __B64.charAt(c & 63) : '=';
+  }
+  return out;
+}
 
 /* ------------------------------------------------------------------ */
 /* constructors / fetch                                                */

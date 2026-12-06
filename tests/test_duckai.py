@@ -93,9 +93,12 @@ class DuckAIClientTests(unittest.TestCase):
         self.assertEqual(captured["headers"].get("x-fe-version"), "versione-prova")
         signals = json.loads(base64.b64decode(duckai.make_fe_signals()))
         self.assertTrue(signals["events"])
-        self.assertTrue(signals["events"][0]["trusted"])
-        self.assertGreater(signals["end"], signals["events"][0]["delta"])
-        self.assertLess(signals["end"], 1000)
+        self.assertGreaterEqual(signals["start"], 0)
+        deltas = [event["delta"] for event in signals["events"]]
+        self.assertEqual(deltas, sorted(deltas))
+        self.assertTrue(any(event.get("trusted") for event in signals["events"]))
+        self.assertIn("user_submit", [event["name"] for event in signals["events"]])
+        self.assertGreater(signals["end"], deltas[-1])
 
 
     @unittest.skipUnless(shutil.which("node"), "Node.js non disponibile")
