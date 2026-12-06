@@ -103,8 +103,10 @@ originali e guidato da uno scheletro gerarchico. Ogni osso possiede
 posizione e rotazione nello spazio: fianchi, muso, zampe e coda restano
 visibili da ogni lato. Nina ha un appoggio felpato e la coda lenta,
 Buddy un molleggio allegro e lo scodinzolio rapido, Penny braccia e gesti
-propri e pelli originali con pelo, rilievo e ciuffi: il dolce cucciolo non
-ha un aspetto generico. Le pose di sollevamento distinguono presa,
+propri e pelli originali con pelo, rilievo e ciuffi. Nel sollevamento e
+nella rabbia usano le tavole originali complete (`dangle`, `sad`/`rear`),
+così occhi ed espressione restano quelli disegnati, non un aspetto nudo.
+Le pose di sollevamento distinguono presa,
 oscillazioni, pausa e caduta. Quando li prendi, il punto della collottola
 resta sotto il cursore e il corpo pende verso il basso, con le orecchie
 che cedono. Sul web il renderer è WebGL; sul desktop usa QPainter.

@@ -69,6 +69,29 @@ for (const who of ["nina", "buddy", "penny"]) {
       throw new Error(`${who}: inquadratura non ancorata alla collottola`);
     }
   }
+  // Le pelli complete degli originali coprono il modello nelle pose in cui
+  // prima riappariva il solido "nudo": sollevamento e rabbia.
+  const skinStates = [
+    [{ time: 1050, yaw: -0.25, lifting: true, lift_pose: "dangle",
+       lift_progress: 1 }, `${who}_dangle`],
+    [{ time: 1200, yaw: -0.25, action: "think", angry: true },
+     who === "buddy" ? "buddy_sad" :
+       (who === "nina" ? "nina_rear" : "penny_sad")],
+    [{ time: 0, yaw: -0.25, action: "idle" }, `${who}_idle`]
+  ];
+  for (const [skinState, expected] of skinStates) {
+    if (!renderer.render(skinState)) throw new Error(`${who}: skin non resa`);
+    const carrier = renderer.model.bones.head && renderer.model.bones.head.mesh
+      ? renderer.model.bones.head : renderer.model.bones.body;
+    const skin = carrier.mesh.skin;
+    if (!skin || skin.source !== expected) {
+      throw new Error(`${who}: attesa pelle ${expected}, trovata ` +
+                      `${skin && skin.source}`);
+    }
+    if (who !== "penny" && renderer.model.bones.eye_l.visible !== false) {
+      throw new Error(`${who}: occhi procedurali sopra la pelle originale`);
+    }
+  }
   const loaded = Object.values(renderer.textureCache || {})
     .filter(entry => entry.ready);
   if (!loaded.length) throw new Error(`${who}: texture originali non caricate`);

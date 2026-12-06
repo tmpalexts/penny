@@ -126,8 +126,14 @@ def render_pose(who: str, state: dict) -> QImage:
 def main() -> None:
     app = QApplication.instance() or QApplication(["penny-build-poses"])
     _ = app
+    # Queste due tavole sono i disegni originali del cucciolo e del gatto
+    # sollevati: non vanno sostituite dalla resa del modello 3D. Il renderer
+    # le usa come pelle dedicata e le conserva anche come riserva.
+    originali = {("buddy", "dangle"), ("nina", "dangle")}
     for who in ("nina", "buddy", "penny"):
         for pose, state in POSES.items():
+            if (who, pose) in originali:
+                continue
             image = render_pose(who, dict(state))
             dest = ASSETS / f"{who}_{pose}.png"
             if not image.save(str(dest)):

@@ -115,7 +115,9 @@ class SiteTests(unittest.TestCase):
                      "rig_buddy_leg_fu", "rig_buddy_leg_fl",
                      "rig_buddy_leg_hu", "rig_buddy_leg_hl",
                      "rig_buddy_tail_base", "rig_buddy_tail_tip",
-                     "rig_nina_body", "rig_nina_head", "penny_idle"):
+                     "rig_nina_body", "rig_nina_head", "penny_idle",
+                     "buddy_idle", "buddy_dangle", "buddy_sad",
+                     "nina_idle", "nina_dangle", "nina_rear"):
             self.assertTrue((DOCS / "assets" / "textures" / f"{name}.png").exists(),
                             name)
         self.assertIn('const RIG_TEXTURE_BASE = "assets/textures";', self.index)
@@ -126,8 +128,16 @@ class SiteTests(unittest.TestCase):
         self.assertIn("texel.a", self.index)
         self.assertIn("UNPACK_FLIP_Y_WEBGL", self.index)
         self.assertIn("1.0 - uUVRect.y - uUVRect.w", self.index)
+        self.assertIn("POSE_SKINS", self.index)
+        self.assertIn("SKIN_DETAIL_BONES", self.index)
+        self.assertIn('dangle: "buddy_dangle"', self.index)
+        self.assertIn('angry: "buddy_sad"', self.index)
         self.assertIn("scruff", self.index)
         self.assertIn(" Presa per la collottola", self.index)
+        build_poses = (ROOT / "tools" / "build_poses.py").read_text(
+            encoding="utf-8")
+        self.assertIn('originali = {("buddy", "dangle"), ("nina", "dangle")}',
+                      build_poses)
         self.assertIn('rot(model, "ear_l", 0, 0, 2.20)', self.index)
         self.assertIn('rot(model, "ear_r", 0, 0, -2.20)', self.index)
         self.assertIn('B(model, "head").p[1] = -0.55', self.index)

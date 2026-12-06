@@ -93,12 +93,16 @@ class Bone:
     color: Optional[Vec3] = None
     offset: Vec3 = (0, 0, 0)
     texture: Optional[dict] = None
+    skin: Optional[dict] = None
+    base_texture: Optional[dict] = None
     bind_p: Vec3 = field(default_factory=tuple)  # type: ignore[assignment]
     bind_r: Vec3 = field(default_factory=tuple)  # type: ignore[assignment]
     bind_scale: Optional[Vec3] = None
     children: List[str] = field(default_factory=list)
 
     def __post_init__(self):
+        if self.base_texture is None:
+            self.base_texture = self.texture
         self.bind_p = tuple(self.p)
         self.bind_r = tuple(self.r)
         self.bind_scale = tuple(self.scale) if self.scale else None
@@ -215,6 +219,18 @@ class Model3D:
                 self.rot("head", 0, 0, -0.24)
                 self.add_rot("ear_l", 0, 0, -0.48 if self.who == "nina" else -0.20)
                 self.add_rot("ear_r", 0, 0, 0.48 if self.who == "nina" else 0.20)
+                if self.who == "nina" and not lift:
+                    # La tavola originale della rabbia è impennata.
+                    root.r = (root.r[0], root.r[1], 0.48)
+                    root.p = (root.p[0], root.p[1] + 0.14, root.p[2])
+                    self.rot("front_l", 0, 0, -0.92)
+                    self.rot("front_r", 0, 0, -0.78)
+                    self.rot("fore_l", 0, 0, -0.86)
+                    self.rot("fore_r", 0, 0, -0.72)
+                    self.rot("hind_l", 0, 0, -0.20)
+                    self.rot("hind_r", 0, 0, -0.28)
+                    self.rot("shin_l", 0, 0, -0.18)
+                    self.rot("shin_r", 0, 0, -0.24)
         if s.get("turning") and not lift:
             self.add_rot("chest", z=math.sin(tt * 8) * 0.035)
             self.add_rot("head", y=math.sin(tt * 4) * 0.06)

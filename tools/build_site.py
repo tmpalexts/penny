@@ -170,8 +170,15 @@ def build_motion(optimize: bool) -> None:
     # il renderer non incorpora mai immagini né dati nel codice.
     texture_dir = OUT / "assets" / "textures"
     texture_dir.mkdir(parents=True, exist_ok=True)
+    # Pelli complete per le pose: devono restare i disegni originali, non
+    # la resa del modello 3D. Le tavole rig_* restano la riserva per osso.
+    pose_skins = {
+        "nina_idle.png", "nina_dangle.png", "nina_rear.png",
+        "buddy_idle.png", "buddy_dangle.png", "buddy_sad.png",
+        "penny_idle.png", "penny_dangle.png", "penny_sad.png",
+    }
     texture_names = sorted({p.name for p in ASSET_SRC.glob("rig_*.png")}
-                           | {"penny_idle.png"})
+                           | pose_skins)
     for name in texture_names:
         shutil.copyfile(ASSET_SRC / name, texture_dir / name)
     text = text.replace(

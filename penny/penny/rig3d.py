@@ -24,6 +24,27 @@ from .rig3d_core import Model3D, look_at, multiply, transform_point
 
 Vec3 = Tuple[float, float, float]
 
+# Le pelli complete delle tavole originali: il modello resta 3D, ma conserva
+# espressione, occhi e disegno del personaggio invece di apparire "nudo".
+POSE_SKINS = {
+    "nina": {"base": "nina_idle", "dangle": "nina_dangle",
+             "angry": "nina_rear"},
+    "buddy": {"base": "buddy_idle", "dangle": "buddy_dangle",
+              "angry": "buddy_sad"},
+    "penny": {"base": "penny_idle", "dangle": "penny_dangle",
+              "angry": "penny_sad"},
+}
+SKIN_REFERENCE_STATE = {
+    "base": {"time": 0, "yaw": -0.25, "action": "idle"},
+    "dangle": {"time": 1050, "yaw": -0.25, "lifting": True,
+               "lift_pose": "dangle", "lift_progress": 1.0},
+    "angry": {"time": 1200, "yaw": -0.25, "action": "think", "angry": True},
+}
+SKIN_DETAIL_BONES = frozenset({
+    "eye_l", "eye_r", "pupil_l", "pupil_r", "glint_l", "glint_r",
+    "nose", "mouth",
+})
+
 
 def _shade(color: Sequence[float], factor: float) -> QColor:
     r, g, b = (max(0, min(255, int(round(c * 255 * factor)))) for c in color)
@@ -44,6 +65,8 @@ class Rig3DView:
         self._last = time.monotonic()
         self._texture_images: Dict[str, Optional[QImage]] = {}
         self._texture_surfaces: Dict[tuple, QImage] = {}
+        self._skin_cache: Dict[str, dict] = {}
+        self._active_skin = False
         self._texture_root = os.path.join(
             os.path.dirname(__file__), "characters", "assets")
 
@@ -115,6 +138,87 @@ class Rig3DView:
             path.lineTo(x, y)
         path.closeSubpath()
         return path
+
+    @staticmethod
+    def _skin_name(state: dict) -> str:
+        if state.get("angry"):
+            return "angry"
+        if state.get("lifting") or state.get("falling"):
+            return "dangle"
+        return "base"
+
+    def _skin_for(self, name: str) -> dict:
+        """Ritaglio normalizzato di ogni osso nella tavola completa."""
+        cached = self._skin_cache.get(name)
+        if cached is not None:
+            return cached
+        source = POSE_SKINS.get(self.who, POSE_SKINS["buddy"])[name]
+        ref_state = dict(SKIN_REFERENCE_STATE.get(name, SKIN_REFERENCE_STATE["base"]))
+        model = Model3D.load(self.who)
+        model.apply(ref_state)
+        worlds = model.world_matrices()
+        w, h = 360, 400
+        _eye, view, focal, cx, cy = self._camera(w, h, ref_state)
+        bounds = {}
+        min_x = min_y = float("inf")
+        max_x = max_y = float("-inf")
+        for bone in model.bones.values():
+            if not bone.shape or not bone.color:
+                continue
+            matrix = model.mesh_matrix(bone, worlds[bone.name])
+            _center, points = self._mesh_points(
+                matrix, view, focal, cx, cy, bone.shape)
+            if not points:
+                continue
+            xs = [p[0] for p in points]
+            ys = [p[1] for p in points]
+            box = (min(xs), min(ys), max(xs), max(ys))
+            bounds[bone.name] = box
+            min_x = min(min_x, box[0])
+            min_y = min(min_y, box[1])
+            max_x = max(max_x, box[2])
+            max_y = max(max_y, box[3])
+        width = max(1e-6, max_x - min_x)
+        height = max(1e-6, max_y - min_y)
+        rects = {}
+        for bone_name, (x0, y0, x1, y1) in bounds.items():
+            rw = (x1 - x0) / width
+            rh = (y1 - y0) / height
+            px = max(0.002, rw * 0.025)
+            py = max(0.002, rh * 0.025)
+            rects[bone_name] = [
+                max(0.0, min(1.0, (x0 - min_x) / width - px)),
+                max(0.0, min(1.0, (y0 - min_y) / height - py)),
+                max(0.0, min(1.0, (x1 - min_x) / width + px)),
+                max(0.0, min(1.0, (y1 - min_y) / height + py)),
+            ]
+        skin = {
+            "source": source,
+            "rects": rects,
+            "fur": 0 if self.who == "penny" else 1,
+            "tint": 0,
+            "skin": True,
+        }
+        self._skin_cache[name] = skin
+        return skin
+
+    def _apply_skin(self, state: dict) -> bool:
+        """Attiva la pelle originale solo quando il file è disponibile."""
+        skin = self._skin_for(self._skin_name(state))
+        active = self._texture_image({"source": skin["source"]}) is not None
+        for bone in self.model.bones.values():
+            bone.texture = bone.base_texture
+            bone.skin = None
+            if active and bone.name in skin["rects"]:
+                bone.skin = {
+                    "source": skin["source"],
+                    "rect": skin["rects"][bone.name],
+                    "fur": skin["fur"],
+                    "tint": 0,
+                    "skin": True,
+                }
+        self._active_skin = active
+        return active
 
     def _texture_image(self, desc: Optional[dict]) -> Optional[QImage]:
         """Pelle originale del personaggio, caricata una sola volta."""
@@ -194,6 +298,13 @@ class Rig3DView:
             self._solid(painter, points, bone.color)
         desc = bone.texture
         image = self._texture_image(desc)
+        using_skin = False
+        if bone.skin:
+            skin_image = self._texture_image(bone.skin)
+            if skin_image is not None:
+                desc = bone.skin
+                image = skin_image
+                using_skin = True
         if image is None or len(points) < 3:
             return
         xs = [p[0] for p in points]
@@ -215,7 +326,8 @@ class Rig3DView:
         path = self._path(points)
         painter.save()
         painter.setClipPath(path)
-        painter.setOpacity(0.96 if desc.get("tint", 1) else 0.90)
+        painter.setOpacity(1.0 if using_skin else
+                           (0.96 if desc.get("tint", 1) else 0.90))
         painter.drawImage(target, image, source)
         painter.setOpacity(1.0)
         # La stessa luce morbida della mesh, sopra la texture: il pelo non
@@ -332,6 +444,7 @@ class Rig3DView:
         state["yaw"] = self._yaw
         state.setdefault("time", now * 1000.0)
         self.model.apply(state)
+        self._apply_skin(state)
         worlds = self.model.world_matrices()
         eye, view, focal, cx, cy = self._camera(w, h, state)
         # Il pavimento resta fermo: salti e sollevamenti non vengono
@@ -343,6 +456,8 @@ class Rig3DView:
         draw_list = []
         for bone in self.model.bones.values():
             if not bone.shape or not bone.color:
+                continue
+            if self._active_skin and bone.name in SKIN_DETAIL_BONES:
                 continue
             matrix = self.model.mesh_matrix(bone, worlds[bone.name])
             center, points = self._mesh_points(matrix, view, focal, cx, cy,

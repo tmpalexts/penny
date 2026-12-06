@@ -652,6 +652,120 @@ const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare 
     }
   }
 
+
+  /* Pelli complete disegnate negli originali. Il modello resta volumetrico:
+     ogni osso ritaglia la propria parte dalla stessa tavola, così occhi,
+     espressione, pelo e colori non spariscono quando cambia la posa. */
+  const POSE_SKINS = {
+    nina: { base: "nina_idle", dangle: "nina_dangle", angry: "nina_rear" },
+    buddy: { base: "buddy_idle", dangle: "buddy_dangle", angry: "buddy_sad" },
+    penny: { base: "penny_idle", dangle: "penny_dangle", angry: "penny_sad" }
+  };
+  const SKIN_REFERENCE_STATE = {
+    base: { time: 0, yaw: -0.25, action: "idle" },
+    dangle: { time: 1050, yaw: -0.25, lifting: true,
+              lift_pose: "dangle", lift_progress: 1 },
+    angry: { time: 1200, yaw: -0.25, action: "think", angry: true }
+  };
+  const SKIN_DETAIL_BONES = new Set([
+    "eye_l", "eye_r", "pupil_l", "pupil_r", "glint_l", "glint_r",
+    "nose", "mouth"
+  ]);
+
+  function worldMatricesFor(model) {
+    const worlds = {};
+    (function walk(b, parent) {
+      const world = mMultiply(parent, mCompose(b.p, b.r, b.bs));
+      worlds[b.name] = world;
+      b.children.forEach(c => walk(c, world));
+    })(model.root, mIdentity());
+    return worlds;
+  }
+
+  function skinNameForState(state) {
+    const s = state || {};
+    if (s.angry) return "angry";
+    if (s.lifting || s.falling) return "dangle";
+    return "base";
+  }
+
+  function referenceSkin(renderer, name) {
+    const who = renderer.who;
+    const sources = POSE_SKINS[who] || POSE_SKINS.buddy;
+    const source = sources[name] || sources.base;
+    const refState = SKIN_REFERENCE_STATE[name] || SKIN_REFERENCE_STATE.base;
+    const model = buildModel(who);
+    applyPose(model, Object.assign({}, refState, { who }));
+    const worlds = worldMatricesFor(model);
+    const eye = who === "penny" ? [3.3, 2.6, 6.4] : [3.4, 2.5, 6.3];
+    const w = 360, h = 400;
+    const vp = mMultiply(
+      mPerspective(32 * Math.PI / 180, w / h, 0.1, 30),
+      mLookAt(eye, [0, 1.20, 0], [0, 1, 0]));
+    const bounds = {};
+    let minx = Infinity, maxx = -Infinity, miny = Infinity, maxy = -Infinity;
+    for (const b of Object.values(model.bones)) {
+      if (!b.mesh) continue;
+      let mm = mMultiply(worlds[b.name],
+        mTranslate(b.moff[0], b.moff[1], b.moff[2]));
+      mm = mMultiply(mm, mScale(b.ms[0], b.ms[1], b.ms[2]));
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (const p of renderer._unitPoints(b.mesh.shape)) {
+        const clip = renderer._clip(vp, renderer._clip(mm, p));
+        if (clip[3] <= 0.02) continue;
+        const x = clip[0] / clip[3], y = clip[1] / clip[3];
+        x0 = Math.min(x0, x); x1 = Math.max(x1, x);
+        y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+      }
+      if (!isFinite(x0)) continue;
+      bounds[b.name] = { x0, x1, y0, y1 };
+      minx = Math.min(minx, x0); maxx = Math.max(maxx, x1);
+      miny = Math.min(miny, y0); maxy = Math.max(maxy, y1);
+    }
+    const width = Math.max(0.0001, maxx - minx);
+    const height = Math.max(0.0001, maxy - miny);
+    const rects = {};
+    for (const [bone, b] of Object.entries(bounds)) {
+      const rw = (b.x1 - b.x0) / width;
+      const rh = (b.y1 - b.y0) / height;
+      const px = Math.max(0.002, rw * 0.025);
+      const py = Math.max(0.002, rh * 0.025);
+      rects[bone] = [
+        clamp((b.x0 - minx) / width - px, 0, 1),
+        clamp((maxy - b.y1) / height - py, 0, 1),
+        clamp((b.x1 - minx) / width + px, 0, 1),
+        clamp((maxy - b.y0) / height + py, 0, 1)
+      ];
+    }
+    return { source, rects,
+             fur: who === "penny" ? 0 : 1,
+             tint: 0, skin: true };
+  }
+
+  function skinFor(renderer, name) {
+    if (!renderer._skinCache) renderer._skinCache = {};
+    if (!renderer._skinCache[name]) {
+      renderer._skinCache[name] = referenceSkin(renderer, name);
+    }
+    return renderer._skinCache[name];
+  }
+
+  function applySkin(renderer, state) {
+    const name = skinNameForState(state);
+    const skin = skinFor(renderer, name);
+    const entry = renderer._texture({ source: skin.source });
+    const active = !!(entry && entry.ready);
+    for (const b of Object.values(renderer.model.bones)) {
+      if (!b.mesh) continue;
+      b.mesh.skin = active && skin.rects[b.name] ? {
+        source: skin.source, rect: skin.rects[b.name],
+        fur: skin.fur, tint: 0, skin: true
+      } : null;
+      if (active && SKIN_DETAIL_BONES.has(b.name)) b.visible = false;
+    }
+    return active;
+  }
+
   /* -------------------------------------------------- animazioni personali
      Ogni personaggio ha tempi, appoggi, coda e gesti propri. Lo stato
      ricevuto dalla pagina contiene soltanto ciò che serve al movimento. */
@@ -957,6 +1071,20 @@ const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare 
       addRot(model, "ear_r", 0, 0, cat ? 0.48 : 0.20);
       for (let i = 0; i < 4; i++)
         if (B(model, "tail_" + i)) addRot(model, "tail_" + i, 0, Math.sin(tt * 16) * 0.35, 0.16);
+      if (cat && !lift) {
+        // La tavola originale della rabbia è impennata: lo scheletro la
+        // segue, così la pelle non viene stirata su una posa diversa.
+        root.r[2] = 0.48;
+        root.p[1] += 0.14;
+        rot(model, "front_l", 0, 0, -0.92);
+        rot(model, "front_r", 0, 0, -0.78);
+        rot(model, "fore_l", 0, 0, -0.86);
+        rot(model, "fore_r", 0, 0, -0.72);
+        rot(model, "hind_l", 0, 0, -0.20);
+        rot(model, "hind_r", 0, 0, -0.28);
+        rot(model, "shin_l", 0, 0, -0.18);
+        rot(model, "shin_r", 0, 0, -0.24);
+      }
     }
     if (s.turning && !lift) {
       addRot(model, "chest", 0, 0, Math.sin(tt * 8) * 0.035);
@@ -1082,6 +1210,7 @@ const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare 
       const opts = options || {};
       this.textureBase = opts.textureBase || global.PENNY_RIG3D_TEXTURE_BASE || "";
       this.textureCache = {};
+      this._skinCache = {};
       const gl = canvas.getContext && (canvas.getContext("webgl", {
         alpha: true, antialias: true, premultipliedAlpha: false,
         preserveDrawingBuffer: false
@@ -1106,6 +1235,8 @@ const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare 
       for (const b of Object.values(this.model.bones)) {
         if (b.mesh && b.mesh.texture) this._texture(b.mesh.texture);
       }
+      const skins = POSE_SKINS[this.who] || POSE_SKINS.buddy;
+      for (const source of Object.values(skins)) this._texture({ source });
     }
     _texture(desc) {
       if (!desc || !this.textureBase || typeof global.Image !== "function") return null;
@@ -1199,6 +1330,7 @@ const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare 
       if (who !== this.who) {
         this.model = buildModel(who);
         this.who = who;
+        this._skinCache = {};
         this._preloadTextures();
       }
     }
@@ -1311,8 +1443,15 @@ const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare 
         mm = mMultiply(mm, mScale(b.ms[0], b.ms[1], b.ms[2]));
         const mesh = this.meshes[b.mesh.shape] || this.meshes.sphere;
         const gl = this.gl;
-        const desc = b.mesh.texture;
-        const entry = this._texture(desc);
+        let desc = b.mesh.texture;
+        let entry = this._texture(desc);
+        if (b.mesh.skin) {
+          const skinEntry = this._texture(b.mesh.skin);
+          if (skinEntry && skinEntry.ready) {
+            desc = b.mesh.skin;
+            entry = skinEntry;
+          }
+        }
         const rect = desc && desc.rect ? desc.rect : [0, 0, 1, 1];
         gl.uniformMatrix4fv(this.loc.model, false, new Float32Array(mm));
         gl.uniformMatrix3fv(this.loc.normal, false,
@@ -1352,6 +1491,7 @@ const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare 
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.useProgram(this.program);
       applyPose(this.model, state);
+      applySkin(this, state);
       const eye = this.who === "penny" ? [3.3, 2.6, 6.4] : [3.4, 2.5, 6.3];
       const target = [0, 1.20, 0];
       const proj = mPerspective(32 * Math.PI / 180, w / h, 0.1, 30);
@@ -1412,6 +1552,7 @@ const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare 
       this.who = who || "nina";
       this.textureBase = opts.textureBase || global.PENNY_RIG3D_TEXTURE_BASE || "";
       this.textureCache = {};
+      this._skinCache = {};
       this.model = buildModel(this.who);
       this.kind = "canvas2d";
       this._preloadTextures();
@@ -1420,6 +1561,8 @@ const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare 
       for (const b of Object.values(this.model.bones)) {
         if (b.mesh && b.mesh.texture) this._texture(b.mesh.texture);
       }
+      const skins = POSE_SKINS[this.who] || POSE_SKINS.buddy;
+      for (const source of Object.values(skins)) this._texture({ source });
     }
     _texture(desc) {
       if (!desc || !this.textureBase || typeof global.Image !== "function") return null;
@@ -1436,6 +1579,7 @@ const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare 
       if (who !== this.who) {
         this.model = buildModel(who);
         this.who = who;
+        this._skinCache = {};
         this._preloadTextures();
       }
     }
@@ -1607,7 +1751,7 @@ const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare 
         const sh = Math.max(1, (r[3] - r[1]) * ih);
         ctx.save();
         ctx.clip();
-        ctx.globalAlpha = desc.tint ? 0.96 : 0.90;
+        ctx.globalAlpha = desc.skin ? 1.0 : (desc.tint ? 0.96 : 0.90);
         if (desc.tint) ctx.globalCompositeOperation = "luminosity";
         ctx.drawImage(img, sx, sy, sw, sh, left, top,
                       Math.max(1, right - left), Math.max(1, bottom - top));
@@ -1624,6 +1768,7 @@ const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare 
       const ctx = this.ctx;
       ctx.clearRect(0, 0, w, h);
       applyPose(this.model, state);
+      applySkin(this, state);
       const eye = this.who === "penny" ? [3.3,2.6,6.4] : [3.4,2.5,6.3];
       const proj = mPerspective(32 * Math.PI / 180, w / h, 0.1, 30);
       const vp = mMultiply(proj, mLookAt(eye, [0,1.20,0], [0,1,0]));
@@ -1634,9 +1779,15 @@ const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare 
       for (const b of Object.values(this.model.bones)) {
         if (!b.mesh || b.visible === false) continue;
         const shape = this._meshShape(worlds[b.name], b, vp, frame, w, h);
-        if (shape) draw.push({ depth: shape.center[2], points: shape.points,
-                               color: b.mesh.color, sphere: shape.sphere,
-                               texture: b.mesh.texture });
+        if (shape) {
+          let texture = b.mesh.texture;
+          if (b.mesh.skin) {
+            const skinEntry = this._texture(b.mesh.skin);
+            if (skinEntry && skinEntry.ready) texture = b.mesh.skin;
+          }
+          draw.push({ depth: shape.center[2], points: shape.points,
+                      color: b.mesh.color, sphere: shape.sphere, texture });
+        }
       }
       draw.sort((a,b) => b.depth - a.depth);
       for (const item of draw) this._paint(item);
