@@ -1,0 +1,42 @@
+name: duck.ai live check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [arena/f09683e7-penny]
+    paths:
+      - ".github/workflows/duckai-live.yml"
+      - "penny/penny/duckai.py"
+      - "penny/penny/stubs.js"
+      - "tools/probe_duckai_live.py"
+      - "tests/test_duckai_live.py"
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Dipendenze leggere
+        run: pip install --disable-pip-version-check quickjs html5lib
+      - name: Handshake e risposta reale
+        run: python3 tools/probe_duckai_live.py
+      - name: Conversazione reale di due turni
+        env:
+          PENNY_DUCKAI_LIVE: "1"
+        run: python3 -m unittest tests.test_duckai_live -v
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: duckai-live-${{ github.run_id }}
+          path: artifacts/
+          retention-days: 1
