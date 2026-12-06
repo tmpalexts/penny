@@ -488,6 +488,8 @@ class Rig3DView:
             q("lift_progress", 0.04),
             q("lean", 0.02),
             round(self._yaw, 3),
+            q("camera_yaw", 0.01),
+            bool(state.get("held")),
             bool(state.get("moving")),
             bool(state.get("lifting")),
             bool(state.get("falling")),
@@ -528,12 +530,15 @@ class Rig3DView:
         size = (max(1, int(round(w * dpr))), max(1, int(round(h * dpr))))
         if self._frame_image is None or self._frame_image.size().toTuple() != size:
             self._frame_image = QImage(size[0], size[1], QImage.Format.Format_ARGB32_Premultiplied)
-        else:
-            self._frame_image.fill(Qt.GlobalColor.transparent)
+        # QImage appena creata non è inizializzata: azzera sempre il frame,
+        # altrimenti il primo fotogramma può contenere pixel residui.
+        self._frame_image.fill(Qt.GlobalColor.transparent)
         self._frame_image.setDevicePixelRatio(dpr)
         painter = QPainter(self._frame_image)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        painter.scale(dpr, dpr)
+        # QPainter applica già il devicePixelRatio della QImage: una seconda
+        # scala renderebbe il modello 2× o 3× troppo grande sugli schermi
+        # HiDPI, tagliandolo contro il bordo della finestra.
         self.model.apply(state)
         self._apply_skin(state)
         worlds = self.model.world_matrices()

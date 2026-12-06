@@ -267,6 +267,54 @@ class DesktopQtTests(unittest.TestCase):
         self.assertNotEqual(view._frame_key, first_key)
         painter.end()
 
+    @staticmethod
+    def _render_at_dpr(view, dpr):
+        from PySide6.QtCore import Qt
+        from PySide6.QtGui import QImage, QPainter
+
+        target = QImage(
+            round(260 * dpr), round(300 * dpr), QImage.Format.Format_ARGB32_Premultiplied
+        )
+        target.fill(Qt.GlobalColor.transparent)
+        target.setDevicePixelRatio(dpr)
+        painter = QPainter(target)
+        view.paint(
+            painter,
+            260,
+            300,
+            {"time": 1000, "yaw": -0.25, "action": "idle", "gaze": 0.1},
+        )
+        painter.end()
+        return target
+
+    @staticmethod
+    def _alpha_bounds(image):
+        min_x, min_y = image.width(), image.height()
+        max_x = max_y = -1
+        for y in range(image.height()):
+            for x in range(image.width()):
+                if image.pixelColor(x, y).alpha() > 12:
+                    min_x = min(min_x, x)
+                    min_y = min(min_y, y)
+                    max_x = max(max_x, x)
+                    max_y = max(max_y, y)
+        return min_x, min_y, max_x, max_y
+
+    def test_cache_frame_3d_hidpi_mantiene_proporzioni_e_trasparenza(self):
+        from penny.rig3d import Rig3DView
+
+        bounds = []
+        for dpr in (1.0, 2.0):
+            view = Rig3DView("buddy")
+            image = self._render_at_dpr(view, dpr)
+            box = self._alpha_bounds(image)
+            bounds.append(tuple(value / dpr for value in box))
+            # Il primo fotogramma deve partire da una superficie pulita.
+            self.assertEqual(image.pixelColor(0, 0).alpha(), 0)
+            self.assertEqual(view._frame_image.devicePixelRatioF(), dpr)
+        for actual, expected in zip(bounds[1], bounds[0]):
+            self.assertLessEqual(abs(actual - expected), 1.5)
+
     def test_pet_nascosto_ferma_animazioni_e_riprende(self):
         world = self._world()
         win = world.wins[0]
