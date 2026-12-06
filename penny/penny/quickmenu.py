@@ -84,6 +84,7 @@ class QuickMenu(QWidget):
             "color: #f4f7ff; font-size: 14px; font-weight: 700;"
             " background: transparent; border: none;"
         )
+        title.setAccessibleName(f"Menu rapido di {info.get('name', 'Amico')}")
         root.addWidget(title)
 
         # azioni OFFLINE (sempre disponibili, anche senza internet)
@@ -93,6 +94,7 @@ class QuickMenu(QWidget):
             b = QPushButton(label)
             b.setStyleSheet(BTN)
             b.setFixedHeight(46)
+            b.setAccessibleName(label.replace("\n", " "))
             b.clicked.connect(lambda _=False, k=key: self._action(k))
             grid.addWidget(b, i // 3, i % 3)
         root.addLayout(grid)
@@ -102,12 +104,16 @@ class QuickMenu(QWidget):
         row.setSpacing(7)
         self._input = QLineEdit()
         self._input.setPlaceholderText("Chiedi qualcosa a duck.ai…")
+        self._input.setAccessibleName("Fai una domanda a duck.ai")
+        self._input.setAccessibleDescription("Premi Invio per inviare la domanda.")
         self._input.setStyleSheet(INPUT)
         self._input.returnPressed.connect(self._send)
         row.addWidget(self._input, 1)
         send = QPushButton("➤")
         send.setStyleSheet(BTN)
         send.setFixedWidth(42)
+        send.setAccessibleName("Invia la domanda")
+        send.setToolTip("Invia la domanda (Invio)")
         send.clicked.connect(self._send)
         row.addWidget(send)
         self._send_btn = send
@@ -118,6 +124,7 @@ class QuickMenu(QWidget):
     def set_family_mode(self, enabled: bool):
         """In famiglia niente testo libero verso servizi esterni."""
         self._input.setVisible(not enabled)
+        self._send_btn.setVisible(not enabled)
         self._send_btn.setVisible(not enabled)
 
     # ------------------------------------------------------------- eventi

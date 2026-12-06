@@ -112,13 +112,37 @@ penny
 | **Doppio clic** | Un suggerimento carino. |
 | **Trascina** | Li prende delicatamente per la collottola. |
 | **Scuoti avanti/indietro** | Occhi a spirale e frasi buffe, senza far loro male davvero. |
-| **Tasto destro** | Menù completo: palla, biscotto, sonno, curiosità, privacy, famiglia, movimento ridotto e modelli. |
+| **Tasto destro** | Menù completo: palla, biscotto, sonno, curiosità, privacy, famiglia, movimento ridotto, modelli e impostazioni. |
 | **Trascina e rilascia** | Li appoggi o li lanci con dolcezza; atterrano con ombra e rimbalzo leggero. |
 
 Le azioni del menù rapido — suggerimenti, battute, versi, ballo, pisolino,
 palla, biscotto, «segui», «a casa» e «Momenti» — funzionano **anche senza
 internet**. Nella demo web puoi usare anche **Invio**, **M**, **Esc** e le
 frecce della tastiera.
+
+### ⌨️ Tastiera e centro di controllo
+
+Sul desktop ogni amico è raggiungibile con **Tab**: il focus è visibile e
+lo screen reader trova nome, specie e comandi. **Invio** apre la chat,
+**Maiusc+F10** apre il menu, le **frecce** spostano il personaggio
+(**Maiusc+frecce** a passi più grandi) ed **Esc** chiude il fumetto.
+
+Dal menu di ogni amico, dal vassoio o dal centro di controllo si aprono
+**Impostazioni**, chat, Momenti per te e «Mostra tutti». Se il vassoio di
+sistema non è disponibile, il centro di controllo resta come finestra
+sempre raggiungibile: l'app non resta mai senza un modo per uscire.
+
+### ⚙️ Primo avvio e preferenze
+
+Al primo avvio una breve finestra spiega che cosa resta locale e quando la
+chat contatta duck.ai. Le **Impostazioni** raccolgono amico principale,
+modello, curiosità, modalità famiglia, suggerimenti, promemoria, cursore,
+suoni, movimento ridotto e avvio automatico.
+
+L'avvio automatico è predisposto per **Linux** (XDG Autostart), **Windows**
+(chiave Run dell'utente) e **macOS** (LaunchAgent). È sempre facoltativo e
+non richiede privilegi di amministratore. Gli installer completi per i
+sistemi diversi da Linux sono ancora in lavorazione.
 
 ### 🌿 Compagnia gentile, non dipendenza
 
@@ -249,6 +273,12 @@ python3 -m ruff check penny tests tools
 python3 -m ruff format --check penny tests tools
 ```
 
+Se PySide6 è installato, i test Qt aggiuntivi girano in modalità offscreen:
+
+```bash
+QT_QPA_PLATFORM=offscreen python3 -m pytest tests/test_desktop_qt.py
+```
+
 Su una copia appena clonata, ricostruisci il sito prima dei test che ne
 controllano gli asset:
 
@@ -302,8 +332,9 @@ Python è necessario o disponibile.
 ## ❓ Domande frequenti
 
 **Funziona su Windows o macOS?**
-La demo web sì. L'applicazione desktop è pensata per Linux; il supporto
-ad altri sistemi è un possibile sviluppo futuro.
+La demo web sì. Il codice desktop ha avvio automatico e percorsi dedicati
+per Windows e macOS, ma gli installer e il collaudo su quei sistemi sono
+sono ancora in lavorazione: oggi l'installazione documentata resta quella Linux.
 
 **Devo pagare o creare un account?**
 No. La demo è libera e l'app funziona offline. duck.ai è un servizio

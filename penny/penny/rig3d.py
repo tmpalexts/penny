@@ -87,6 +87,10 @@ class Rig3DView:
         self._skin_cache: Dict[str, dict] = {}
         self._active_skin = False
         self._texture_root = os.path.join(os.path.dirname(__file__), "characters", "assets")
+        # Cache dell'ultimo frame: il timer può restare reattivo senza
+        # ricalcolare mesh e pelliccia quando il movimento non è cambiato.
+        self._frame_image: Optional[QImage] = None
+        self._frame_key = None
 
     def _camera(self, w: int, h: int, state: Optional[dict] = None):
         eye = (3.3, 2.6, 6.4) if self.who == "penny" else (3.4, 2.5, 6.3)
@@ -452,7 +456,53 @@ class Rig3DView:
             upper.append(p)
         return lower[:-1] + upper[:-1]
 
+    def _frame_cache_key(self, state: dict, w: int, h: int, dpr: float) -> tuple:
+        action = str(state.get("action", "idle"))
+        active = bool(
+            state.get("moving")
+            or state.get("lifting")
+            or state.get("falling")
+            or action in ("dance", "jump", "groom", "happy")
+        )
+        if active:
+            time_step = 33
+        elif state.get("sleeping") or action == "sleep":
+            time_step = 250
+        elif state.get("reduced"):
+            time_step = 500
+        else:
+            time_step = 100
+        time_key = int(float(state.get("time", 0.0)) // time_step)
+
+        def q(name: str, step: float) -> int:
+            return int(round(float(state.get(name, 0.0)) / step))
+
+        return (
+            w,
+            h,
+            round(dpr, 2),
+            action,
+            time_key,
+            q("gaze", 0.05),
+            q("speed", 5.0),
+            q("lift_progress", 0.04),
+            q("lean", 0.02),
+            round(self._yaw, 3),
+            bool(state.get("moving")),
+            bool(state.get("lifting")),
+            bool(state.get("falling")),
+            bool(state.get("sleeping")),
+            bool(state.get("happy")),
+            bool(state.get("reacting")),
+            bool(state.get("angry")),
+            bool(state.get("turning")),
+            bool(state.get("reduced")),
+            str(state.get("lift_pose", "")),
+        )
+
     def paint(self, painter, w: int, h: int, state: dict):
+        if w <= 0 or h <= 0:
+            return
         now = time.monotonic()
         dt = min(0.05, max(0.001, now - self._last))
         self._last = now
@@ -464,6 +514,26 @@ class Rig3DView:
             state["turning"] = True
         state["yaw"] = self._yaw
         state.setdefault("time", now * 1000.0)
+
+        dpr = 1.0
+        device = painter.device()
+        if device is not None and hasattr(device, "devicePixelRatioF"):
+            dpr = float(device.devicePixelRatioF())
+        key = self._frame_cache_key(state, w, h, dpr)
+        if key == self._frame_key and self._frame_image is not None:
+            painter.drawImage(0, 0, self._frame_image)
+            return
+
+        target_painter = painter
+        size = (max(1, int(round(w * dpr))), max(1, int(round(h * dpr))))
+        if self._frame_image is None or self._frame_image.size().toTuple() != size:
+            self._frame_image = QImage(size[0], size[1], QImage.Format.Format_ARGB32_Premultiplied)
+        else:
+            self._frame_image.fill(Qt.GlobalColor.transparent)
+        self._frame_image.setDevicePixelRatio(dpr)
+        painter = QPainter(self._frame_image)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.scale(dpr, dpr)
         self.model.apply(state)
         self._apply_skin(state)
         worlds = self.model.world_matrices()
@@ -543,3 +613,6 @@ class Rig3DView:
         for depth, bone, points in _depth_sorted(draw_list):
             self._paint_mesh(painter, bone, points)
         painter.restore()
+        painter.end()
+        self._frame_key = key
+        target_painter.drawImage(0, 0, self._frame_image)

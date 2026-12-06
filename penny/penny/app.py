@@ -333,14 +333,28 @@ class PetWindow(QWidget):
             # Volume comune e abbastanza largo anche per coda e orecchie.
             self.pet.setFixedSize(260, 300)
             self.resize(260, 300)
+            # Il renderer 3D ha un proprio orologio: il timer delle sprite
+            # 2D farebbe soltanto un secondo repaint identico.
+            self.pet.set_animation_active(False)
         self._rig3d_speed = 0.0
         self._rig3d_cursor = QCursor.pos()
         self._last_cursor_move = -1.0e9  # nessuna melodia senza un vero hover
         self._rig_last_pos = QPoint(self.pos())
+        self._rig_last_time = time.monotonic()
         self._rig_timer = QTimer(self)
         self._rig_timer.timeout.connect(self._rig_tick)
         self._rig_timer.start(33)
         self.follow_cursor = bool(self.settings.value("follow_cursor", True, type=bool))
+        # Accesso da tastiera e screen reader: ogni amico è raggiungibile
+        # senza mouse, con una descrizione esplicita dei comandi.
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setAccessibleName(f"{self.info['name']} — amico sul desktop")
+        self.setAccessibleDescription(
+            "Premi Invio per aprire la chat, le frecce per spostare "
+            f"{self.info['name']}, Maiusc+F10 per il menu, Esc per chiudere il fumetto."
+        )
+        self.pet.setAccessibleName(f"{self.info['name']}, {self.info['species']}")
+        self.pet.setAccessibleDescription(self.accessibleDescription())
 
     # ------------------------------------------------------ nome e personalità
 
@@ -409,17 +423,10 @@ class PetWindow(QWidget):
         self.settings.setValue(self._pos_key(), self.pos())
 
     def _set_hover_melody(self, enabled: bool):
-        self.world.hover_audio.set_enabled(enabled)
-        self.settings.setValue("hover_sound", bool(enabled))
+        self.world.set_hover_sound(enabled)
 
     def _set_reduced_motion(self, enabled: bool):
-        enabled = bool(enabled)
-        set_motion_reduced(enabled)
-        self.settings.setValue("reduce_motion", enabled)
-        if enabled and getattr(self, "_fall_timer", None) is not None:
-            self._fall_timer.stop()
-            self._fall = None
-            self.move(self.x(), self.floor_y())
+        self.world.set_reduced_motion(enabled)
 
     def go_home(self):
         """Comando esplicito: riporta l'amico sul monitor principale."""
@@ -576,27 +583,115 @@ class PetWindow(QWidget):
             self.say(line, mood=Mood.HAPPY, instant=True)
         self.save_position()
 
+    def _desired_rig_interval(self) -> int:
+        """Frame rate adattivo: 30 fps in azione, 15 fps in quiete, 10 nel sonno."""
+        if self._carrying or self._fall is not None or self.pet._walking:
+            return 33
+        if self.brain.sleeping:
+            return 250
+        mood = getattr(self.pet, "_mood", Mood.IDLE)
+        if mood not in (Mood.IDLE, Mood.SLEEP):
+            return 66
+        center = self.frameGeometry().center()
+        if (QCursor.pos() - center).manhattanLength() < 420:
+            return 33
+        if abs(self._rig3d_speed) > 12:
+            return 33
+        return 100
+
     def _rig_tick(self):
         """Sincronizza la posa (e lo scheletro 3D, se attivo) con il gesto."""
         # La scelta della posa vale anche per le sprite di riserva: non deve
         # dipendere dalla riuscita dell'inizializzazione del renderer 3D.
         self._sync_lift_pose()
+        now_mono = time.monotonic()
+        elapsed = min(0.2, max(0.001, now_mono - self._rig_last_time))
+        self._rig_last_time = now_mono
         if self.rig3d is None:
             return
         now = self.pos()
-        vx = (now.x() - self._rig_last_pos.x()) / 0.033
+        vx = (now.x() - self._rig_last_pos.x()) / elapsed
         self._rig_last_pos = QPoint(now)
         self._rig3d_speed = 0.0 if self.brain.sleeping else vx
         cursor = QCursor.pos()
         if (cursor - self._rig3d_cursor).manhattanLength() >= 2:
-            self._last_cursor_move = time.monotonic()
+            self._last_cursor_move = now_mono
         self._rig3d_cursor = cursor
         # Il pendolo si smorza quando il dito si ferma: la variante laterale
         # non resta bloccata dopo l'ultimo movimento.
-        if self._carrying and time.monotonic() - self._drag_v_at > 0.18:
+        if self._carrying and now_mono - self._drag_v_at > 0.18:
             self.pet.set_drag_tilt(float(getattr(self.pet, "_tilt", 0.0)) * 0.82)
         self._sync_lift_pose()
+        interval = self._desired_rig_interval()
+        if self._rig_timer.interval() != interval:
+            self._rig_timer.setInterval(interval)
         self.pet.update()
+
+    # ---------------------------------------------------------- accessibilità
+    def keyPressEvent(self, event):
+        key = event.key()
+        if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+            self.open_chat()
+            event.accept()
+            return
+        if key == Qt.Key.Key_Menu or (
+            key == Qt.Key.Key_F10 and event.modifiers() & Qt.KeyboardModifier.ShiftModifier
+        ):
+            self._context_menu(self.mapToGlobal(self.rect().center()))
+            event.accept()
+            return
+        if key == Qt.Key.Key_Escape:
+            self.bubble.hide_bubble()
+            if self._menu is not None:
+                self._menu.close()
+            event.accept()
+            return
+        arrows = {
+            Qt.Key.Key_Left: (-1, 0),
+            Qt.Key.Key_Right: (1, 0),
+            Qt.Key.Key_Up: (0, -1),
+            Qt.Key.Key_Down: (0, 1),
+        }
+        if key in arrows:
+            dx, dy = arrows[key]
+            step = 48 if event.modifiers() & Qt.KeyboardModifier.ShiftModifier else 16
+            self._keyboard_move(dx * step, dy * step)
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
+    def _keyboard_move(self, dx: int, dy: int):
+        if getattr(self, "_fall_timer", None) is not None:
+            self._fall_timer.stop()
+        self._fall = None
+        geo = self._screen_for_rect(self.frameGeometry()).availableGeometry()
+        x = max(geo.left(), min(self.x() + dx, geo.right() - self.width() + 1))
+        floor = geo.bottom() - self.height() + 1
+        y = max(geo.top(), min(self.y() + dy, floor))
+        self.move(x, y)
+        self.save_position()
+        self.pet.update()
+
+    def focusInEvent(self, event):
+        self.pet.update()
+        super().focusInEvent(event)
+
+    def focusOutEvent(self, event):
+        self.pet.update()
+        super().focusOutEvent(event)
+
+    def hideEvent(self, event):
+        self._rig_timer.stop()
+        self.pet.set_animation_active(False)
+        super().hideEvent(event)
+
+    def showEvent(self, event):
+        self._rig_last_time = time.monotonic()
+        if not self._rig_timer.isActive():
+            self._rig_timer.start(self._desired_rig_interval())
+        if self.rig3d is None:
+            self.pet.set_animation_active(True)
+        super().showEvent(event)
 
     def _sync_lift_pose(self, now: float = None):
         """Aggiorna subito la posa: niente frame con l'immagine precedente."""
@@ -1079,6 +1174,14 @@ class PetWindow(QWidget):
         privacy_action.triggered.connect(self.world.privacy_note)
         menu.addAction(privacy_action)
 
+        settings_action = QAction("⚙️ Impostazioni…", menu)
+        settings_action.triggered.connect(self.world.open_settings)
+        menu.addAction(settings_action)
+
+        control_action = QAction("🪟 Centro di controllo…", menu)
+        control_action.triggered.connect(self.world.open_control_center)
+        menu.addAction(control_action)
+
         wellbeing_action = QAction("🌿 Momenti per te…", menu)
         wellbeing_action.triggered.connect(self.world.open_wellbeing)
         menu.addAction(wellbeing_action)
@@ -1250,6 +1353,52 @@ class World(QObject):
         for w in self.wins:
             w.follow_cursor = val
 
+    def set_hover_sound(self, enabled: bool):
+        self.hover_audio.set_enabled(bool(enabled))
+        self.settings.setValue("hover_sound", bool(enabled))
+
+    def set_reduced_motion(self, enabled: bool):
+        enabled = bool(enabled)
+        set_motion_reduced(enabled)
+        self.settings.setValue("reduce_motion", enabled)
+        for win in self.wins:
+            if enabled and getattr(win, "_fall_timer", None) is not None:
+                win._fall_timer.stop()
+                win._fall = None
+                win.move(win.x(), win.floor_y())
+            win.pet.update()
+
+    def open_settings(self):
+        if getattr(self, "_settings_panel", None) is None:
+            from .settings_panel import PennySettingsDialog
+
+            self._settings_panel = PennySettingsDialog(self)
+        self._settings_panel.refresh()
+        self._settings_panel.show()
+        self._settings_panel.raise_()
+        self._settings_panel.activateWindow()
+        return self._settings_panel
+
+    def open_control_center(self):
+        if getattr(self, "_control_center", None) is None:
+            from .settings_panel import PennyControlCenter
+
+            self._control_center = PennyControlCenter(self)
+        self._control_center.show()
+        self._control_center.raise_()
+        self._control_center.activateWindow()
+        return self._control_center
+
+    def show_welcome(self):
+        if getattr(self, "_welcome_dialog", None) is None:
+            from .settings_panel import PennyWelcomeDialog
+
+            self._welcome_dialog = PennyWelcomeDialog(self)
+        self._welcome_dialog.show()
+        self._welcome_dialog.raise_()
+        self._welcome_dialog.activateWindow()
+        return self._welcome_dialog
+
     """Il mondo dei tre amici: chat condivisa, vassoio, suggerimenti."""
 
     def __init__(self, settings: QSettings, argv):
@@ -1310,6 +1459,7 @@ class World(QObject):
             win.show()
         main = self.wins[0]
         QTimer.singleShot(500, lambda: main.say(main.info["hello"], mood=Mood.HAPPY))
+        QTimer.singleShot(4200, lambda: main.pet.set_mood(Mood.IDLE))
         return main
 
     def show_all(self):
@@ -1534,8 +1684,14 @@ class World(QObject):
         self.reset_positions_and_show()
         # QSettings non deve conservare posizione, modello o preferenze:
         # il pulsante promette la cancellazione di tutti i dati locali.
+        if self.settings.value("autostart", False, type=bool):
+            from .autostart import AutoStart
+
+            AutoStart().set_enabled(False)
         self.settings.clear()
         self.settings.sync()
+        if getattr(self, "_settings_panel", None) is not None:
+            self._settings_panel.refresh()
         win = self._speaker or (self.wins[0] if self.wins else None)
         if win is not None:
             info = win.info
@@ -1738,6 +1894,9 @@ def run(argv=None, *, initial_action: str = "show"):
         return 0
 
     settings = QSettings()
+    from .autostart import sync_from_settings
+
+    sync_from_settings(settings)
     primary = settings.value("character", DEFAULT_CHARACTER, type=str)
     if primary not in CHARACTERS:
         primary = DEFAULT_CHARACTER
@@ -1746,6 +1905,7 @@ def run(argv=None, *, initial_action: str = "show"):
     world.attach_single_instance(single.server)
     world.build(primary)
 
+    first_run = not settings.value("welcome_done", False, type=bool)
     if QSystemTrayIcon.isSystemTrayAvailable():
         tray = QSystemTrayIcon(_tray_icon(), app)
         tray.setToolTip("Penny & Friends — amici del desktop")
@@ -1760,6 +1920,12 @@ def run(argv=None, *, initial_action: str = "show"):
         show_act = QAction("👀 Mostra tutti", menu)
         show_act.triggered.connect(world.show_all)
         menu.addAction(show_act)
+        settings_act = QAction("⚙️ Impostazioni…", menu)
+        settings_act.triggered.connect(world.open_settings)
+        menu.addAction(settings_act)
+        control_act = QAction("🪟 Centro di controllo…", menu)
+        control_act.triggered.connect(world.open_control_center)
+        menu.addAction(control_act)
         menu.addSeparator()
         wake_act = QAction("⏰ Sveglia tutti", menu)
         wake_act.triggered.connect(world.wake_all)
@@ -1780,6 +1946,15 @@ def run(argv=None, *, initial_action: str = "show"):
             )
         )
         tray.show()
+
+    if not QSystemTrayIcon.isSystemTrayAvailable():
+        # Senza tray l'app resta comunque comandabile: niente finestre
+        # invisibili o uscita possibile solo dal terminale.
+        center = world.open_control_center()
+        center.place_top_right()
+
+    if first_run:
+        world.show_welcome()
 
     result = app.exec()
     single.unlock()

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import math
 import random
+import time
 from enum import Enum
 
 from PySide6.QtCore import Property, QEasingCurve, QPropertyAnimation, Qt, QTimer
@@ -15,6 +16,7 @@ from PySide6.QtGui import (
     QColor,
     QPainter,
     QPainterPath,
+    QPen,
     QPixmap,
     QRadialGradient,
 )
@@ -186,6 +188,7 @@ class PetWidget(QWidget):
 
         self._anim_timer = QTimer(self)
         self._anim_timer.timeout.connect(self._tick)
+        self._anim_last = time.monotonic()
         self._anim_timer.start(33)
 
         self._tilt_anim = QPropertyAnimation(self, b"tilt", self)
@@ -256,23 +259,50 @@ class PetWidget(QWidget):
     def freeze(self):
         self._anim_timer.stop()
 
+    def _desired_animation_interval(self) -> int:
+        """Mantiene fluido il gioco e risparmia CPU quando l'amico riposa."""
+        if self._walking or self._mood in (Mood.HAPPY, Mood.TALKING, Mood.WAVE, Mood.DIZZY):
+            return 33
+        if self._blink > 0 or self._pop > 0.02 or self._pupil_jitter > 0.02:
+            return 33
+        return 250 if self._mood == Mood.SLEEP else 100
+
+    def set_animation_active(self, active: bool):
+        if active:
+            self._anim_last = time.monotonic()
+            if not self._anim_timer.isActive():
+                self._anim_timer.start(self._desired_animation_interval())
+            self.update()
+        else:
+            self._anim_timer.stop()
+
     def _tick(self):
-        self._t += 0.045
+        now = time.monotonic()
+        elapsed = min(0.15, max(0.001, now - self._anim_last))
+        self._anim_last = now
+        # Le formule storiche erano calibrate su frame da 33 ms. Mantenere
+        # lo stesso movimento a 15 fps evita scatti o animazioni accelerate.
+        scale = elapsed / 0.033
+        self._t += 0.045 * scale
         self._bob = math.sin(self._t * 2.0) * 2.5
         self._sway = math.sin(self._t * 1.35 + 0.6) * 1.3
-        self._pop *= 0.86
-        self._pupil_jitter *= 0.90
-        self._blink_timer -= 1
+        self._pop *= math.pow(0.86, scale)
+        self._pupil_jitter *= math.pow(0.90, scale)
+        self._blink_timer -= scale
         if self._blink_timer <= 0:
             self._blink = 1.0
             self._blink_timer = random.randint(210, 470)
         if self._blink > 0:
-            self._blink = max(0.0, self._blink - 0.14)
+            self._blink = max(0.0, self._blink - 0.14 * scale)
         gx, gy = self._gaze
         tx, ty = self._gaze_target
-        self._gaze = (gx + (tx - gx) * 0.16, gy + (ty - gy) * 0.16)
+        smoothing = 1.0 - math.pow(1.0 - 0.16, scale)
+        self._gaze = (gx + (tx - gx) * smoothing, gy + (ty - gy) * smoothing)
         if self._mood == Mood.DIZZY:
             self._pupil_jitter = max(self._pupil_jitter, 0.6)
+        interval = self._desired_animation_interval()
+        if self._anim_timer.interval() != interval:
+            self._anim_timer.setInterval(interval)
         self.update()
 
     def enterEvent(self, e):
@@ -311,6 +341,8 @@ class PetWidget(QWidget):
         handler = getattr(win, name, None)
         if win is self or not callable(handler):
             return False
+        if name == "mousePressEvent" and hasattr(win, "setFocus"):
+            win.setFocus(Qt.FocusReason.MouseFocusReason)
         handler(event)
         event.accept()
         return True
@@ -360,6 +392,13 @@ class PetWidget(QWidget):
             self.body_transform(p)
             self.paint_pet(p, self.width(), self.height())
         p.restore()
+        win = self.window()
+        if win is not None and win.hasFocus():
+            from PySide6.QtCore import QRectF
+
+            p.setPen(QPen(QColor("#91b5ff"), 3))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawRoundedRect(QRectF(2, 2, self.width() - 4, self.height() - 4), 13, 13)
 
     def paint_pet(self, p: QPainter, w, h):
         raise NotImplementedError

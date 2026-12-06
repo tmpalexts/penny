@@ -5,7 +5,7 @@ chatpanel.py — pannello di chat di Penny & Friends: cronologia, input e selett
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QKeyEvent
+from PySide6.QtGui import QKeyEvent, QKeySequence
 from PySide6.QtWidgets import (
     QComboBox,
     QHBoxLayout,
@@ -88,6 +88,7 @@ class MessageBubble(QWidget):
         lab.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Preferred)
         lab.setMaximumWidth(300)
         lab.setProperty("role", "msg")
+        lab.setAccessibleName(("Tu: " if mine else "Amico: ") + text)
         if mine:
             lab.setStyleSheet(
                 "background:#5b6cff; color:#ffffff; border-radius:10px; padding:8px 11px; font-size:12px;"
@@ -103,6 +104,7 @@ class MessageBubble(QWidget):
 
     def set_text(self, text: str):
         self.label.setText(text)
+        self.label.setAccessibleName(text)
 
 
 class ChatPanel(QWidget):
@@ -134,14 +136,18 @@ class ChatPanel(QWidget):
         title_box = QVBoxLayout()
         self._title = QLabel("🖊️  Penny & Friends — amici del desktop")
         self._title.setObjectName("HeaderTitle")
+        self._title.setAccessibleName("Penny & Friends, amici del desktop")
         self._status = QLabel("duck.ai · pronto")
         self._status.setObjectName("StatusLine")
+        self._status.setAccessibleName("Stato della conversazione")
         title_box.addWidget(self._title)
         title_box.addWidget(self._status)
         head.addLayout(title_box)
         head.addStretch(1)
 
         self.model_box = QComboBox()
+        self.model_box.setAccessibleName("Modello duck.ai")
+        self.model_box.setAccessibleDescription("Sceglie il modello usato per le risposte online.")
         for label, mid in MODELS.items():
             self.model_box.addItem(label, mid)
         self.model_box.currentIndexChanged.connect(
@@ -152,17 +158,23 @@ class ChatPanel(QWidget):
         web_btn = QPushButton("duck.ai ↗")
         web_btn.setObjectName("IconBtn")
         web_btn.setToolTip("Apri il sito ufficiale duck.ai nel browser")
+        web_btn.setAccessibleName("Apri il sito ufficiale duck.ai nel browser")
         web_btn.clicked.connect(self.open_duckai_site)
         head.addWidget(web_btn)
 
         reset_btn = QPushButton("⟳")
         reset_btn.setObjectName("IconBtn")
-        reset_btn.setToolTip("Nuova conversazione")
+        reset_btn.setToolTip("Nuova conversazione (Ctrl+R)")
+        reset_btn.setAccessibleName("Nuova conversazione")
+        reset_btn.setAccessibleDescription("Cancella il contesto e ricomincia da zero.")
+        reset_btn.setShortcut(QKeySequence("Ctrl+R"))
         reset_btn.clicked.connect(self.reset_requested.emit)
         head.addWidget(reset_btn)
 
         close_btn = QPushButton("✕")
         close_btn.setObjectName("IconBtn")
+        close_btn.setToolTip("Chiudi (Esc)")
+        close_btn.setAccessibleName("Chiudi la chat")
         close_btn.clicked.connect(self.close)
         head.addWidget(close_btn)
         root.addLayout(head)
@@ -171,6 +183,10 @@ class ChatPanel(QWidget):
         self._scroll = QScrollArea()
         self._scroll.setWidgetResizable(True)
         self._scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._scroll.setAccessibleName("Cronologia della conversazione")
+        self._scroll.setAccessibleDescription(
+            "Messaggi scambiati con l'amico; le risposte arrivano in streaming."
+        )
         self._area = QWidget()
         self._area.setObjectName("ChatArea")
         self._lay = QVBoxLayout(self._area)
@@ -184,18 +200,28 @@ class ChatPanel(QWidget):
         row = QHBoxLayout()
         self._input = QLineEdit()
         self._input.setPlaceholderText("Scrivi qualcosa…")
+        self._input.setAccessibleName("Scrivi un messaggio per l'amico")
+        self._input.setAccessibleDescription("Premi Invio per inviare; Esc chiude la chat.")
         self._input.returnPressed.connect(self._send)
         row.addWidget(self._input, 1)
         self._send_btn = QPushButton("Invia")
         self._send_btn.setObjectName("SendBtn")
+        self._send_btn.setAccessibleName("Invia messaggio")
+        self._send_btn.setToolTip("Invia il messaggio (Invio)")
         self._send_btn.clicked.connect(self._send_or_stop)
         row.addWidget(self._send_btn)
         self._retry_btn = QPushButton("Riprova")
         self._retry_btn.setObjectName("IconBtn")
+        self._retry_btn.setAccessibleName("Riprova l'ultima risposta")
         self._retry_btn.setVisible(False)
         self._retry_btn.clicked.connect(self.retry_requested.emit)
         row.addWidget(self._retry_btn)
         root.addLayout(row)
+        self.setTabOrder(self._input, self._send_btn)
+        self.setTabOrder(self._send_btn, self._retry_btn)
+        self.setTabOrder(self._retry_btn, self.model_box)
+        self.setTabOrder(self.model_box, reset_btn)
+        self.setTabOrder(reset_btn, close_btn)
 
         self._thinking_bubble = None
         self._stream_bubble = None
@@ -214,6 +240,7 @@ class ChatPanel(QWidget):
     def set_status(self, text: str, detail: str = ""):
         self._status.setText(text)
         self._status.setToolTip(detail or "")
+        self._status.setAccessibleDescription(detail or text)
 
     def set_persona(self, name: str, emoji: str):
         self._title.setText(f"{emoji}  {name} — amici del desktop")
@@ -223,6 +250,7 @@ class ChatPanel(QWidget):
         self._input.setEnabled(not busy)
         self._send_btn.setText("■ Stop" if busy else "Invia")
         self._send_btn.setToolTip("Interrompi la risposta" if busy else "Invia il messaggio")
+        self._send_btn.setAccessibleName("Interrompi la risposta" if busy else "Invia messaggio")
         self._send_btn.setEnabled(True)
 
     def set_retry_available(self, available: bool):

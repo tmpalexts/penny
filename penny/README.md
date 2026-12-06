@@ -246,8 +246,14 @@ raggiungibile, l'interfaccia segnala «modalità locale» e offre «Riprova».
 ## ❓ FAQ
 
 **Su GNOME il vassoio non si vede?**
-`sudo apt install gnome-shell-extension-appindicator`. Le finestre funzionano
-comunque senza vassoio.
+`sudo apt install gnome-shell-extension-appindicator`. In alternativa si apre
+automaticamente il **centro di controllo**, con chat, amici, impostazioni e
+uscita. Le finestre funzionano comunque anche senza vassoio.
+
+**Dove cambio le preferenze?**
+Dal menu di ogni amico o dal centro di controllo, in **Impostazioni**:
+modello, modalità famiglia, curiosità, suoni, movimento ridotto, promemoria
+e avvio automatico facoltativo.
 
 **Posso farli parlare con un'IA?**
 Sì: usano duck.ai gratis, senza account. Senza internet passano alla loro

@@ -25,6 +25,12 @@ class SpeechBubble(QWidget):
         self.setMinimumSize(180, 70)
         self.setMaximumWidth(350)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.setAccessibleName("Fumetto del personaggio")
+        self.setAccessibleDescription(
+            "Messaggio di Penny o dei suoi amici. Premi Invio per aprire la chat, "
+            "Esc per chiudere il fumetto."
+        )
 
         self._typewriter = QTimer(self)
         self._typewriter.timeout.connect(self._advance)
@@ -37,6 +43,7 @@ class SpeechBubble(QWidget):
         self._shown = ""
         self._visible_chars = 0
         self._typing = True
+        self.setAccessibleName(f"Messaggio: {self._full_text}")
         self.resize(*self._compute_size())
         self.update()
         if instant or len(self._full_text) <= 40:
@@ -152,3 +159,14 @@ class SpeechBubble(QWidget):
 
     def mousePressEvent(self, event):
         self.clicked.emit()
+
+    def keyPressEvent(self, event):
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+            self.clicked.emit()
+            event.accept()
+            return
+        if event.key() == Qt.Key.Key_Escape:
+            self.hide_bubble()
+            event.accept()
+            return
+        super().keyPressEvent(event)

@@ -36,6 +36,19 @@ def _qt_available() -> bool:
 QT_AVAILABLE = _qt_available()
 
 
+class FakeAutoStart:
+    supported = True
+
+    def __init__(self):
+        self.enabled = False
+        self.calls = []
+
+    def set_enabled(self, enabled):
+        self.enabled = bool(enabled)
+        self.calls.append(bool(enabled))
+        return True
+
+
 @unittest.skipUnless(QT_AVAILABLE, "PySide6 o librerie grafiche di sistema non disponibili")
 class DesktopQtTests(unittest.TestCase):
     @classmethod
@@ -70,6 +83,13 @@ class DesktopQtTests(unittest.TestCase):
             for win in self.world.wins:
                 win.hide()
             self.world.chat.close()
+            for name in ("_settings_panel", "_control_center", "_welcome_dialog"):
+                panel = getattr(self.world, name, None)
+                if panel is not None:
+                    panel.close()
+        from penny.app import set_motion_reduced
+
+        set_motion_reduced(False)
         self.settings.clear()
         self.settings.sync()
 
@@ -160,6 +180,105 @@ class DesktopQtTests(unittest.TestCase):
             first.server.close()
             first.unlock()
             QLocalServer.removeServer(first.name)
+
+    def test_impostazioni_accessibili_scrivono_preferenze(self):
+        from penny.settings_panel import PennySettingsDialog
+
+        world = self._world()
+        auto = FakeAutoStart()
+        panel = PennySettingsDialog(world, autostart_backend=auto)
+        self.assertEqual(panel.model_box.currentData(), world.engine.model)
+        self.assertTrue(panel.curiosity_box.isEnabled())
+        panel.family_box.setChecked(True)
+        self.assertTrue(world.family_mode)
+        self.assertFalse(panel.curiosity_box.isEnabled())
+        panel.motion_box.setChecked(True)
+        self.assertTrue(self.settings.value("reduce_motion", type=bool))
+        panel.follow_box.setChecked(False)
+        self.assertFalse(any(win.follow_cursor for win in world.wins))
+        panel.autostart_box.setChecked(True)
+        self.assertEqual(auto.calls, [True])
+        self.assertTrue(self.settings.value("autostart", type=bool))
+        self.assertTrue(world.wins[0].accessibleName())
+        self.assertTrue(world.chat._input.accessibleName())
+
+    def test_tastiera_muove_pet_e_apre_chat(self):
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+
+        world = self._world()
+        win = world.wins[0]
+        win.setFocus()
+        old_x = win.x()
+        QTest.keyClick(win, Qt.Key.Key_Right)
+        self.assertGreater(win.x(), old_x)
+        screen = win.screen().availableGeometry()
+        self.assertLessEqual(win.x() + win.width(), screen.right() + 1)
+        QTest.keyClick(win, Qt.Key.Key_Return)
+        self._pump(0.05)
+        self.assertTrue(world.chat.isVisible())
+        world.chat.close()
+
+    def test_centro_controllo_e_benvenuto(self):
+        from penny.settings_panel import PennyWelcomeDialog
+
+        world = self._world()
+        center = world.open_control_center()
+        center.place_top_right()
+        self._pump(0.05)
+        self.assertTrue(center.isVisible())
+        screen = center.screen().availableGeometry()
+        self.assertLessEqual(center.x() + center.width(), screen.right() + 1)
+        center.close()
+
+        auto = FakeAutoStart()
+        welcome = PennyWelcomeDialog(world, autostart_backend=auto)
+        welcome.family_box.setChecked(True)
+        welcome.autostart_box.setChecked(True)
+        welcome._start()
+        self.assertTrue(self.settings.value("welcome_done", type=bool))
+        self.assertTrue(world.family_mode)
+        self.assertEqual(auto.calls, [True])
+        self.assertTrue(self.settings.value("autostart", type=bool))
+
+    def test_cache_frame_3d_evita_ricalcoli_identici(self):
+        from PySide6.QtGui import QImage, QPainter
+
+        from penny.rig3d import Rig3DView
+
+        view = Rig3DView("buddy")
+        image = QImage(260, 300, QImage.Format.Format_ARGB32_Premultiplied)
+        painter = QPainter(image)
+        state = {"time": 1000, "yaw": -0.25, "action": "idle", "gaze": 0.1}
+        view.paint(painter, 260, 300, state)
+        first_key = view._frame_key
+        first_image = view._frame_image
+        self.assertIsNotNone(first_image)
+        self.assertFalse(first_image.isNull())
+        view.paint(painter, 260, 300, state)
+        self.assertEqual(view._frame_key, first_key)
+        self.assertIs(view._frame_image, first_image)
+        view.paint(
+            painter,
+            260,
+            300,
+            {"time": 1600, "yaw": -0.25, "action": "happy", "happy": True},
+        )
+        self.assertNotEqual(view._frame_key, first_key)
+        painter.end()
+
+    def test_pet_nascosto_ferma_animazioni_e_riprende(self):
+        world = self._world()
+        win = world.wins[0]
+        self._pump(0.2)
+        self.assertIn(win._rig_timer.interval(), (33, 66, 100, 250))
+        win.hide()
+        self.assertFalse(win._rig_timer.isActive())
+        self.assertFalse(win.pet._anim_timer.isActive())
+        win.show()
+        self.assertTrue(win._rig_timer.isActive())
+        if win.rig3d is None:
+            self.assertTrue(win.pet._anim_timer.isActive())
 
     def test_dimentica_dati_azzera_anche_le_preferenze(self):
         world = self._world()
