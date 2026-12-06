@@ -146,20 +146,43 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
+        if path == "/rig3d_assets.js":
+            # Il bundle 3D è accanto a motion.html, non nella cartella immagini.
+            bundle = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rig3d_assets.js")
+            with open(bundle, "rb") as f:
+                data = f.read()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/javascript; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "public, max-age=3600")
+            self.end_headers()
+            self.wfile.write(data)
+            return
         if path.startswith(("/sprite/", "/assets/")):
             prefix = "/sprite/" if path.startswith("/sprite/") else "/assets/"
-            name = os.path.basename(path[len(prefix) :])
-            if name in ASSETS_OK:
-                with open(os.path.join(ASSETS, name), "rb") as f:
-                    data = f.read()
-                ext = os.path.splitext(name)[1].lower()
-                self.send_response(200)
-                self.send_header("Content-Type", MIME.get(ext, "application/octet-stream"))
-                self.send_header("Content-Length", str(len(data)))
-                self.send_header("Cache-Control", "public, max-age=3600")
-                self.end_headers()
-                self.wfile.write(data)
-                return
+            relative = path[len(prefix) :]
+            # Le pelli complete stanno in assets/models3d: consentiamo solo
+            # quel percorso relativo, mai risalite o file arbitrari.
+            parts = relative.split("/")
+            allowed = (len(parts) == 1 and parts[0] in ASSETS_OK) or (
+                len(parts) == 2
+                and parts[0] == "models3d"
+                and parts[1].endswith(".png")
+                and ".." not in parts[1]
+            )
+            if allowed:
+                source = os.path.join(ASSETS, *parts)
+                if os.path.isfile(source):
+                    with open(source, "rb") as f:
+                        data = f.read()
+                    ext = os.path.splitext(parts[-1])[1].lower()
+                    self.send_response(200)
+                    self.send_header("Content-Type", MIME.get(ext, "application/octet-stream"))
+                    self.send_header("Content-Length", str(len(data)))
+                    self.send_header("Cache-Control", "public, max-age=3600")
+                    self.end_headers()
+                    self.wfile.write(data)
+                    return
             self.send_error(404)
             return
         sess = get_session(self)

@@ -420,19 +420,32 @@
         rot(model, "arm_r", 0.5, 0, 0.10);
         doBlink(model, 0, 4.49);
       } else if (action === "dance") {
-        root.r[1] = baseYaw + tt * 2.25;
-        root.p[1] = Math.abs(Math.sin(tt * 4.2)) * 0.18;
-        rot(model, "arm_l", -1.2, 0, -0.95);
-        rot(model, "arm_r", -1.2, 0, 0.95);
-        rot(model, "body", 0, 0, Math.sin(tt * 4.2) * 0.14);
+        root.r[1] = baseYaw + Math.sin(tt * 2.8) * 0.72;
+        root.p[1] = Math.abs(Math.sin(tt * 5.2)) * 0.27;
+        root.r[2] = Math.sin(tt * 5.2) * 0.10;
+        rot(model, "arm_l", -1.2, 0, -1.05 + Math.sin(tt * 5.2) * 0.30);
+        rot(model, "arm_r", -1.2, 0, 1.05 - Math.sin(tt * 5.2) * 0.30);
+        rot(model, "body", 0, 0, Math.sin(tt * 4.2) * 0.22);
+        addRot(model, "star", 0, tt * 2.8, 0);
+      } else if (action === "play") {
+        root.p[1] = Math.abs(Math.sin(tt * 6.0)) * 0.28;
+        root.r[2] = Math.sin(tt * 6.0) * 0.14;
+        rot(model, "arm_l", -1.15, 0, -0.95);
+        rot(model, "arm_r", -1.15, 0, 0.95);
+        rot(model, "head", -0.10, gaze * 0.25, 0.12);
+        addRot(model, "star", 0.4, tt * 3.0, 0.3);
       } else if (action === "jump" || action === "rear") {
-        root.p[1] = 0.20 + Math.abs(Math.sin(tt * 4.0)) * 0.10;
-        rot(model, "arm_l", -1.0, 0, -0.75);
-        rot(model, "arm_r", -1.0, 0, 0.75);
-        rot(model, "body", 0, 0, -0.12);
+        root.p[1] = 0.24 + Math.abs(Math.sin(tt * 4.0)) * 0.18;
+        root.r[2] = -0.16;
+        rot(model, "arm_l", -1.15, 0, -0.90);
+        rot(model, "arm_r", -1.15, 0, 0.90);
+        rot(model, "body", 0, 0, -0.16);
       } else if (action === "groom" || action === "think") {
-        rot(model, "head", 0.10, gaze * 0.25, action === "groom" ? -0.42 : 0.18);
-        addRot(model, "arm_l", 0, 0, -0.65);
+        const wash = action === "groom" ? Math.sin(tt * 6.0) : 0;
+        rot(model, "head", 0.10, gaze * 0.25,
+            action === "groom" ? -0.48 + wash * 0.08 : 0.18);
+        addRot(model, "arm_l", 0, 0, action === "groom" ? -0.95 + wash * 0.22 : -0.65);
+        if (action === "groom") addRot(model, "star", 0.2, 0, -wash * 0.18);
       } else if (s.happy || s.reacting) {
         root.p[1] += Math.abs(Math.sin(tt * 6.0)) * 0.10;
         rot(model, "arm_l", -0.6, 0, -0.70);
@@ -616,27 +629,50 @@
       }
       doBlink(model, 0, 4.49);
     } else if (action === "groom") {
-      rot(model, "head", 0.12, 0.15, -0.62);
-      rot(model, "front_l", 0, 0, -1.25);
-      rot(model, "fore_l", 0, 0, -0.75);
-      rot(model, "front_r", 0, 0, 0.10);
-      root.p[1] = -0.12;
-    } else if (action === "dance") {
-      root.r[1] = baseYaw + Math.sin(tt * 3.4) * 0.42;
-      root.p[1] = Math.abs(Math.sin(tt * 4.2)) * 0.15;
-      rot(model, "front_l", 0, 0, 0.60 + Math.sin(tt * 4.2) * 0.30);
-      rot(model, "front_r", 0, 0, 0.60 - Math.sin(tt * 4.2) * 0.30);
-      rot(model, "head", 0, 0, Math.sin(tt * 4.2) * 0.14);
+      // Si lecca davvero una zampa e poi l'altra: gesto di pulizia, non
+      // una posa accucciata simile al sonno.
+      const lick = Math.sin(tt * 5.4);
+      const leftPaw = lick >= 0;
+      root.p[1] = -0.07;
+      rot(model, "head", 0.18, leftPaw ? 0.30 : -0.30, -0.66);
+      rot(model, "front_l", 0, 0, leftPaw ? -1.72 : -0.16);
+      rot(model, "fore_l", 0, 0, leftPaw ? -1.12 : -0.10);
+      rot(model, "front_r", 0, 0, leftPaw ? 0.10 : -1.72);
+      rot(model, "fore_r", 0, 0, leftPaw ? -0.10 : -1.12);
+      rot(model, "hind_l", 0, 0, -0.24);
+      rot(model, "hind_r", 0, 0, -0.18);
       if (!cat) for (let i = 0; i < 4; i++)
-        if (B(model, "tail_" + i)) addRot(model, "tail_" + i, 0, Math.sin(tt * 10) * 0.35, 0);
+        if (B(model, "tail_" + i)) addRot(model, "tail_" + i, 0, Math.sin(tt * 7) * 0.20, 0);
+    } else if (action === "dance") {
+      root.r[1] = baseYaw + Math.sin(tt * 3.4) * 0.68;
+      root.p[1] = Math.abs(Math.sin(tt * 5.0)) * 0.25;
+      root.r[2] = Math.sin(tt * 5.0) * 0.13;
+      rot(model, "front_l", 0, 0, 0.82 + Math.sin(tt * 5.0) * 0.42);
+      rot(model, "front_r", 0, 0, 0.82 - Math.sin(tt * 5.0) * 0.42);
+      rot(model, "fore_l", 0, 0, -0.48);
+      rot(model, "fore_r", 0, 0, -0.48);
+      rot(model, "head", 0, 0, Math.sin(tt * 5.0) * 0.22);
+      if (!cat) for (let i = 0; i < 4; i++)
+        if (B(model, "tail_" + i)) addRot(model, "tail_" + i, 0, Math.sin(tt * 12) * 0.48, 0);
+    } else if (action === "play") {
+      const pounce = Math.abs(Math.sin(tt * 5.8));
+      root.p[1] = pounce * 0.26;
+      root.r[2] = -0.16 + pounce * 0.20;
+      rot(model, "front_l", 0, 0, -0.90 - pounce * 0.35);
+      rot(model, "front_r", 0, 0, -0.62 - pounce * 0.30);
+      rot(model, "fore_l", 0, 0, -0.70);
+      rot(model, "fore_r", 0, 0, -0.52);
+      rot(model, "hind_l", 0, 0, -0.42);
+      rot(model, "hind_r", 0, 0, -0.52);
+      rot(model, "head", 0, gaze * 0.25, 0.18);
     } else if (action === "jump" || action === "rear") {
-      root.r[2] = -0.52;
-      root.p[1] = 0.16 + Math.abs(Math.sin(tt * 4.0)) * 0.10;
-      rot(model, "front_l", 0, 0, 0.88);
-      rot(model, "front_r", 0, 0, 0.75);
-      rot(model, "fore_l", 0, 0, -0.55);
-      rot(model, "fore_r", 0, 0, -0.42);
-      rot(model, "head", 0, 0, 0.22);
+      root.r[2] = -0.42;
+      root.p[1] = 0.20 + Math.abs(Math.sin(tt * 4.0)) * (s.jumping ? 0.22 : 0.14);
+      rot(model, "front_l", 0, 0, 0.98);
+      rot(model, "front_r", 0, 0, 0.85);
+      rot(model, "fore_l", 0, 0, -0.72);
+      rot(model, "fore_r", 0, 0, -0.60);
+      rot(model, "head", 0, 0, 0.28);
     } else if (action === "think") {
       rot(model, "head", 0.10, gaze * 0.30, 0.18);
       addRot(model, "ear_l", 0, 0, cat ? 0.18 : 0.08);
@@ -688,6 +724,23 @@
   const ASSET_CACHE = {};
   const CAMERA_EYE = [6.5, 2.4, 0.0];
   const CAMERA_TARGET = [0, 1.2, 0];
+
+  function textureBasesFor(options) {
+    const found = [];
+    const add = value => {
+      if (Array.isArray(value)) value.forEach(add);
+      else if (typeof value === "string" && value) found.push(value);
+    };
+    add(options && options.textureBases);
+    add(options && options.textureBase);
+    add(global.PENNY_RIG3D_TEXTURE_BASES);
+    add(global.PENNY_RIG3D_TEXTURE_BASE);
+    return [...new Set(found)];
+  }
+
+  function textureURL(base, name) {
+    return base.replace(/\/$/, "") + "/" + name + ".png";
+  }
 
   function skinNameForState(state) {
     const s = state || {};
@@ -923,7 +976,7 @@
   const FRAGMENT_SHADER = [
     "precision mediump float; uniform sampler2D uTexture;",
     "uniform vec3 uEye; uniform float uTexStrength;",
-    "uniform float uTint; uniform float uFur;",
+    "uniform float uTint; uniform float uFur; uniform float uAngry;",
     "varying vec3 vNormal; varying vec3 vWorld; varying vec2 vUV;",
     "void main(){",
     " vec4 texel = texture2D(uTexture,vUV);",
@@ -938,6 +991,8 @@
     "   sin(vWorld.z*149.0+vWorld.y*37.0);",
     " vec3 albedo = texel.rgb*uTexStrength;",
     " vec3 col = albedo*(0.62+0.38*diff+0.10*hemi);",
+    " col = mix(col, col*vec3(1.18,0.54,0.44)+vec3(0.10,0.0,0.0),",
+    "   clamp(uAngry,0.0,1.0)*0.52);",
     " col *= 1.0+strand*0.035*uFur;",
     " col += rim*0.10*vec3(1.0,0.92,0.82)*uFur;",
     " float spec = pow(max(dot(reflect(-lightDir,n),viewDir),0.0),32.0);",
@@ -949,7 +1004,8 @@
     constructor(canvas, who, options) {
       this.canvas = canvas;
       const opts = options || {};
-      this.textureBase = opts.textureBase || global.PENNY_RIG3D_TEXTURE_BASE || "";
+      this.textureBases = textureBasesFor(opts);
+      this.textureBase = this.textureBases[0] || "";
       this.textureCache = {};
       const gl = canvas.getContext && (canvas.getContext("webgl", {
         alpha: true, antialias: true, premultipliedAlpha: false,
@@ -977,12 +1033,17 @@
       }
     }
     _texture(name) {
-      if (!name || !this.textureBase || typeof global.Image !== "function") return null;
+      if (!name || !this.textureBases.length || typeof global.Image !== "function") return null;
       if (this.textureCache[name]) return this.textureCache[name];
       const gl = this.gl;
-      const entry = { ready: false, texture: gl.createTexture() };
+      const entry = { ready: false, failed: false, sourceIndex: 0,
+                      texture: gl.createTexture() };
       this.textureCache[name] = entry;
       const image = new global.Image();
+      const loadSource = index => {
+        entry.sourceIndex = index;
+        image.src = textureURL(this.textureBases[index], name);
+      };
       image.onload = () => {
         try {
           gl.bindTexture(gl.TEXTURE_2D, entry.texture);
@@ -994,12 +1055,19 @@
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
           entry.ready = true;
+          entry.failed = false;
         } catch (error) {
           entry.failed = true;
         }
       };
-      image.onerror = () => { entry.failed = true; };
-      image.src = this.textureBase.replace(/\/$/, "") + "/" + name + ".png";
+      image.onerror = () => {
+        if (entry.sourceIndex + 1 < this.textureBases.length) {
+          loadSource(entry.sourceIndex + 1);
+        } else {
+          entry.failed = true;
+        }
+      };
+      loadSource(0);
       return entry;
     }
     _shader(type, source) {
@@ -1033,7 +1101,8 @@
         fur: gl.getUniformLocation(program, "uFur"),
         texture: gl.getUniformLocation(program, "uTexture"),
         texStrength: gl.getUniformLocation(program, "uTexStrength"),
-        tint: gl.getUniformLocation(program, "uTint")
+        tint: gl.getUniformLocation(program, "uTint"),
+        angry: gl.getUniformLocation(program, "uAngry")
       };
       gl.enableVertexAttribArray(this.loc.pos);
       gl.enableVertexAttribArray(this.loc.norm);
@@ -1122,6 +1191,7 @@
       gl.uniform1f(this.loc.fur, this.who === "penny" ? 0.35 : 1.0);
       gl.uniform1f(this.loc.tint, 0);
       gl.uniform1f(this.loc.texStrength, 1);
+      gl.uniform1f(this.loc.angry, this._angry ? 1 : 0);
       for (const part of [
         { indices: mesh.front, count: mesh.frontCount, entry: front },
         { indices: mesh.back, count: mesh.backCount, entry: back }
@@ -1138,10 +1208,11 @@
       if (gl.isContextLost && gl.isContextLost()) return false;
       const stateName = skinNameForState(state);
       const asset = getAsset(this.who, stateName);
-      if (!asset) return true;
+      if (!asset) return false;
       const front = this._texture(asset.header.front_texture);
       const back = this._texture(asset.header.back_texture);
-      if (!front || !front.ready || !back || !back.ready) return true;
+      if (!front || !front.ready || !back || !back.ready) return false;
+      this._angry = !!state.angry;
       const blink = this._blinkTexture(asset, state);
       applyPose(this.model, state);
       const worlds = this._worldMatrices();
@@ -1182,7 +1253,8 @@
       this.canvas = canvas;
       this.ctx = ctx;
       this.who = who || "nina";
-      this.textureBase = opts.textureBase || global.PENNY_RIG3D_TEXTURE_BASE || "";
+      this.textureBases = textureBasesFor(opts);
+      this.textureBase = this.textureBases[0] || "";
       this.textureCache = {};
       this.model = buildModel(this.who);
       this.kind = "canvas2d";
@@ -1204,9 +1276,14 @@
       return null;
     }
     _texture(name) {
-      if (!name || !this.textureBase || typeof global.Image !== "function") return null;
+      if (!name || !this.textureBases.length || typeof global.Image !== "function") return null;
       if (this.textureCache[name]) return this.textureCache[name];
-      const entry = { ready: false, image: new global.Image() };
+      const entry = { ready: false, failed: false, sourceIndex: 0,
+                      image: new global.Image() };
+      const loadSource = index => {
+        entry.sourceIndex = index;
+        entry.image.src = textureURL(this.textureBases[index], name);
+      };
       entry.image.onload = () => {
         try {
           const img = entry.image;
@@ -1221,13 +1298,20 @@
           entry.width = surface.width;
           entry.height = surface.height;
           entry.ready = true;
+          entry.failed = false;
         } catch (error) {
           entry.failed = true;
         }
       };
-      entry.image.onerror = () => { entry.failed = true; };
+      entry.image.onerror = () => {
+        if (entry.sourceIndex + 1 < this.textureBases.length) {
+          loadSource(entry.sourceIndex + 1);
+        } else {
+          entry.failed = true;
+        }
+      };
       this.textureCache[name] = entry;
-      entry.image.src = this.textureBase.replace(/\/$/, "") + "/" + name + ".png";
+      loadSource(0);
       return entry;
     }
     setCharacter(who) {
@@ -1334,10 +1418,10 @@
     render(state) {
       const stateName = skinNameForState(state);
       const asset = getAsset(this.who, stateName);
-      if (!asset) return true;
+      if (!asset) return false;
       const front = this._texture(asset.header.front_texture);
       const back = this._texture(asset.header.back_texture);
-      if (!front || !front.ready || !back || !back.ready) return true;
+      if (!front || !front.ready || !back || !back.ready) return false;
       applyPose(this.model, state);
       const worlds = this._worldMatrices();
       const positions = skinAsset(this, asset, worlds);
@@ -1361,6 +1445,13 @@
       this._raster(image, positions, this._normals, asset.uvs,
         asset.backIndices, back, frame, vp, w, h, zbuffer, CAMERA_EYE);
       if (this.ctx.putImageData) this.ctx.putImageData(image, 0, 0);
+      if (state.angry && this.ctx.save && this.ctx.fillRect) {
+        this.ctx.save();
+        this.ctx.globalCompositeOperation = "source-atop";
+        this.ctx.fillStyle = "rgba(255,70,45,0.24)";
+        this.ctx.fillRect(0, 0, w, h);
+        this.ctx.restore();
+      }
       return true;
     }
   }

@@ -71,6 +71,32 @@
     left: -20px; bottom: -2px; pointer-events: none; z-index: 2; }
   #pet.rig3d #pet3d { display: block; }
   #pet.rig3d #petImg { opacity: 0; }
+  #petImg, #pet3d { -webkit-user-drag: none; user-select: none; }
+  /* Effetti delle azioni: restano leggibili anche con il modello 3D. */
+  .action-fx { position: absolute; z-index: 5; left: 105px; top: 2px;
+    pointer-events: none; font-size: 24px; filter: drop-shadow(0 2px 3px #26304988);
+    animation: actionFx .9s ease-out forwards; }
+  @keyframes actionFx {
+    0% { transform: translate(0, 8px) scale(.55) rotate(-10deg); opacity: 0; }
+    18% { opacity: 1; }
+    100% { transform: translate(30px, -56px) scale(1.12) rotate(12deg); opacity: 0; }
+  }
+  /* La rabbia deve leggersi anche quando il modello 3D è attivo. */
+  #pet.angry #pet3d { filter: drop-shadow(0 0 10px rgba(255,90,65,.85)); }
+  #pet.angry #petInner { animation: angryShake .12s ease-in-out 10; }
+  #pet.angry #moodFx { display: block; }
+  #moodFx { display: none; position: absolute; z-index: 6; right: -5px; top: -16px;
+    font-size: 30px; pointer-events: none; animation: angerPop .45s ease-in-out infinite alternate;
+    filter: drop-shadow(0 2px 4px #7d170f88); }
+  @keyframes angerPop {
+    from { transform: scale(.82) rotate(-10deg); }
+    to { transform: scale(1.15) rotate(10deg); }
+  }
+  @keyframes angryShake {
+    0%,100% { transform: translateX(0); }
+    25% { transform: translateX(-3px) rotate(-1deg); }
+    75% { transform: translateX(3px) rotate(1deg); }
+  }
   /* Il dondolio del sollevamento è nello scheletro 3D, non una rotazione
      della tela: niente effetto carta quando il modello è disponibile. */
   #pet.rig3d.lifted #petInner { animation: none; }
@@ -97,7 +123,12 @@
   #menu button { background: #232a3f; color: #eaf0ff; border: 1px solid rgba(255,255,255,.14);
     border-radius: 11px; padding: 9px 4px; font-size: 11px; cursor: pointer; line-height: 1.25; }
   #menu button:hover { background: #2e3a5c; }
+  #menu button.on { background: #3f68d8; border-color: #9fc2ff; color: white; }
   #menu .wide { grid-column: span 3; font-size: 12px; padding: 10px; }
+  #menu a.wide { display: block; text-decoration: none; text-align: center;
+    background: #232a3f; color: #eaf0ff; border: 1px solid rgba(255,255,255,.14);
+    border-radius: 11px; line-height: 1.25; cursor: pointer; }
+  #menu a.wide:hover { background: #2e3a5c; }
   /* ── pannelli (Addestramento / Rinomina) ───────── */
   .panel { position: fixed; z-index: 85; right: 14px; bottom: 76px; width: 330px; max-width: 92vw;
     max-height: 82vh; overflow-y: auto; overscroll-behavior: contain;
@@ -187,7 +218,8 @@
 
 <div id="petShadow" aria-hidden="true"></div>
 <div id="pet" role="button" tabindex="0" aria-label="Nina: premi Invio per una coccola, M per il menù, frecce per muoverla" aria-haspopup="menu">
-  <div id="petInner"><img id="petImg" alt="Nina"><canvas id="pet3d" aria-hidden="true"></canvas></div>
+  <div id="petInner"><img id="petImg" alt="Nina" draggable="false"><canvas id="pet3d" aria-hidden="true"></canvas></div>
+  <span id="moodFx" aria-hidden="true">💢</span>
 </div>
 
 <div id="menu">
@@ -201,7 +233,9 @@
     <button onclick="doAct('sleep')">💤<br>Dormi</button>
     <button onclick="doAct('ball')">🎾<br>Palla</button>
     <button onclick="doAct('groom')">🫧<br>Pulisci</button>
-    <button onclick="doAct('follow')">🖱️<br>Segui</button>
+    <button id="followBtn" onclick="doAct('follow')" aria-pressed="false">🖱️<br>Segui</button>
+    <a class="wide" href="https://duck.ai/" target="_blank" rel="noopener noreferrer"
+       onclick="hide('menu')">💬 Chat duck.ai ↗</a>
     <button class="wide" onclick="openTrain()">🎓 Addestramento — domande con risposte cliccabili</button>
     <button class="wide" onclick="openWellbeing()">🌿 Momenti per te — respiro, pause, gratitudine</button>
     <button class="wide" onclick="goHome()">🏠 Torna a casa</button>
@@ -273,13 +307,24 @@
 
 <script src="rig3d_assets.js"></script>
 <script>
+// Apertura diretta del file sorgente: il motore sta nel file accanto.
+// Nel sito e nel demo server il segnaposto qui sotto viene già sostituito.
+if (location.protocol === "file:" && !window.PennyRig3D) {
+  document.write('<script src="rig3d.js"><\/script>');
+}
+</script>
+<script>
 // Gli asset restano file separati: la pagina pesa pochi KB e funziona
 // sia aprendo il file, sia con demo_server.py, sia su GitHub Pages.
 const ASSET_BASE = window.PENNY_ASSET_BASE ||
   (location.protocol === "file:" ? "penny/characters/assets" : "/assets");
 const SPRITE_EXT = window.PENNY_SPRITE_EXT || ".png";
-// Tavole originali usate come pelle del modello volumetrico.
+// Tavole originali usate come pelle del modello volumetrico. La sorgente
+// locale le tiene in assets/ o assets/models3d; la build Pages in textures.
 const RIG_TEXTURE_BASE = window.PENNY_RIG3D_TEXTURE_BASE || ASSET_BASE;
+const RIG_TEXTURE_BASES = window.PENNY_RIG3D_TEXTURE_BASES || [
+  RIG_TEXTURE_BASE, ASSET_BASE + "/models3d", ASSET_BASE + "/textures"
+];
 const SPRITE_DATA = Object.fromEntries(
   ["nina_idle", "nina_walk1", "nina_walk2", "nina_walk3", "nina_happy",
    "nina_blink", "nina_rear", "nina_groom", "nina_sleep", "nina_thinking",
@@ -323,14 +368,17 @@ const CHARS = {
            walk: ["nina_walk1","nina_walk2","nina_walk3","nina_walk2"],
            happy: "nina_happy", blink: "nina_blink", rear: "nina_rear",
            groom: "nina_groom", sleep: "nina_sleep", think: "nina_thinking",
+           angry: "nina_sad",
            lines: { pet: ["prrr… 😽 Ecco, proprio lì.", "Mmmh, che coccole perfette…",
                           "Ronf… mi sciogli come il burro."],
                     zoom: ["Zoom! 🐈‍⬛", "Ti prendo! Corroooo!", "Uh, che energia oggi!"],
                     jump: ["Hop! 🐱", "Guarda come salto!", "Un bel balzo!"],
                     dance: ["Balla con me! 🎵", "Muovi la coda… ehm, il corpo!"],
-                    groom: ["Devo sistemarmi il pelo… 🫧", "Un gatto sempre in ordine!"],
+                    groom: ["Mi lavo il musetto… 🫧", "Un attimo di pulizia, poi si gioca!"],
                     sleep: ["Pisolino serio… 💤", "Non svegliarmi, sto sognando i topi."],
                     ball: ["La palla! La palla! 🎾", "Riprendila, dai!"],
+                    angry: ["Ssss! 😾 Lasciami respirare!", "Miao! Non mi piace! 😾",
+                            "Basta così, eh! 😾"],
                     sound: ["Fusa leggere 🐱", "Un miagolio gentile…", "Mrrp! 🎵"] } },
   buddy: { name: "Buddy", kind: "dog", idle: "buddy_idle",
            walk: ["buddy_walk1","buddy_walk2","buddy_walk3","buddy_walk2"],
@@ -349,14 +397,17 @@ const CHARS = {
            walk: ["penny_idle","penny_happy","penny_idle"],
            happy: "penny_happy", blink: "penny_blink", rear: "penny_thinking",
            groom: "penny_doodle", sleep: "penny_sleep", think: "penny_thinking",
+           angry: "penny_sad",
            lines: { pet: ["✨ Mi fai brillare ancora di più!", "Che bella giornata per scrivere storie.",
                           "Un sorriso in più, e vado!"],
                     zoom: ["Vado a tutta pennella! ✍️", "Seguimi, segniamo la strada!"],
                     jump: ["Hop! ✨", "Un salto tra le nuvole!"],
                     dance: ["Girotondo di stelle! 🌟", "Balla con la mia stella!"],
-                    groom: ["Disegno qualcosa di carino… 🎨", "Un doodle per te!"],
+                    groom: ["Mi do una lucidata… ✨", "Pennino pulito, idee brillanti!"],
                     sleep: ["Cappuccio e riposo… 💤", "Mi riposo sul cuscino giallo."],
-                    ball: ["Non ho zampe… ma ti lancio un pensiero! ✨", "Che divertimento!"],
+                    ball: ["Ti lancio una stella! ⭐", "Che traiettoria brillante!"],
+                    angry: ["Ehi, piano! 😤", "Non è per niente carino! ✖️",
+                            "Adesso mi hai proprio seccata! 💢"],
                     sound: ["Una notina per te ✨", "Che bella melodia! 🎵", "La la la… 🎵"] } },
 };
 /* Mai un percorso assoluto di riserva: su GitHub Pages darebbe 404 e
@@ -376,9 +427,9 @@ const SAFE_SPRITE = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
   'stroke-width="4" stroke-linecap="round"/></svg>');
 const img = n => SPRITE_DATA[n] || (C() && SPRITE_DATA[C().idle]) ||
                  Object.values(SPRITE_DATA)[0] || SAFE_SPRITE;
-CHARS.nina.dangle = "nina_dangle";   CHARS.nina.angry = "nina_rear";
-CHARS.buddy.dangle = "buddy_dangle"; CHARS.buddy.angry = "buddy_sad";
-CHARS.penny.dangle = "penny_dangle"; CHARS.penny.angry = "penny_sad";
+CHARS.nina.dangle = "nina_dangle";
+CHARS.buddy.dangle = "buddy_dangle";
+CHARS.penny.dangle = "penny_dangle";
 for (const [key, prefix] of [["nina", "nina"], ["buddy", "buddy"], ["penny", "penny"]]) {
   CHARS[key].grab = `${prefix}_grab`;
   CHARS[key].lift = `${prefix}_lift`;
@@ -572,7 +623,7 @@ function initRig3D() {
   const canvas = document.getElementById("pet3d");
   if (!canvas) return;
   rig3d = window.PennyRig3D.create(canvas, pet,
-    { textureBase: RIG_TEXTURE_BASE });
+    { textureBase: RIG_TEXTURE_BASE, textureBases: RIG_TEXTURE_BASES });
   // La sprite resta visibile finché mesh e texture dello stato non sono
   // pronte: mai un modello nudo o una texture della posa sbagliata.
   rig3dReady = false;
@@ -593,6 +644,8 @@ let X = Math.round(viewW() * 0.35), dir = 1, vel = 0;
 let action = "idle", actUntil = 0, frame = 0, lastFrame = 0, blinkAt = 0;
 let history = [];
 let follow = false, sleepMode = false;
+let followJumpY = 0, followJumpV = 0, followJumpAt = 0;
+let sleepGuardUntil = 0, actionFxAt = 0, hasMouse = false;
 let reactUntil = 0, pantUntil = 0, tapCount = 0;
 let liftY = 0, lifting = false, falling = false, fallV = 0;
 let targetVel = 0, turning = 0, turnNewDir = 1, turnHop = 0, lean = 0;
@@ -692,6 +745,9 @@ function pickAction() {
     ["look", 1.8],
   ];
   if (night) pool.push(["sleep", 4]);
+  if (performance.now() < sleepGuardUntil) {
+    pool = pool.filter(([a]) => a !== "sleep");
+  }
   pool = pool.filter(([a]) => !history.includes(a));
   if (!pool.length) pool = [["walk", 1], ["idle", 1]];
   let total = pool.reduce((s, [, w]) => s + w, 0), r = rng() * total;
@@ -702,6 +758,7 @@ function pickAction() {
 function startAction(a) {
   action = a; history.unshift(a); history = history.slice(0, 3);
   const now = performance.now();
+  if (a !== "dance") petEl.classList.remove("bobd");
   if (a === "walk") {
     targetVel = (52 + rng() * 30) * dir;
     actUntil = now + 2800 + rng() * 3600;
@@ -750,7 +807,7 @@ function tick(t) {
       dir = targetVel >= 0 ? 1 : -1;
       action = "walk"; actUntil = t + 700;
     }
-  } else if (t > actUntil && !sleepMode && !lifting && !falling && !turning) {
+  } else if (t > actUntil && !sleepMode && !lifting && !falling && !turning && !follow) {
     petEl.classList.remove("bobd");
     startAction(pickAction());
   }
@@ -785,6 +842,47 @@ function tick(t) {
   } else {
     const targetYaw = yawForDir(dir);
     rigYaw += angleDelta(rigYaw, targetYaw) * (1 - Math.exp(-dt * 10));
+  }
+
+  /* ── SEGUI: raggiunge davvero il puntatore e saltella. ───────────── */
+  const followActive = follow && !sleepMode && !lifting && !falling && !ptr.down;
+  if (followActive) {
+    if (!hasMouse) {
+      targetVel = 0;
+      if (!turning) { action = "idle"; actUntil = t + 500; }
+    } else {
+      const targetX = clampN(mouseX - 75, 8, Math.max(8, viewW() - 158));
+      const dx = targetX - X;
+      if (Math.abs(dx) > 22) {
+        const nd = dx > 0 ? 1 : -1;
+        if (nd !== dir && !turning) startTurn(nd);
+        if (!turning) {
+          action = "walk"; actUntil = t + 650;
+          targetVel = nd * clampN(Math.abs(dx) * 3.8, 90, reduceMotion ? 150 : 260);
+        }
+      } else {
+        targetVel = 0;
+        if (!turning) { action = "idle"; actUntil = t + 500; }
+      }
+      if (!reduceMotion && followJumpY <= 0 && t >= followJumpAt &&
+          (Math.abs(vel) > 30 || Math.abs(dx) <= 22)) {
+        followJumpV = Math.abs(dx) <= 22 ? 220 : 315;
+        followJumpAt = t + (Math.abs(dx) <= 22 ? 1550 : 980);
+        action = "jump";
+        actUntil = t + 650;
+      }
+    }
+  }
+  if (followJumpY > 0 || followJumpV > 0) {
+    followJumpY += followJumpV * dt;
+    followJumpV -= 920 * dt;
+    if (followJumpY <= 0) {
+      followJumpY = 0; followJumpV = 0;
+      if (followActive && !reduceMotion) {
+        petEl.classList.remove("bounce"); void petEl.offsetWidth;
+        petEl.classList.add("bounce");
+      }
+    }
   }
 
   /* ── Molla morbida mentre lo tieni: il dito guida, il corpo segue. ── */
@@ -859,7 +957,7 @@ function tick(t) {
   if (lifting) { vel = 0; }
 
   petEl.style.transform =
-    `translateX(${Math.round(X - 8)}px) translateY(${-Math.round(liftY + turnHop)}px)`;
+    `translateX(${Math.round(X - 8)}px) translateY(${-Math.round(liftY + turnHop + followJumpY)}px)`;
 
   const moving = Math.abs(vel) > 4;
   const leanTarget = lifting
@@ -898,6 +996,19 @@ function tick(t) {
     }
   }
 
+  /* Effetti scenici legati all'azione, non soltanto un cambio di etichetta. */
+  const angryNow = t < angryUntil;
+  petEl.classList.toggle("angry", angryNow);
+  if (!reduceMotion && t >= actionFxAt && !lifting && !falling) {
+    if (action === "groom") {
+      actionFxAt = t + 430; showActionFx("🫧");
+    } else if (action === "dance") {
+      actionFxAt = t + 360; showActionFx(rng() < .5 ? "🎵" : "🎶");
+    } else if (action === "play") {
+      actionFxAt = t + 520; showActionFx(C().kind === "dog" ? "🐾" : "✨");
+    }
+  }
+
   /* Sguardo discreto verso il puntatore + respiro. Se WebGL è attivo
      disegniamo il modello volumetrico; la sprite resta come riserva. */
   const bx = dir < 0 ? -1 : 1;
@@ -912,7 +1023,8 @@ function tick(t) {
     lift_pose: (lifting || falling) ? currentLiftPose() : null,
     lift_progress: Math.max(0, Math.min(1, liftY / 90)),
     sleeping: sleepMode, happy: t < reactUntil,
-    reacting: t < reactUntil, angry: t < angryUntil,
+    reacting: t < reactUntil, angry: angryNow,
+    jumping: followJumpY > 0, follow,
     lean: lean * Math.PI / 180, reduced: reduceMotion
   };
   if (rig3d && !rig3dReady && rig3d.isReady &&
@@ -951,7 +1063,7 @@ function tick(t) {
   }
 
   /* L'ombra resta a terra e si allarga/schiarisce con l'altezza. */
-  const liftRatio = clampN(liftY / Math.max(1, maxLift()), 0, 1);
+  const liftRatio = clampN((liftY + followJumpY) / Math.max(1, maxLift()), 0, 1);
   petShadow.style.transform =
     `translateX(${Math.round(X + 15)}px) scale(${(1 - liftRatio * 0.46).toFixed(3)}, ` +
     `${(1 - liftRatio * 0.34).toFixed(3)})`;
@@ -967,13 +1079,20 @@ function tick(t) {
   p.style.left = Math.min(Math.max(X + 46, 8), Math.max(8, viewW() - 100)) + "px";
   p.style.bottom = Math.min(Math.max(64, viewH() - 76), 194 + liftY) + "px";
 
-  if (follow && !sleepMode && !moving && !turning && !lifting) {
-    const nd = (mouseX > X + 75) ? 1 : -1;
-    if (nd !== dir) startTurn(nd);
-  }
   requestAnimationFrame(tick);
 }
 let panting = false;
+
+/* ── effetti delle azioni, ancorati al pet ───────────────────────── */
+function showActionFx(symbol) {
+  const s = document.createElement("span");
+  s.className = "action-fx";
+  s.textContent = symbol;
+  s.style.left = (70 + Math.random() * 65) + "px";
+  s.style.top = (5 + Math.random() * 45) + "px";
+  petEl.appendChild(s);
+  setTimeout(() => s.remove(), 950);
+}
 
 /* ── particelle della reazione (cuori / zampe / scintille) ───────── */
 function particles(kind) {
@@ -1015,6 +1134,8 @@ function makeAngry() {
   if (now < angryUntil) return;
   angryUntil = now + 3400;
   reactUntil = 0;
+  sleepMode = false;
+  petEl.classList.add("angry");
   stopPurrReal();
   if (!lifting) { falling = false; liftY = 0; }
   petEl.classList.toggle("lifted", lifting);
@@ -1057,8 +1178,8 @@ function say(text) {
 function playGame() {
   const kind = C().kind;
   const toy = kind === "cat" ? "🧶" : kind === "dog" ? "🎾" : "⭐";
-  sayLine("ball");
   startAction("zoom");
+  sayLine("ball");
   if (kind === "dog") {
     pantUntil = performance.now() + 5200;
   }
@@ -1090,6 +1211,7 @@ function playGame() {
   }
   targetVel = direction * (220 + Math.random() * 90);
   dir = direction;
+  action = "play";
   actUntil = performance.now() + 1900;
   reactUntil = performance.now() + 2200;
   setTimeout(() => particles(kind), 900);
@@ -1148,25 +1270,58 @@ function doAct(kind) {
     if (C().kind === "dog") { pantUntil = now + 5000; }
   }
   else if (kind === "jump") {
+    sleepGuardUntil = now + 8000;
     startAction("jump");
   }
-  else if (kind === "dance") { startAction("dance"); }
+  else if (kind === "dance") {
+    sleepGuardUntil = now + 12000;
+    sleepMode = false; actionFxAt = 0;
+    startAction("dance");
+  }
   else if (kind === "sleep") {
     sleepMode = !sleepMode;
+    if (sleepMode) {
+      follow = false; followJumpY = 0; followJumpV = 0;
+      updateFollowButton();
+    }
     if (!sleepMode) { action = "idle"; actUntil = 0; say("Mi sono svegliato! ☀️"); }
     else sayLine("sleep");
   }
   else if (kind === "ball" || kind === "play") {
+    sleepGuardUntil = now + 12000;
+    sleepMode = false; actionFxAt = 0;
+    petEl.classList.remove("bobd");
     playGame();
     api("/api/action", { kind: "play", pet });
   }
   else if (kind === "groom") {
+    // Pulizia vera: niente sonno automatico nei secondi successivi.
+    sleepGuardUntil = now + 14000;
+    sleepMode = false; actionFxAt = 0;
+    petEl.classList.remove("bobd");
     startAction("groom");
   }
   else if (kind === "follow") {
     follow = !follow;
-    say(follow ? "Ti seguo con lo sguardo! 🖱️" : "Va bene, resto dove sono.");
+    followJumpY = 0; followJumpV = 0;
+    if (follow) {
+      sleepMode = false; homeTarget = null; actUntil = 0;
+      petEl.classList.remove("bobd");
+      followJumpAt = now + 500;
+    } else {
+      targetVel = 0; action = "idle";
+    }
+    updateFollowButton();
+    say(follow ? "Ti seguo, ti raggiungo e salto con te! 🖱️" :
+                 "Va bene, resto dove sono.");
   }
+}
+
+function updateFollowButton() {
+  const button = document.getElementById("followBtn");
+  if (!button) return;
+  button.classList.toggle("on", follow);
+  button.setAttribute("aria-pressed", follow ? "true" : "false");
 }
 
 /* ── menù rapido ─────────────────────────────────────────────────── */
@@ -1181,7 +1336,7 @@ function hide(id) { document.getElementById(id).style.display = "none"; }
 
 /* ── punta-eventi unificati: tap = reazione, premiuto = menù, drag = sposta ── */
 let mouseX = 0;
-addEventListener("mousemove", e => { mouseX = e.clientX; });
+addEventListener("mousemove", e => { mouseX = e.clientX; hasMouse = true; });
 
 const ptr = { down: false, dragged: false, id: null, x0: 0, y0: 0,
               lift0: 0, lastX: 0, lastY: 0, lastT: 0, vx: 0, vy: 0,
@@ -1250,6 +1405,7 @@ function onDown(e) {
 }
 function onMove(e) {
   mouseX = e.clientX;
+  hasMouse = true;
   lastPointerMoveAt = performance.now();
   if (!ptr.down) return;
   if (ptr.id !== null && e.pointerId !== undefined && e.pointerId !== ptr.id) return;
@@ -1850,7 +2006,8 @@ function switchChar(p) {
   turning = 0; rigYaw = yawForDir(dir); actUntil = 0; sleepMode = false;
   lifting = false; falling = false; fallV = 0; liftY = 0; dragTilt = 0;
   throwVX = 0; liftVelocity = 0; landingBounces = 0;
-  petEl.classList.remove("lifted", "bounce");
+  followJumpY = 0; followJumpV = 0; angryUntil = 0;
+  petEl.classList.remove("lifted", "bounce", "angry");
   stopPurrReal();
   if (rig3d) {
     rig3d.setCharacter(p);

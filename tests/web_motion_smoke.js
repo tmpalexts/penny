@@ -296,6 +296,25 @@ value("throwVX = 400");
 assert(value("currentLiftSprite()") === "nina_fall_right", "caduta a destra errata");
 value("throwVX = 0; falling = false; lifting = false; liftY = 0; dragTilt = 0");
 
+// Pulisci non deve trasformarsi in sonno appena finisce l'animazione.
+value("sleepGuardUntil = performance.now() + 14000; action = 'groom'");
+for (let i = 0; i < 30; i++) {
+  assert(value("pickAction()") !== "sleep", "Pulisci: il riposo torna subito dopo");
+}
+// Segui raggiunge il puntatore e produce un salto vero, non solo lo sguardo.
+vm.runInContext('switchChar("nina")', sandbox);
+fire("pointermove", sandbox, 930, 420);
+value("X = 300; homeTarget = null; sleepMode = false");
+const followStart = value("X");
+value("doAct('follow')");
+frames(24, 20000);
+assert(value("follow"), "Segui non si attiva");
+assert(value("X") > followStart + 40, "Segui non raggiunge il puntatore");
+assert(value("followJumpY") > 0 || value("action") === "jump",
+       "Segui non fa saltare il pet");
+value("doAct('follow')");
+assert(!value("follow"), "Segui non si disattiva");
+
 // Nessun suono durante animazioni e trascinamenti: solo hover, e con pausa.
 assert(audioInstances === 0, "una registrazione audio è partita da sola");
 assert(oscillatorStarts === 0, "la melodia è partita senza passaggio del mouse");

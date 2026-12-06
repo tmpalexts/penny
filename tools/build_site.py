@@ -208,10 +208,26 @@ def build_motion(optimize: bool) -> None:
     for path in models_dir.glob("*.png"):
         shutil.copyfile(path, texture_dir / path.name)
     shutil.copyfile(ROOT / "penny" / "rig3d_assets.js", OUT / "rig3d_assets.js")
-    text = text.replace(
-        "const RIG_TEXTURE_BASE = window.PENNY_RIG3D_TEXTURE_BASE || ASSET_BASE;",
-        'const RIG_TEXTURE_BASE = "assets/textures";',
-        1,
+    texture_pattern = (
+        r"const RIG_TEXTURE_BASE = window\.PENNY_RIG3D_TEXTURE_BASE \|\| ASSET_BASE;\n"
+        r"const RIG_TEXTURE_BASES = window\.PENNY_RIG3D_TEXTURE_BASES \|\| \[\n"
+        r"  RIG_TEXTURE_BASE, ASSET_BASE \+ \"/models3d\", ASSET_BASE \+ \"/textures\"\n"
+        r"\];"
+    )
+    replacement = (
+        'const RIG_TEXTURE_BASE = "assets/textures";\nconst RIG_TEXTURE_BASES = [RIG_TEXTURE_BASE];'
+    )
+    text, replacements = re.subn(texture_pattern, replacement, text, count=1)
+    if replacements != 1:
+        raise SystemExit("Configurazione texture 3D non trovata nella demo")
+    # Il motore è già incorporato nella pagina statica: il piccolo loader
+    # serve soltanto quando si apre direttamente penny/motion.html.
+    text = re.sub(
+        r"<script>\n// Apertura diretta del file sorgente:.*?</script>\n",
+        "",
+        text,
+        count=1,
+        flags=re.S,
     )
     text = text.replace('<html lang="it">', '<html lang="it" data-static="true">')
     text = text.replace(

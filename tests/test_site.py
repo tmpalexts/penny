@@ -223,6 +223,29 @@ class SiteTests(unittest.TestCase):
         self.assertIn('rot(model, "ear_r", 0, 0, -2.20)', self.index)
         self.assertIn('B(model, "head").p[1] = -0.55', self.index)
 
+    def test_azioni_visibili_e_segui_che_salta(self):
+        self.assertIn('id="followBtn"', self.index)
+        self.assertIn("let followJumpY = 0", self.index)
+        self.assertIn("followJumpY += followJumpV * dt", self.index)
+        self.assertIn('id="moodFx"', self.index)
+        self.assertIn('petEl.classList.toggle("angry", angryNow)', self.index)
+        self.assertIn("sleepGuardUntil", self.index)
+        self.assertIn('href="https://duck.ai/"', self.index)
+        self.assertIn('rel="noopener noreferrer"', self.index)
+        self.assertIn('draggable="false"', self.index)
+        self.assertNotIn('id="petImg" alt="pet"', self.index)
+        self.assertIn("RIG_TEXTURE_BASES = [RIG_TEXTURE_BASE]", self.index)
+        self.assertIn("textureBases: RIG_TEXTURE_BASES", self.index)
+        self.assertIn(
+            "if (!front || !front.ready || !back || !back.ready) return false;", self.index
+        )
+
+    def test_readme_mostra_davvero_nina(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        match = re.search(r'<img src="([^"]*nina_happy\.png)"[^>]*alt="Nina', readme)
+        self.assertIsNotNone(match)
+        self.assertTrue((ROOT / match.group(1)).exists(), match.group(1))
+
     def test_audio_solo_al_passaggio_e_senza_campanella(self):
         self.assertIn("function hoverMelody()", self.index)
         self.assertIn('addEventListener("pointerenter", hoverMelody)', self.index)

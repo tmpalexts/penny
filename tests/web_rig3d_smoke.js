@@ -130,10 +130,22 @@ const flat = {
   fill() {}, stroke() {}, createRadialGradient: gradient,
   createLinearGradient: gradient
 };
+context.OffscreenCanvas = class {
+  constructor(width, height) { this.width = width; this.height = height; }
+  getContext() {
+    return {
+      drawImage() {},
+      getImageData(width, height) {
+        return { data: new Uint8ClampedArray(width * height * 4) };
+      }
+    };
+  }
+};
 const softCanvas = { clientWidth: 190, clientHeight: 210,
                      getContext: kind => kind === "2d" ? flat : null };
 for (const who of ["nina", "buddy", "penny"]) {
-  const soft = context.PennyRig3D.create(softCanvas, who);
+  const soft = context.PennyRig3D.create(softCanvas, who,
+    { textureBase: "assets/textures" });
   if (!soft || soft.kind !== "canvas2d") throw new Error(`${who}: riserva 3D assente`);
   for (const pose of ["lift", "rise", "dangle", "dangle_left",
                       "dangle_right", "held", "held_left", "held_right",

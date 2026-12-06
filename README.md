@@ -27,6 +27,16 @@ domande e cancellare in ogni momento i dati salvati nel browser.
 
 ![Penny, Nina e Buddy insieme](penny/screenshots/tutti_insieme.png)
 
+### 🐱 Nina, la gattina coccolona
+
+<img src="penny/penny/characters/assets/nina_happy.png" width="190"
+     alt="Nina, la gattina nera con gli occhi verdi, sorride">
+
+Nina è il primo amico che incontri nella demo: fa le fusa quando la coccoli,
+si lecca le zampe quando la pulisci, gioca con il gomitolo e ti segue con
+salti felpati quando scegli **Segui**. Ha un proprio modello 3D, con coda,
+orecchie, pelo e movimenti diversi da quelli di Buddy e Penny.
+
 ---
 
 ## ✨ Che cosa fanno
