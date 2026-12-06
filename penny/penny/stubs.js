@@ -35,7 +35,9 @@ function __ghost(name, props) {
       if (k === 'toString' || k === 'valueOf') {
         return function () { return '[object ' + name + ']'; };
       }
-      if (k === 'length') return 0;
+      if (k === 'length' || k === 'childElementCount') return 0;
+      if (k === 'offsetWidth' || k === 'clientWidth' || k === 'scrollWidth') return 17;
+      if (k === 'offsetHeight' || k === 'clientHeight' || k === 'scrollHeight') return 35;
       if (k === 'nodeType') return 1;
       if (k === 'tagName' || k === 'nodeName') return 'DIV';
       if (k === 'innerHTML' || k === 'outerHTML' || k === 'textContent' ||
@@ -65,8 +67,13 @@ function __countTags(html) {
 }
 
 function __element(tag, overrides) {
-  var state = { html: '', qsa: 0, srcdoc: '', attrs: {} };
+  var state = { html: '', qsa: 0, srcdoc: '', attrs: {}, tags: {} };
   var upper = String(tag || 'div').toUpperCase();
+  function dummyChildren(n, tagName) {
+    var a = [];
+    for (var i = 0; i < n; i++) a.push(__element(tagName || 'div'));
+    return a;
+  }
   var el = {
     tagName: upper,
     nodeName: upper,
@@ -76,6 +83,13 @@ function __element(tag, overrides) {
     classList: [],
     style: {},
     dataset: {},
+    offsetWidth: 17,
+    offsetHeight: 35,
+    clientWidth: 17,
+    clientHeight: 35,
+    scrollWidth: 17,
+    scrollHeight: 19,
+    childElementCount: 0,
     setAttribute: function (n, v) { state.attrs[n] = String(v); },
     removeAttribute: function (n) { delete state.attrs[n]; },
     getAttribute: function (n) {
@@ -84,17 +98,34 @@ function __element(tag, overrides) {
       return null;
     },
     hasAttribute: function (n) { return (n in state.attrs) || n === 'srcdoc'; },
-    appendChild: function (c) { return c; },
+    appendChild: function (c) {
+      if (c) { this.children.push(c); this.childNodes.push(c);
+               this.childElementCount = this.children.length; }
+      return c;
+    },
     removeChild: function (c) { return c; },
     addEventListener: function () {},
     removeEventListener: function () {},
     getBoundingClientRect: function () {
-      return { x: 0, y: 0, width: 0, height: 0, top: 0, right: 0, bottom: 0, left: 0 };
+      return { x: 0, y: 0, width: 17, height: 35, top: 0, right: 17,
+               bottom: 35, left: 0 };
     },
-    querySelector: function () { return null; },
+    querySelector: function (sel) {
+      var all = this.querySelectorAll(sel);
+      return all.length ? all[0] : null;
+    },
     querySelectorAll: function (sel) {
-      if (sel === '*') { var a = []; a.length = state.qsa; return a; }
-      return [];
+      if (sel === '*') return dummyChildren(state.qsa, 'div');
+      if (typeof sel !== 'string') return [];
+      var simple = sel.match(/^[a-zA-Z][a-zA-Z0-9-]*$/);
+      if (!simple) return [];
+      var tagName = simple[0].toUpperCase();
+      return dummyChildren(state.tags[tagName] || 0, tagName);
+    },
+    getElementsByTagName: function (name) {
+      var tagName = String(name || '*').toUpperCase();
+      return tagName === '*' ? dummyChildren(state.qsa, 'div') :
+                              dummyChildren(state.tags[tagName] || 0, tagName);
     },
     cloneNode: function () { return __element(tag); }
   };
@@ -112,6 +143,15 @@ function __element(tag, overrides) {
         state.html = raw;
         state.qsa = __countTags(raw);
       }
+      state.tags = {};
+      var tags = state.html.match(/<\s*[a-zA-Z][a-zA-Z0-9-]*/g) || [];
+      for (var i = 0; i < tags.length; i++) {
+        var tn = tags[i].replace(/<\s*/, '').toUpperCase();
+        state.tags[tn] = (state.tags[tn] || 0) + 1;
+      }
+      state.children = dummyChildren(Math.min(state.qsa, 64), 'div');
+      state.childNodes = state.children.slice();
+      state.childElementCount = state.children.length;
     },
     enumerable: true,
     configurable: true
@@ -121,12 +161,36 @@ function __element(tag, overrides) {
                              '</' + String(tag).toLowerCase() + '>'; },
     enumerable: true
   });
+  Object.defineProperty(el, 'textContent', {
+    get: function () { return state.html.replace(/<[^>]*>/g, ''); },
+    set: function (v) { state.html = String(v); },
+    enumerable: true,
+    configurable: true
+  });
   Object.defineProperty(el, 'srcdoc', {
     get: function () { return state.srcdoc; },
     set: function (v) { state.srcdoc = String(v); },
     enumerable: true
   });
   return el;
+}
+
+/* ------------------------------------------------------------------ */
+/* computed style: la sonda legge display:inline-block dopo averlo     */
+/* impostato; gli altri valori restano quelli del browser.             */
+/* ------------------------------------------------------------------ */
+function __computedStyle(el) {
+  return __ghost('style', {
+    getPropertyValue: function (prop) {
+      if (el && el.style) {
+        var direct = el.style[prop];
+        if (direct !== undefined && direct !== null && direct !== '') {
+          return String(direct);
+        }
+      }
+      return prop === 'display' ? 'inline-block' : '';
+    }
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -162,9 +226,15 @@ var __iframeDoc = __ghost('iframeDocument', {
   readyState: 'complete'
 });
 
+var __iframeWindow = __ghost('iframeWindow', {
+  document: __iframeDoc,
+  Error: { toString: function () { return 'function Error() { [native code] }'; } }
+});
+__iframeWindow.self = __iframeWindow;
+__iframeWindow.window = __iframeWindow;
 var __iframeEl = __ghost('iframeElement', {
   contentDocument: __iframeDoc,
-  contentWindow: __ghost('iframeWindow', { document: __iframeDoc }),
+  contentWindow: __iframeWindow,
   document: __iframeDoc,
   getAttribute: function (a) {
     if (a === 'sandbox') return 'allow-scripts allow-same-origin';
@@ -202,7 +272,7 @@ var document = __ghost('document', {
     var el = __element(t || 'div');
     if (t && t.toLowerCase() === 'iframe') {
       el.contentDocument = __iframeDoc;
-      el.contentWindow = __ghost('iframeWindow', { document: __iframeDoc });
+      el.contentWindow = __iframeWindow;
     }
     return el;
   },
@@ -238,7 +308,7 @@ var window = __ghost('window', {
     languages: ['it-IT', 'it', 'en-US', 'en'],
     platform: 'Linux x86_64',
     vendor: 'Google Inc.',
-    appVersion: '5.0',
+    appVersion: __UA.replace('Mozilla/', ''),
     cookieEnabled: true,
     onLine: true,
     hardwareConcurrency: 8,
@@ -280,9 +350,8 @@ var window = __ghost('window', {
   addEventListener: function () {},
   removeEventListener: function () {},
   dispatchEvent: function () { return true; },
-  getComputedStyle: function () {
-    return __ghost('style', { getPropertyValue: function () { return ''; } });
-  },
+  getComputedStyle: function (el) { return __computedStyle(el); },
+  Error: Error,
   setTimeout: function (fn) { try { if (typeof fn === 'function') fn(); } catch (e) {} return 0; },
   clearTimeout: function () {},
   setInterval: function () { return 0; },
@@ -301,12 +370,14 @@ var window = __ghost('window', {
 });
 window.window = window;
 window.self = window;
-window.top = window;
-window.parent = window;
+// La sfida gira dentro un iframe nascosto del sito: top e parent sono
+// davvero esterni, come nel contesto originale.
+window.top = __ghost('topWindow', { document: __ghost('topDocument') });
+window.parent = window.top;
 window.globalThis = window;
 
 /* free identifiers some scripts expect */
-var top = window, self = window, parent = window;
+var top = window.top, self = window, parent = window.parent;
 var navigator = window.navigator;
 var location = window.location;
 var screen = window.screen;
@@ -314,9 +385,7 @@ var performance = window.performance;
 var history = window.history;
 var localStorage = window.localStorage;
 var sessionStorage = window.sessionStorage;
-function getComputedStyle() {
-  return __ghost('style', { getPropertyValue: function () { return ''; } });
-}
+function getComputedStyle(el) { return __computedStyle(el); }
 function addEventListener() {}
 function removeEventListener() {}
 

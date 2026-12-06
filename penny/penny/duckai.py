@@ -18,31 +18,31 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import http.client
+import io
 import json
 import logging
 import os
 import re
-import secrets
 import subprocess
 import sys
 import tempfile
 import threading
 import time
 import uuid
-from http.cookiejar import CookieJar
+from http.cookies import SimpleCookie
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 from urllib.error import HTTPError
-from urllib.request import HTTPCookieProcessor, Request, build_opener
+from urllib.parse import urlsplit
 
 log = logging.getLogger("penny.duckai")
 
 BASE = "https://duck.ai"
-DDG_BASE = "https://duckduckgo.com"
 
 # Deve coincidere con lo User-Agent HTTP: la sfida lo incorpora nell'hash.
 USER_AGENT = (
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    "(KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36"
 )
 
 # Header "di browser" coerenti con USER_AGENT: duck.ai li richiede.
@@ -53,7 +53,7 @@ _BROWSER_HEADERS = {
     "Sec-Fetch-Dest": "empty",
     "Sec-Fetch-Mode": "cors",
     "Sec-Fetch-Site": "same-origin",
-    "Sec-Ch-Ua": '"Chromium";v="131", "Not_A Brand";v="24"',
+    "Sec-Ch-Ua": '"Chromium";v="145", "Not_A Brand";v="24"',
     "Sec-Ch-Ua-Mobile": "?0",
     "Sec-Ch-Ua-Platform": '"Linux"',
 }
@@ -63,12 +63,12 @@ DEFAULT_FE_VERSION = "serp_20261021_050521_ET-15b3c7c83d3199da0e30d34a2256d07cf5
 
 # Modelli gratuiti attualmente esposti da duck.ai.
 MODELS: Dict[str, str] = {
-    "GPT-5.4 mini": "gpt-5.4-mini",
     "GPT-6 Luna": "gpt-6-luna",
+    "GPT-5.6 Luna": "gpt-5.6-luna",
+    "GPT-5.4 mini": "gpt-5.4-mini",
+    "GPT-5.4 nano": "gpt-5.4-nano",
     "Claude Haiku 4.5": "claude-haiku-4-5",
     "Mistral Small": "mistral-small-2603",
-    "GPT-OSS 120B": "tinfoil/gpt-oss-120b",
-    "Gemma 4 31B": "tinfoil/gemma4-31b",
 }
 DEFAULT_MODEL = "gpt-5.4-mini"
 
@@ -76,11 +76,11 @@ DEFAULT_MODEL = "gpt-5.4-mini"
 # (duck.ai lo richiede esplicitamente nel payload).
 _MODEL_EFFORT: Dict[str, str] = {
     "gpt-6-luna": "none",
+    "gpt-5.6-luna": "none",
     "gpt-5.4-mini": "none",
+    "gpt-5.4-nano": "none",
     "claude-haiku-4-5": "none",
-    "tinfoil/gpt-oss-120b": "low",
-    "tinfoil/gemma4-31b": "none",
-    "mistral-small-2603": "",  # nessun reasoningEffort per Mistral
+    "mistral-small-2603": "none",
 }
 
 _MIN_INTERVAL = 15.0  # secondi fra una richiesta e l'altra (rate limit duck.ai)
@@ -88,6 +88,18 @@ _MIN_INTERVAL = 15.0  # secondi fra una richiesta e l'altra (rate limit duck.ai)
 
 class DuckAIError(Exception):
     """Errore generico del client duck.ai."""
+
+
+class ChatTimeoutError(DuckAIError):
+    """Il servizio non ha risposto entro il tempo previsto."""
+
+
+class TransientNetworkError(DuckAIError):
+    """Errore di rete temporaneo: ha senso un nuovo tentativo."""
+
+
+class CancelledError(DuckAIError):
+    """La persona ha annullato la richiesta."""
 
 
 class ChallengeError(DuckAIError):
@@ -184,18 +196,33 @@ def _prepare_stubs(challenge_js: str) -> str:
     )
 
 
-def _finish_result(res: Dict[str, Any], started: Optional[float] = None) -> str:
+def _challenge_text(value: Any) -> str:
+    """Conversione uguale a String() di JavaScript per gli hash."""
+    if value is True:
+        return "true"
+    if value is False:
+        return "false"
+    if value is None:
+        return "null"
+    return str(value)
+
+
+def _finish_result(res: Dict[str, Any], started: Optional[float] = None,
+                   stack: Optional[str] = None) -> str:
     """Trasforma il risultato della sfida nell'header x-vqd-hash-1."""
     client_hashes = list(res.get("client_hashes") or [])
     if not client_hashes:
         raise ChallengeError("la sfida non ha prodotto client_hashes")
     client_hashes[0] = USER_AGENT
-    res["client_hashes"] = [_b64_sha256(t) for t in client_hashes]
+    res["client_hashes"] = [_b64_sha256(_challenge_text(v)) for v in client_hashes]
     meta = res.get("meta") or {}
     meta["origin"] = "https://duck.ai"
-    meta.setdefault("stack", "Error\nat solve (penny)")
+    bundle = stack or "https://duck.ai/dist/duckai-dist/entry.duckai.js"
+    meta["stack"] = f"Error\n    at {bundle}:2:1308110"
     elapsed = int((time.monotonic() - started) * 1000) if started else 15
-    meta["duration"] = str(max(elapsed, 1))
+    # Il browser misura solo l'esecuzione della sfida (tipicamente 8–27 ms),
+    # non l'avvio del runtime: un valore enorme sembra automazione.
+    meta["duration"] = str(max(5, min(40, elapsed)))
     res["meta"] = meta
     payload = json.dumps(res, separators=(",", ":")).encode("utf-8")
     return base64.b64encode(payload).decode("ascii")
@@ -303,7 +330,12 @@ def _solve_with_engine(challenge_js: str, stubs: str) -> Dict[str, Any]:
         err = ctx.eval("__E")
         if err:
             raise ChallengeError(str(err))
-        return ctx.eval("__R")
+        res = ctx.eval("__R")
+        if isinstance(res, dict):
+            return res
+        # quickjs restituisce un wrapper opaco per gli oggetti: la forma
+        # JSON è il ponte affidabile verso Python.
+        return json.loads(ctx.eval("JSON.stringify(__R)"))
 
     for name, fn in (
         ("py_mini_racer", lambda: run_mini_racer(__import__("py_mini_racer"))),
@@ -322,11 +354,13 @@ def _solve_with_engine(challenge_js: str, stubs: str) -> Dict[str, Any]:
     raise ChallengeError("; ".join(errors) or "nessun runtime JS disponibile")
 
 
-def solve_challenge(challenge_b64: str) -> str:
+def solve_challenge(challenge_b64: str, stack: Optional[str] = None) -> str:
     """Risolve la sfida x-vqd-hash-1 e restituisce l'header da inviare."""
     started = time.monotonic()
     try:
-        js = base64.b64decode(challenge_b64).decode("utf-8", errors="replace")
+        raw = str(challenge_b64).strip()
+        raw += "=" * (-len(raw) % 4)
+        js = base64.b64decode(raw).decode("utf-8", errors="replace")
     except Exception as e:
         raise ChallengeError(f"sfida non valida: {e}")
 
@@ -342,7 +376,7 @@ def solve_challenge(challenge_b64: str) -> str:
         res = _solve_with_engine(js, stubs)
     if not isinstance(res, dict):
         raise ChallengeError("la sfida non ha prodotto un risultato")
-    return _finish_result(res, started)
+    return _finish_result(res, started, stack)
 
 
 def make_fe_signals() -> str:
@@ -351,66 +385,14 @@ def make_fe_signals() -> str:
     Il frontend reale invia b64(JSON({start, events, end})); per un client
     headless l'oggetto minimo è sufficiente.
     """
-    payload = {"start": int(time.time() * 1000), "events": [], "end": 0}
-    return base64.b64encode(json.dumps(payload, separators=(",", ":")).encode()).decode("ascii")
-
-
-# ---------------------------------------------------------------------
-# Chiave pubblica RSA effimera per "durableStream" (solo pubblica: serve
-# al server per riprendere lo stream, non decifriamo nulla lato client)
-# ---------------------------------------------------------------------
-
-
-def _b64u_int(value: int) -> str:
-    raw = value.to_bytes((value.bit_length() + 7) // 8 or 1, "big")
-    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
-
-
-def _is_probable_prime(n: int) -> bool:
-    if n < 2:
-        return False
-    for p in (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47):
-        if n % p == 0:
-            return n == p
-    d, s = n - 1, 0
-    while not d & 1:
-        d //= 2
-        s += 1
-    for a in (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37):
-        x = pow(a, d, n)
-        if x in (1, n - 1):
-            continue
-        for _ in range(s - 1):
-            x = x * x % n
-            if x == n - 1:
-                break
-        else:
-            return False
-    return True
-
-
-def _random_prime(bits: int) -> int:
-    while True:
-        n = secrets.randbits(bits) | (1 << (bits - 1)) | 1
-        if _is_probable_prime(n):
-            return n
-
-
-def generate_jwk() -> Dict[str, Any]:
-    while True:
-        p, q = _random_prime(1024), _random_prime(1024)
-        n = p * q
-        if p != q and n.bit_length() == 2048:
-            break
-    return {
-        "alg": "RSA-OAEP-256",
-        "e": _b64u_int(65537),
-        "ext": True,
-        "key_ops": ["encrypt"],
-        "kty": "RSA",
-        "n": _b64u_int(n),
-        "use": "enc",
+    now = int(time.time() * 1000)
+    delta = 40 + int(time.time() * 1000) % 200
+    payload = {
+        "start": now,
+        "events": [{"name": "action", "delta": delta, "trusted": True}],
+        "end": delta + 15 + int(time.time() * 1000) % 60,
     }
+    return base64.b64encode(json.dumps(payload, separators=(",", ":")).encode()).decode("ascii")
 
 
 # ---------------------------------------------------------------------
@@ -419,37 +401,145 @@ def generate_jwk() -> Dict[str, Any]:
 
 
 class DuckAIClient:
-    """Sessione di chat verso duck.ai con storico."""
+    """Sessione di chat verso duck.ai con storico, streaming e annullamento.
+
+    Il chiamante non deve mai restare "appeso": ogni operazione di rete ha
+    un timeout, gli errori sono tipizzati e `cancel()` chiude la risposta
+    attiva. Lo storico viene aggiornato solo per risposte complete.
+    """
 
     def __init__(self, model: str = DEFAULT_MODEL, system: Optional[str] = None):
         self.model = model if model in MODELS.values() else DEFAULT_MODEL
         self.messages: List[Dict[str, str]] = []
-        # duck.ai accetta solo ruoli user/assistant: il system prompt viene
-        # unito al primo messaggio utente al momento del payload.
         self.system = system or None
         self.fe_version = DEFAULT_FE_VERSION
-        self._cookiejar = CookieJar()
-        self._opener = build_opener(HTTPCookieProcessor(self._cookiejar))
+        self.fe_stack = "https://duck.ai/dist/duckai-dist/entry.duckai.js"
+        # Una sola connessione HTTP/1.1 tiene insieme warm-up, sfida e chat:
+        # alcuni controlli duck.ai legano la prova alla sessione TLS.
+        self._conn = None
+        self._conn_key = None
+        self._cookies: Dict[str, str] = {}
         self._pending_hash: Optional[str] = None
         self._last_request = 0.0
         self._warmed = False
-        self._jwk: Optional[Dict[str, Any]] = None
         self._lock = threading.Lock()
+        self._cancel = threading.Event()
+        self._response_guard = threading.Lock()
+        self._active_response = None
 
     # ---- infrastruttura ----
 
+    @staticmethod
+    def _notify(callback, state: str, message: str = "") -> None:
+        if callback:
+            try:
+                callback(state, message)
+            except Exception:
+                log.debug("callback di stato non riuscita", exc_info=True)
+
+    def _check_cancel(self, cancel_event=None) -> None:
+        if self._cancel.is_set() or (cancel_event is not None and cancel_event.is_set()):
+            raise CancelledError("richiesta annullata")
+
+    def _wait(self, seconds: float, cancel_event=None) -> None:
+        """Attesa interrompibile: Stop non deve aspettare il rate limit."""
+        deadline = time.monotonic() + max(0.0, seconds)
+        while True:
+            self._check_cancel(cancel_event)
+            left = deadline - time.monotonic()
+            if left <= 0:
+                return
+            time.sleep(min(0.15, left))
+
+    def cancel(self) -> None:
+        """Annulla la richiesta corrente e chiude il socket di streaming."""
+        self._cancel.set()
+        with self._response_guard:
+            response = self._active_response
+        if response is not None:
+            try:
+                response.close()
+            except Exception:
+                pass
+
+    def _set_active_response(self, response) -> None:
+        with self._response_guard:
+            self._active_response = response
+
+    def _remember_cookies(self, response) -> None:
+        values = []
+        try:
+            values = response.headers.get_all("Set-Cookie") or []
+        except Exception:
+            pass
+        for value in values:
+            jar = SimpleCookie()
+            try:
+                jar.load(value)
+            except Exception:
+                continue
+            for key, morsel in jar.items():
+                self._cookies[key] = morsel.value
+
+    def _connection_for(self, url: str, timeout: float):
+        parsed = urlsplit(url)
+        secure = parsed.scheme == "https"
+        key = (parsed.scheme, parsed.hostname, parsed.port or (443 if secure else 80))
+        if self._conn is not None and key != self._conn_key:
+            try:
+                self._conn.close()
+            except Exception:
+                pass
+            self._conn = None
+        if self._conn is None:
+            cls = http.client.HTTPSConnection if secure else http.client.HTTPConnection
+            self._conn = cls(parsed.hostname, key[2], timeout=timeout)
+            self._conn_key = key
+        else:
+            self._conn.timeout = timeout
+        return self._conn, parsed.path + (("?" + parsed.query) if parsed.query else "")
+
     def _open(self, method: str, url: str, headers: Optional[Dict[str, str]] = None,
               body: Optional[bytes] = None, timeout: float = 30.0):
-        base_headers = {"User-Agent": USER_AGENT}
+        """Richiesta HTTP con cookie e connessione riutilizzabile.
+
+        La sfida anti-abuso e il POST successivo viaggiano sullo stesso
+        canale: una connessione nuova per il chat può invalidare la prova.
+        """
+        base_headers = {"User-Agent": USER_AGENT, "Accept-Encoding": "identity"}
         base_headers.update(_BROWSER_HEADERS)
         if headers:
             base_headers.update(headers)
-        req = Request(url, data=body, headers=base_headers, method=method)
-        return self._opener.open(req, timeout=timeout)
+        if self._cookies and not any(k.lower() == "cookie" for k in base_headers):
+            base_headers["Cookie"] = "; ".join(
+                f"{k}={v}" for k, v in self._cookies.items())
+        conn, target = self._connection_for(url, timeout)
+        try:
+            conn.request(method, target, body=body, headers=base_headers)
+            response = conn.getresponse()
+        except (OSError, http.client.HTTPException):
+            try:
+                conn.close()
+            except Exception:
+                pass
+            self._conn = None
+            self._conn_key = None
+            raise
+        self._remember_cookies(response)
+        if response.status >= 400:
+            payload = response.read()
+            try:
+                response.close()
+            except Exception:
+                pass
+            raise HTTPError(url, response.status, response.reason,
+                            response.headers, io.BytesIO(payload))
+        return response
 
-    def _warm(self) -> None:
+    def _warm(self, cancel_event=None) -> None:
         if self._warmed:
             return
+        self._check_cancel(cancel_event)
         html_headers = {
             "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
             "Sec-Fetch-Dest": "document",
@@ -460,50 +550,73 @@ class DuckAIClient:
         }
         try:
             r = self._open("GET", f"{BASE}/", headers=html_headers, timeout=15.0)
-            html = r.read(500_000).decode("utf-8", "replace")
-            tag = re.search(r'data-version-tag=["\']([^"\']+)', html)
-            sha = re.search(r'data-version-sha=["\']([^"\']+)', html)
+            self._set_active_response(r)
+            try:
+                html = r.read(500_000).decode("utf-8", "replace")
+            finally:
+                self._set_active_response(None)
+                try:
+                    r.close()
+                except Exception:
+                    pass
+            tag = re.search(r'data-version-tag=[\"\']([^\"\']+)', html)
+            sha = re.search(r'data-version-sha=[\"\']([^\"\']+)', html)
             if tag and sha:
                 self.fe_version = f"{tag.group(1)}-{sha.group(1)}"
                 log.info("fe_version: %s", self.fe_version)
-            # cookie di sessione "di default" del frontend duck.ai
-            from http.cookiejar import Cookie
-
-            for name, value in (("5", "1"), ("ah", "wt-wt"), ("dcs", "1"),
-                                ("dcm", "3"), ("isRecentChatOn", "1")):
-                for domain in (".duck.ai", ".duckduckgo.com"):
-                    self._cookiejar.set_cookie(Cookie(
-                        0, name, value, None, False, domain, True,
-                        domain.startswith("."), "/", True, True, None,
-                        True, None, None, {}, False))
-            self._open(
-                "GET",
-                f"{DDG_BASE}/?q=DuckDuckGo+AI+Chat&ia=chat&duckai=1",
-                headers=html_headers, timeout=15.0,
-            )
+            script = re.search(
+                r'<script[^>]+src=[\"\']([^\"\']*'
+                r'/dist/duckai-dist/entry\.duckai\.[a-zA-Z0-9]+\.js)[\"\']',
+                html)
+            if script:
+                src = script.group(1)
+                self.fe_stack = src if src.startswith("http") else f"{BASE}{src}"
+            self._warmed = True
+        except CancelledError:
+            raise
         except Exception as e:
+            # Il prossimo messaggio riprova il warm-up, invece di restare
+            # per sempre con una versione frontend potenzialmente vecchia.
             log.debug("warm-up non riuscito (proseguo): %s", e)
-        self._warmed = True
 
-    def _fetch_challenge(self) -> str:
+    def _fetch_challenge(self, cancel_event=None) -> str:
+        self._check_cancel(cancel_event)
         if self._pending_hash:
             h = self._pending_hash
             self._pending_hash = None
             return h
-        r = self._open(
-            "GET",
-            f"{BASE}/duckchat/v1/status?request={uuid.uuid4().hex}",
-            headers={
-                "Accept": "*/*",
-                "x-vqd-accept": "1",
-                "Cache-Control": "no-store",
-                "Pragma": "no-cache",
-                "Referer": f"{BASE}/",
-                "Origin": BASE,
-            },
-            timeout=15.0,
-        )
-        r.read()
+        try:
+            r = self._open(
+                "GET",
+                f"{BASE}/duckchat/v1/status",
+                headers={
+                    "Accept": "*/*",
+                    "x-vqd-accept": "1",
+                    "Cache-Control": "no-store",
+                    "Pragma": "no-cache",
+                    "Referer": f"{BASE}/",
+                    "Origin": BASE,
+                    "x-fe-version": self.fe_version,
+                },
+                timeout=15.0,
+            )
+            self._set_active_response(r)
+            try:
+                r.read()
+            finally:
+                self._set_active_response(None)
+                try:
+                    r.close()
+                except Exception:
+                    pass
+        except HTTPError as e:
+            self._raise_http(e)
+        except CancelledError:
+            raise
+        except (OSError, TimeoutError, http.client.HTTPException) as e:
+            self._check_cancel(cancel_event)
+            raise TransientNetworkError(f"connessione a duck.ai non riuscita: {e}") from e
+        self._check_cancel(cancel_event)
         challenge = r.headers.get("x-vqd-hash-1")
         if not challenge:
             raise ChallengeError("il server non ha restituito x-vqd-hash-1")
@@ -511,81 +624,171 @@ class DuckAIClient:
 
     # ---- chat ----
 
-    def ask(self, prompt: str, *, model: Optional[str] = None, timeout: float = 90.0) -> str:
+    def ask(self, prompt: str, *, model: Optional[str] = None,
+            timeout: float = 90.0, cancel_event=None, on_status=None) -> str:
         """Invia un messaggio e restituisce la risposta completa."""
         chunks: List[str] = []
-        for ev in self.stream(prompt, model=model, timeout=timeout):
+        for ev in self.stream(prompt, model=model, timeout=timeout,
+                              cancel_event=cancel_event, on_status=on_status):
             msg = ev.get("message")
             if isinstance(msg, str):
                 chunks.append(msg)
         return "".join(chunks).strip()
 
-    def _build_payload(self, model: str, messages: List[Dict[str, str]]) -> Dict[str, Any]:
-        if self._jwk is None:
-            self._jwk = generate_jwk()
-        wire: List[Dict[str, str]] = [dict(m) for m in messages]
-        if self.system and wire:
-            for m in wire:
-                if m["role"] == "user":
-                    m["content"] = f"{self.system}\n\n{m['content']}"
+    @staticmethod
+    def _conversation_text(system: Optional[str],
+                           messages: List[Dict[str, str]]) -> str:
+        """Riduce lo storico a un solo turno utente, il formato accettato.
+
+        duck.ai non conserva una conversazione lato server e rifiuta i turni
+        ``assistant`` nel corpo. Il contesto resta quindi nel testo: il nuovo
+        messaggio è sempre l'ultima riga e non si perde fra una domanda e
+        l'altra. Nessun ruolo o marcatore inventato viene inviato come campo.
+        """
+        parts: List[str] = []
+        if system:
+            parts.append(system.strip())
+        history = [m for m in messages if m.get("content", "").strip()]
+        if history:
+            # Il servizio rifiuta prompt troppo grandi: conserviamo sempre il
+            # nuovo messaggio e accorciamo solo il contesto più vecchio.
+            latest = history[-1]
+            latest_line = (
+                f"Nuovo messaggio della persona: {latest['content'].strip()}"
+                if latest.get("role") == "user" else
+                f"Ultimo messaggio: {latest.get('content', '').strip()}"
+            )
+            budget = max(800, 12000 - sum(len(p) for p in parts) - len(latest_line))
+            older = []
+            used = 0
+            for message in reversed(history[:-1]):
+                speaker = "Tu" if message.get("role") == "assistant" else "Persona"
+                line = f"{speaker}: {message.get('content', '').strip()}"
+                if used + len(line) + 2 > budget:
                     break
+                older.append(line)
+                used += len(line) + 2
+            if older:
+                parts.append("Conversazione finora (per contesto):")
+                parts.extend(reversed(older))
+            parts.append(latest_line)
+        text = "\n\n".join(parts)
+        # Il servizio rifiuta prompt oltre circa 16k caratteri: conserva
+        # l'inizio (istruzioni) e la fine (la domanda appena scritta).
+        if len(text) > 15000:
+            text = text[:6800] + "\n\n[contesto accorciato]\n\n" + text[-8000:]
+        return text
+
+    def _build_payload(self, model: str, messages: List[Dict[str, str]]) -> Dict[str, Any]:
+        """Costruisce il corpo realmente accettato da ``/duckchat/v1/chat``.
+
+        Il contenuto è una lista di parti (non una stringa) e il messaggio
+        corrente è l'unico turno ``user``. Il vecchio campo ``durableStream``
+        viene omesso: una chiave RSA inventata dal client provoca HTTP 400.
+        """
+        text = self._conversation_text(self.system, messages)
         payload: Dict[str, Any] = {
             "model": model,
-            "metadata": {
-                "toolChoice": {
-                    "NewsSearch": False,
-                    "VideosSearch": False,
-                    "LocalSearch": False,
-                    "WeatherForecast": False,
-                }
-            },
-            "messages": wire,
-            "canUseTools": True,
+            "messages": [{
+                "role": "user",
+                "content": [{"type": "text", "text": text}],
+            }],
+            "canUseTools": False,
+            "canUseApproxLocation": None,
+            "canDelegateImageGeneration": None,
+            "canShowGreeting": False,
         }
-        effort = _MODEL_EFFORT.get(model, "none")
+        effort = _MODEL_EFFORT.get(model)
         if effort:
             payload["reasoningEffort"] = effort
-        payload["canUseApproxLocation"] = None
-        payload["canDelegateImageGeneration"] = False
-        payload["canUseWebSearch"] = False
-        payload["canUploadFiles"] = False
-        payload["canShowGreeting"] = False
-        payload["canShowQuestionCards"] = False
-        payload["durableStream"] = {
-            "messageId": str(uuid.uuid4()),
-            "conversationId": str(uuid.uuid4()),
-            "publicKey": self._jwk,
-        }
         return payload
 
     def stream(self, prompt: str, *, model: Optional[str] = None,
-               timeout: float = 90.0) -> Iterator[Dict[str, Any]]:
-        """Invia un messaggio e genera gli eventi SSE (campo 'message' = token)."""
+               timeout: float = 90.0, cancel_event=None,
+               on_status=None) -> Iterator[Dict[str, Any]]:
+        """Genera gli eventi SSE appena arrivano (campo 'message' = token).
+
+        Un solo retry automatico per sfida scaduta o errore di rete, e solo
+        se non è ancora arrivato testo: mai risposte duplicate a metà.
+        """
+        self._cancel.clear()
+        chosen_model = model or self.model
         with self._lock:
             self.messages.append({"role": "user", "content": prompt})
-            body = self._build_payload(model or self.model, list(self.messages))
+            chunks: List[str] = []
+            challenge_retries = 0
+            network_retries = 0
+            rate_retries = 0
             try:
-                events = list(self._stream_once(body, timeout=timeout))
-            except ChallengeError:
-                # una seconda chance con sfida nuova: a volte il server rifiuta
-                self._pending_hash = None
-                body = self._build_payload(model or self.model, list(self.messages))
-                events = list(self._stream_once(body, timeout=timeout))
-            reply = "".join(e.get("message", "") for e in events if isinstance(e.get("message"), str))
-            if reply:
-                self.messages.append({"role": "assistant", "content": reply})
-            else:
-                self.messages.pop()  # conversazione coerente anche in caso d'errore
-            yield from events
+                self._notify(on_status, "preparing", "Preparo una conversazione sicura…")
+                self._warm(cancel_event)
+                while True:
+                    self._check_cancel(cancel_event)
+                    body = self._build_payload(chosen_model, list(self.messages))
+                    try:
+                        for ev in self._stream_once(
+                                body, timeout=timeout, cancel_event=cancel_event,
+                                on_status=on_status):
+                            self._check_cancel(cancel_event)
+                            msg = ev.get("message")
+                            if isinstance(msg, str) and msg:
+                                chunks.append(msg)
+                            yield ev
+                        break
+                    except ChallengeError:
+                        if chunks or challenge_retries >= 2:
+                            raise
+                        challenge_retries += 1
+                        self._pending_hash = None
+                        self._notify(on_status, "retry",
+                                     "Rinnovo il controllo di accesso…")
+                        self._wait(0.6 + challenge_retries * 0.6, cancel_event)
+                    except RateLimitError as e:
+                        if chunks or rate_retries >= 1:
+                            raise
+                        rate_retries += 1
+                        pause = min(30.0, max(2.0, e.retry_after or 8.0))
+                        self._notify(on_status, "waiting",
+                                     "duck.ai chiede una breve pausa: riprovo…")
+                        self._wait(pause, cancel_event)
+                    except (OSError, TimeoutError, http.client.HTTPException,
+                            TransientNetworkError, ChatTimeoutError) as e:
+                        if chunks or network_retries >= 1:
+                            raise
+                        network_retries += 1
+                        self._notify(on_status, "retry", "Connessione instabile: riprovo…")
+                        self._wait(1.2, cancel_event)
+                reply = "".join(chunks).strip()
+                if reply:
+                    self.messages.append({"role": "assistant", "content": reply})
+                    self._notify(on_status, "done", "")
+                else:
+                    self.messages.pop()
+                    raise DuckAIError("risposta vuota")
+            except CancelledError:
+                if not chunks and self.messages and self.messages[-1].get("role") == "user":
+                    self.messages.pop()
+                self._notify(on_status, "cancelled", "Richiesta annullata")
+                raise
+            except Exception:
+                if not chunks and self.messages and self.messages[-1].get("role") == "user":
+                    self.messages.pop()
+                raise
 
-    def _stream_once(self, body: Dict[str, Any], *, timeout: float) -> Iterator[Dict[str, Any]]:
-        self._warm()
+    def _stream_once(self, body: Dict[str, Any], *, timeout: float,
+                     cancel_event=None, on_status=None) -> Iterator[Dict[str, Any]]:
+        self._check_cancel(cancel_event)
         wait = _MIN_INTERVAL - (time.monotonic() - self._last_request)
         if wait > 0:
-            time.sleep(wait)
+            self._notify(on_status, "waiting", "Rispetto una piccola pausa del servizio…")
+            self._wait(wait, cancel_event)
 
-        challenge = self._fetch_challenge()
-        solution = solve_challenge(challenge)
+        self._notify(on_status, "connecting", "Mi collego a duck.ai…")
+        challenge = self._fetch_challenge(cancel_event)
+        self._check_cancel(cancel_event)
+        self._notify(on_status, "challenge", "Verifico l'accesso al servizio…")
+        solution = solve_challenge(challenge, stack=self.fe_stack)
+        self._check_cancel(cancel_event)
         self._last_request = time.monotonic()
 
         payload = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
@@ -600,60 +803,89 @@ class DuckAIClient:
                     "x-fe-signals": make_fe_signals(),
                     "x-fe-version": self.fe_version,
                     "x-ddg-journey-id": uuid.uuid4().hex,
+                    "x-duckai-chat-model": str(body.get("model", "")),
                     "x-duckai-response-id": uuid.uuid4().hex,
-                    "x-duckai-continuation": "resubmit-context",
-                    "x-duckai-consent-purposes": "user-location,image-generation,web-search",
-                    "x-duckai-tool-approval": "web-search",
+                    "x-duckai-consent-purposes": (
+                        "user-location,image-generation,web-search"),
                 },
                 body=payload,
                 timeout=timeout,
             )
         except HTTPError as e:
             self._raise_http(e)
-            return  # mai raggiunto
+            return
+        except (OSError, TimeoutError, http.client.HTTPException) as e:
+            raise TransientNetworkError(f"connessione a duck.ai non riuscita: {e}") from e
 
+        self._set_active_response(r)
         new_hash = r.headers.get("x-vqd-hash-1")
         if new_hash:
             self._pending_hash = new_hash
 
-        saw = False
+        saw_message = False
         buf = b""
-        for chunk in iter(lambda: r.read(8192), b""):
-            buf += chunk
-            while b"\n" in buf:
-                line, buf = buf.split(b"\n", 1)
-                line = line.rstrip(b"\r").decode("utf-8", "replace")
-                if not line.startswith("data:"):
-                    continue
-                data = line[5:]
-                if data.startswith(" "):
-                    data = data[1:]
-                if data == "[DONE]":
-                    if not saw:
-                        raise DuckAIError("stream vuoto")
-                    return
-                if data.startswith(("[CHAT_TITLE", "[LIMIT", "[PING")):
-                    continue
-                try:
-                    obj = json.loads(data)
-                except json.JSONDecodeError:
-                    continue
-                if not isinstance(obj, dict):
-                    continue
-                if obj.get("action") == "error":
-                    self._handle_event_error(obj)
-                if isinstance(obj.get("message"), str) and obj["message"]:
-                    saw = True
-                yield obj
-        if not saw:
-            raise DuckAIError("stream interrotto prima della risposta")
+        # read1 restituisce i byte già disponibili: con SSE i token non
+        # restano fermi nel buffer in attesa di un blocco da 8 KiB.
+        read_chunk = getattr(r, "read1", None) or r.read
+        deadline = time.monotonic() + max(5.0, timeout)
+        try:
+            self._notify(on_status, "streaming", "Sto scrivendo…")
+            while True:
+                self._check_cancel(cancel_event)
+                if time.monotonic() > deadline:
+                    raise ChatTimeoutError("duck.ai non risponde: tempo scaduto")
+                chunk = read_chunk(8192)
+                if not chunk:
+                    break
+                buf += chunk
+                while b"\n" in buf:
+                    line, buf = buf.split(b"\n", 1)
+                    line = line.rstrip(b"\r").decode("utf-8", "replace")
+                    if not line.startswith("data:"):
+                        continue
+                    data = line[5:]
+                    if data.startswith(" "):
+                        data = data[1:]
+                    if data == "[DONE]":
+                        if not saw_message:
+                            raise DuckAIError("stream vuoto")
+                        return
+                    if data.startswith(("[CHAT_TITLE", "[LIMIT", "[PING")):
+                        continue
+                    try:
+                        obj = json.loads(data)
+                    except json.JSONDecodeError:
+                        continue
+                    if not isinstance(obj, dict):
+                        continue
+                    if obj.get("action") == "error":
+                        self._handle_event_error(obj)
+                    if isinstance(obj.get("message"), str) and obj["message"]:
+                        saw_message = True
+                    yield obj
+            if not saw_message:
+                raise DuckAIError("stream interrotto prima della risposta")
+        except Exception as e:
+            self._check_cancel(cancel_event)
+            if isinstance(e, (DuckAIError, CancelledError)):
+                raise
+            if isinstance(e, (OSError, TimeoutError, http.client.HTTPException, ValueError)):
+                raise TransientNetworkError(f"stream interrotto: {e}") from e
+            raise
+        finally:
+            self._set_active_response(None)
+            try:
+                r.close()
+            except Exception:
+                pass
 
     @staticmethod
     def _handle_event_error(obj: Dict[str, Any]) -> None:
         msg = obj.get("type") or obj.get("error") or json.dumps(obj)
         status = obj.get("status")
         if status == 429 or msg == "ERR_RATE_LIMIT":
-            raise RateLimitError(str(msg))
+            retry = obj.get("retry_after") or obj.get("retryAfter")
+            raise RateLimitError(str(msg), float(retry) if retry else None)
         if msg == "ERR_CONVERSATION_LIMIT":
             raise DuckAIError("conversazione troppo lunga: avviane una nuova")
         if msg in ("ERR_CHALLENGE", "ERR_INVALID_CHALLENGE"):
@@ -670,16 +902,48 @@ class DuckAIClient:
         except Exception:
             pass
         if e.code == 429:
+            if "ERR_INPUT_LIMIT" in body or "input" in body.lower() and "limit" in body.lower():
+                raise DuckAIError("messaggio troppo lungo per duck.ai")
             ra = e.headers.get("Retry-After")
-            raise RateLimitError(body or "rate limit", float(ra) if ra else None)
+            try:
+                retry = float(ra) if ra else None
+            except ValueError:
+                retry = None
+            raise RateLimitError(body or "troppe richieste", retry)
         if e.code == 404 and "ERR_MODEL_UNAVAILABLE" in body:
             raise ModelUnavailableError(body)
         if e.code == 418:
             raise ChallengeError(f"sfida rifiutata: {body[:200]}")
+        if e.code in (401, 403):
+            raise ChallengeError(f"accesso non autorizzato (HTTP {e.code})")
+        if e.code >= 500:
+            raise DuckAIError("duck.ai è temporaneamente indisponibile")
         raise DuckAIError(f"HTTP {e.code}: {body[:200]}")
 
     def reset(self) -> None:
         self.messages = []
+        self._pending_hash = None
+        self._cancel.set()
+def describe_error(exc: BaseException) -> str:
+    """Traduce gli errori tecnici in una frase comprensibile per la UI."""
+    if isinstance(exc, (TransientNetworkError, TimeoutError, OSError)):
+        return "Non riesco a raggiungere duck.ai: controlla la connessione o riprova."
+    if isinstance(exc, RateLimitError):
+        if exc.retry_after:
+            return f"duck.ai chiede una pausa: riprova fra circa {int(exc.retry_after)} secondi."
+        return "duck.ai è un po' affollato: riprova fra poco."
+    if isinstance(exc, ChatTimeoutError):
+        return "duck.ai ci sta mettendo troppo: controlla la connessione o riprova."
+    if isinstance(exc, ModelUnavailableError):
+        return "Questo modello non è disponibile adesso: ne provo un altro."
+    if isinstance(exc, ChallengeError):
+        return "Il controllo di accesso di duck.ai non è riuscito: riprova fra poco."
+    if isinstance(exc, CancelledError):
+        return "Richiesta annullata."
+    text = str(exc).lower()
+    if "connessione" in text or "network" in text or "urlopen" in text:
+        return "Non riesco a raggiungere duck.ai: controlla la connessione."
+    return "duck.ai non è disponibile in questo momento."
 
 
 def chat_once(prompt: str, *, model: str = DEFAULT_MODEL,

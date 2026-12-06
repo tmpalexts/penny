@@ -123,6 +123,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             here = os.path.dirname(os.path.abspath(__file__))
             with open(os.path.join(here, "motion.html"), "rb") as f:
                 body = f.read()
+            with open(os.path.join(here, "rig3d.js"), "rb") as f:
+                rig3d = f.read()
+            body = body.replace(b"/*__RIG3D_MODEL__*/", rig3d, 1)
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
@@ -287,9 +290,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return f"{name}: {tips.random_wake()}", False
 
     def _ask(self, prof, pet, text):
-        """duck.ai con il profilo nel prompt → fallback locale. Mai crasha."""
+        """duck.ai con il solo testo scritto → fallback locale. Mai crasha."""
         name = prof.pet_name(pet, BASE_NAME.get(pet, "Pet"))
-        extra = prof.persona_extra(pet)
+        # Solo il nome del personaggio va online: interessi e risposte
+        # dell'utente non lasciano questo computer.
+        extra = prof.chat_persona(pet)
         try:
             from penny.engine import ChatEngine
             from concurrent.futures import ThreadPoolExecutor, TimeoutError as _T
@@ -300,13 +305,19 @@ class Handler(http.server.BaseHTTPRequestHandler):
             voice = f"Sei {name}, un personaggio dolce e vivace di Penny & Friends. Rispondi in italiano, breve e caloroso."
             eng.set_persona(voice, name, EMOJI.get(pet, "✨"))
             eng.set_profile_extra(extra)
-            with ThreadPoolExecutor(max_workers=1) as ex:
+            ex = ThreadPoolExecutor(max_workers=1)
+            try:
                 fut = ex.submit(eng.ask, text)
                 try:
-                    reply = fut.result(timeout=12)   # la demo non deve far attendere
+                    reply = fut.result(timeout=12)  # la demo non deve far attendere
                 except _T:
+                    # Il context manager aspetterebbe comunque il thread:
+                    # annulliamo la richiesta e rispondiamo subito in locale.
+                    eng.cancel()
                     return f"{name}: {tips.random_fallback()}", "locale (duck.ai lento)"
-            return reply, ("duck.ai" if eng.last_was_ai else "locale")
+                return reply, ("duck.ai" if eng.last_was_ai else "locale")
+            finally:
+                ex.shutdown(wait=False, cancel_futures=True)
         except Exception:
             pass
         return f"{name}: {tips.random_fallback()}", "locale"
@@ -483,7 +494,6 @@ PAGE = r"""<!DOCTYPE html>
 <script>
 let pet = "nina";
 let state = null;
-let purrCtx = null, purrNodes = null;
 
 function img(stateName) {
   return `/sprite/${pet}_${stateName}.png`;
@@ -581,7 +591,7 @@ async function act(kind) {
   setBubble(d.line);
   document.getElementById("petImg").src = img(kind === "sleep" ? "sleep" : "happy");
   setTimeout(()=> document.getElementById("petImg").src = img("idle"), 2200);
-  if (d.purr) startPurr(); else stopPurr();
+  showPurr(d.purr);
   document.getElementById("speciesNote").textContent = d.purr
     ? "Le fusa… solo il gatto sa farle! 😽"
     : (pet === "buddy" ? "Buddy non fa le fusa: scodinzola! 🐶"
@@ -622,32 +632,8 @@ async function askAI() {
     d.source === "duck.ai" ? "fonte: duck.ai 🌐" : "fonte: personalità locale (offline) 📴";
 }
 
-function startPurr() {
-  try {
-    if (!purrCtx) purrCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (purrNodes) return;
-    const sr = purrCtx.sampleRate;
-    const buf = purrCtx.createBuffer(1, sr*2, sr);
-    const ch = buf.getChannelData(0);
-    let last = 0;
-    for (let i=0;i<ch.length;i++){ const w=Math.random()*2-1; last=(last*0.92+w*0.08); ch[i]=last*2.2; }
-    const src = purrCtx.createBufferSource(); src.buffer=buf; src.loop=true;
-    const lp = purrCtx.createBiquadFilter(); lp.type="lowpass"; lp.frequency.value=320;
-    const g = purrCtx.createGain(); g.gain.value=0.16;
-    const lfo = purrCtx.createOscillator(); lfo.frequency.value=25;
-    const lfoG = purrCtx.createGain(); lfoG.gain.value=0.10;
-    lfo.connect(lfoG); lfoG.connect(g.gain);
-    src.connect(lp); lp.connect(g); g.connect(purrCtx.destination);
-    src.start(); lfo.start();
-    purrNodes = {src, lfo};
-    document.getElementById("purr").classList.add("on");
-  } catch(e) {}
-}
-function stopPurr() {
-  try {
-    if (purrNodes) { purrNodes.src.stop(); purrNodes.lfo.stop(); purrNodes=null; }
-    document.getElementById("purr").classList.remove("on");
-  } catch(e) {}
+function showPurr(on) {
+  document.getElementById("purr").classList.toggle("on", !!on);
 }
 
 document.getElementById("tabs").addEventListener("click", e => {
@@ -657,7 +643,7 @@ document.getElementById("tabs").addEventListener("click", e => {
   t.classList.add("active");
   pet = t.dataset.pet;
   document.getElementById("petImg").src = img("idle");
-  stopPurr();
+  showPurr(false);
   setBubble(pet === "nina" ? "Miao! Accarezzami e sentirai le fusa 😽"
            : pet === "buddy" ? "Bau! Io scodinzolo, ma le fusa non le so fare 🐶"
            : "Ciao! Io brillucico invece di fare le fusa ✨");

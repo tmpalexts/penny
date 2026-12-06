@@ -275,6 +275,61 @@ class Profile:
     def install_id(self) -> str:
         return self.data["install_id"]
 
+    # ─────────────────────────────────────────────────── momenti locali
+
+    def _wellbeing_data(self) -> dict:
+        user = self.data.setdefault("user", {})
+        user.setdefault("moments", [])
+        user.setdefault("wellbeing_prefs", {"family": False, "reminders": False})
+        return user
+
+    def add_moment(self, kind: str, text: str = "", mood: str = "") -> dict:
+        """Conserva un momento scelto dalla persona, solo in questo file."""
+        user = self._wellbeing_data()
+        moment = {"kind": str(kind)[:24], "text": str(text).strip()[:160],
+                  "mood": str(mood).strip()[:30], "at": time.time()}
+        user["moments"].append(moment)
+        user["moments"] = user["moments"][-60:]
+        self.save()
+        return moment
+
+    def moments(self) -> list:
+        return list(self._wellbeing_data().get("moments", []))
+
+    def delete_moment(self, index: int) -> bool:
+        moments = self._wellbeing_data().get("moments", [])
+        if 0 <= index < len(moments):
+            moments.pop(index)
+            self.save()
+            return True
+        return False
+
+    def wellbeing_pref(self, key: str, default=False):
+        return self._wellbeing_data()["wellbeing_prefs"].get(key, default)
+
+    def set_wellbeing_pref(self, key: str, value) -> None:
+        self._wellbeing_data()["wellbeing_prefs"][key] = bool(value)
+        self.save()
+
+    def erase_local_data(self) -> None:
+        """Cancella profilo, ricordi e preferenze con un solo gesto."""
+        fresh = {
+            "install_id": uuid.uuid4().hex[:12],
+            "created": time.time(),
+            "pets": {},
+            "user": {
+                "interests": {}, "answers": [], "questions_asked": [],
+                "suggestions_given": [], "topics_seen": [],
+                "interactions": {"petting": 0, "play": 0, "dance": 0, "chat": 0},
+                "moments": [],
+                "wellbeing_prefs": {"family": False, "reminders": False},
+            },
+            "next_question_at": time.time() + 75.0,
+            "question_gap": 75.0,
+        }
+        self.data = fresh
+        self.save()
+
     # ─────────────────────────────────────────────────── nomi dei pet
 
     def _pet(self, key: str) -> dict:
@@ -422,8 +477,17 @@ class Profile:
 
     # ─────────────────────────────────────────── prompt per l'AI
 
+    def chat_persona(self, key: str) -> str:
+        """Contesto sicuro per la chat online: solo identità del personaggio.
+
+        Interessi, risposte e argomenti appresi restano locali e non devono
+        finire nel prompt inviato a duck.ai.
+        """
+        name = self._pet(key).get("name")
+        return f"Ti chiami {name}: presentati con questo nome." if name else ""
+
     def persona_extra(self, key: str) -> str:
-        """Blocco di contesto coerente per il prompt di sistema di duck.ai."""
+        """Anteprima locale del profilo (non usarla come prompt esterno)."""
         name = self._pet(key).get("name")
         ax = self.axes(key)
         traits = []

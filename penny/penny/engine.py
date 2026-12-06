@@ -21,8 +21,10 @@ from .duckai import (
     ChallengeError,
     DuckAIError,
     DuckAIClient,
+    CancelledError,
     ModelUnavailableError,
     RateLimitError,
+    describe_error,
 )
 
 log = logging.getLogger("penny.engine")
@@ -96,9 +98,16 @@ class ChatEngine:
         self._lock = threading.Lock()
         self.offline = OfflinePersonality(name, emoji)
         self.last_was_ai = False
+        self.last_was_cancelled = False
+        self.last_error = ""
+        self.family_mode = False
         self.profile_extra = ""   # contesto dal profilo: coerenza nel tempo
+        self._active_cancel = None
+        self._cancel_guard = threading.Lock()
 
     def set_persona(self, voice: str, name: str, emoji: str):
+        if (voice, name, emoji) == (self.voice, self.name, self.emoji):
+            return
         self.voice = voice
         self.name = name
         self.emoji = emoji
@@ -106,8 +115,11 @@ class ChatEngine:
         self._client = None  # nuova conversazione con la nuova voce
 
     def set_profile_extra(self, text: str):
-        """Contesto dal profilo (interessi, nome, cose già dette): coerenza."""
-        self.profile_extra = text or ""
+        """Contesto sicuro della persona del pet; non contiene dati utente."""
+        clean = text or ""
+        if clean == self.profile_extra:
+            return
+        self.profile_extra = clean
         self._client = None   # il prompt cambia → nuova conversazione coerente
 
     def _system_prompt(self) -> str:
@@ -125,46 +137,151 @@ class ChatEngine:
             self._client = None
 
     def reset(self) -> None:
+        self.cancel()
         with self._lock:
             if self._client:
                 self._client.reset()
 
-    def ask(self, text: str) -> str:
-        """Risponde alla domanda. Mai solleva eccezioni verso la GUI."""
+    def cancel(self) -> None:
+        """Annulla la richiesta in corso senza bloccare il thread della GUI."""
+        with self._cancel_guard:
+            cancel = self._active_cancel
+            client = self._client
+        if cancel is not None:
+            cancel.set()
+        if client is not None:
+            client.cancel()
+
+    @staticmethod
+    def _consume(client, text, *, timeout, cancel_event, on_token, on_status) -> str:
+        chunks = []
+        try:
+            for event in client.stream(text, timeout=timeout, cancel_event=cancel_event,
+                                       on_status=on_status):
+                msg = event.get("message")
+                if isinstance(msg, str) and msg:
+                    chunks.append(msg)
+                    if on_token:
+                        on_token(msg)
+            return "".join(chunks).strip()
+        except Exception as exc:
+            # Conserva l'eventuale testo già mostrato: niente duplicati e
+            # niente finta risposta completa quando lo stream si interrompe.
+            exc.partial_reply = "".join(chunks).strip()
+            raise
+
+    def ask(self, text: str, *, timeout: float = 90.0, on_token=None,
+            on_status=None, cancel_event=None) -> str:
+        """Risponde alla domanda. Mai solleva eccezioni verso la GUI.
+
+        on_token(testo) riceve i pezzi in streaming; on_status(stato,
+        messaggio) spiega in linguaggio semplice cosa sta succedendo.
+        """
+        self.last_error = ""
+        self.last_was_cancelled = False
+        if self.family_mode:
+            self.last_was_ai = False
+            if on_status:
+                on_status("offline", "Modalità famiglia: risposte locali e guidate.")
+            reply = self.offline.reply(text)
+            if on_token:
+                on_token(reply)
+            return reply
         with self._lock:
             try:
                 client = self._get_client()
-                reply = client.ask(text)
+                reply = self._consume(client, text, timeout=timeout,
+                                      cancel_event=cancel_event, on_token=on_token,
+                                      on_status=on_status)
                 if reply:
                     self.last_was_ai = True
                     return reply
                 raise DuckAIError("risposta vuota")
-            except ModelUnavailableError:
+            except CancelledError as e:
+                self.last_was_cancelled = True
+                self.last_error = describe_error(e)
+                log.info("richiesta duck.ai annullata")
+                if on_status:
+                    on_status("cancelled", self.last_error)
+                partial = getattr(e, "partial_reply", "")
+                if partial:
+                    self.last_was_ai = True
+                    return partial
+                self.last_was_ai = False
+                return ""
+            except ModelUnavailableError as e:
                 log.warning("modello non disponibile, riprovo con il default")
+                self.last_error = describe_error(e)
+                if getattr(e, "partial_reply", ""):
+                    self.last_was_ai = True
+                    return e.partial_reply
                 try:
                     self.model = DEFAULT_MODEL
                     client = DuckAIClient(model=self.model, system=self._system_prompt())
                     self._client = client
-                    reply = client.ask(text)
-                    self.last_was_ai = True
-                    return reply
-                except Exception as e:
-                    log.info("fallback offline dopo model error: %s", e)
-            except RateLimitError:
-                log.info("rate limit duck.ai: passo alla personalità locale")
-            except (ChallengeError, DuckAIError, OSError) as e:
+                    if on_status:
+                        on_status("retry", "Cambio modello e riprovo…")
+                    reply = self._consume(client, text, timeout=timeout,
+                                          cancel_event=cancel_event, on_token=on_token,
+                                          on_status=on_status)
+                    if reply:
+                        self.last_was_ai = True
+                        return reply
+                    raise DuckAIError("risposta vuota")
+                except Exception as retry_error:
+                    log.info("fallback offline dopo model error: %s", retry_error)
+                    self.last_error = describe_error(retry_error)
+                    partial = getattr(retry_error, "partial_reply", "")
+                    if partial:
+                        self.last_was_ai = True
+                        return partial
+            except (RateLimitError, ChallengeError, DuckAIError, OSError) as e:
                 log.info("duck.ai non raggiungibile (%s): personalità locale", e)
+                self.last_error = describe_error(e)
+                partial = getattr(e, "partial_reply", "")
+                if partial:
+                    self.last_was_ai = True
+                    if on_status:
+                        on_status("error", self.last_error)
+                    return partial
             except Exception as e:  # mai far crashare la compagnia
                 log.warning("errore inatteso: %s", e)
+                self.last_error = describe_error(e)
+                partial = getattr(e, "partial_reply", "")
+                if partial:
+                    self.last_was_ai = True
+                    return partial
             self.last_was_ai = False
-            return self.offline.reply(text)
+            if on_status:
+                on_status("offline", self.last_error or "Uso la personalità locale.")
+            reply = self.offline.reply(text)
+            if on_token:
+                on_token(reply)
+            return reply
 
-    def ask_background(self, text: str, callback) -> None:
-        """ask() in un thread: callback(risposta) quando pronta."""
+    def ask_background(self, text: str, callback, on_token=None,
+                       on_status=None) -> threading.Event:
+        """ask() in un thread; restituisce l'evento per annullare la richiesta."""
+        cancel = threading.Event()
+        with self._cancel_guard:
+            self._active_cancel = cancel
         def run():
             try:
-                callback(self.ask(text))
-            except Exception as e:  # paranoia suprema
-                log.error("worker crash: %s", e)
-                callback(self.offline.reply(text))
+                try:
+                    reply = self.ask(text, on_token=on_token, on_status=on_status,
+                                     cancel_event=cancel)
+                except Exception as e:  # paranoia suprema
+                    log.error("worker crash: %s", e)
+                    self.last_was_ai = False
+                    self.last_error = describe_error(e)
+                    reply = self.offline.reply(text)
+                try:
+                    callback(reply)
+                except Exception:
+                    log.exception("callback della chat non riuscita")
+            finally:
+                with self._cancel_guard:
+                    if self._active_cancel is cancel:
+                        self._active_cancel = None
         threading.Thread(target=run, daemon=True).start()
+        return cancel

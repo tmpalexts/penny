@@ -493,7 +493,7 @@ class PetBrain(QObject):
 
     def do_curiosity(self):
         """Nei tempi morti cerca una curiosità generica su duck.ai (privacy-safe)."""
-        if not self.world.curiosity_enabled:
+        if not self.world.curiosity_enabled or getattr(self.world, "family_mode", False):
             self.do_sound()
             return
         self.win.pet.set_mood(Mood.THINKING)

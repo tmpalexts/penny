@@ -60,6 +60,29 @@ class ProfileTests(unittest.TestCase):
         snap = self.profile.snapshot()
         self.assertEqual(snap["answers_count"], 1)
 
+    def test_chat_online_non_contiene_dati_del_profilo(self):
+        self.profile.rename_pet("nina", "Fuffy", "Nina")
+        self.profile.record_answer(
+            "q_music", "Che musica ami?", "Ascolto jazz mentre cucino", ["jazz"]
+        )
+        safe = self.profile.chat_persona("nina")
+        self.assertIn("Fuffy", safe)
+        self.assertNotIn("jazz", safe.lower())
+        self.assertNotIn("cucino", safe.lower())
+        # L'anteprima locale può contenere i dati, ma non va mai usata online.
+        self.assertIn("jazz", self.profile.persona_extra("nina").lower())
+
+    def test_momenti_locali_e_cancellazione_semplice(self):
+        self.profile.add_moment("gratitudine", "Il sole sul tavolo")
+        self.profile.add_moment("checkin", mood="Sereno")
+        self.assertEqual(len(self.profile.moments()), 2)
+        self.assertTrue(self.profile.delete_moment(0))
+        self.assertEqual(self.profile.moments()[0]["mood"], "Sereno")
+        self.profile.erase_local_data()
+        self.assertEqual(self.profile.moments(), [])
+        self.assertFalse(self.profile.wellbeing_pref("reminders"))
+        self.assertTrue(self.path.exists())
+
     def test_personalita_limitata_fra_zero_e_uno(self):
         for _ in range(100):
             self.profile.reward("buddy", "playful", 0.1)

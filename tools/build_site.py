@@ -28,6 +28,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MOTION = ROOT / "penny" / "motion.html"
+RIG3D = ROOT / "penny" / "rig3d.js"
 DEMO = ROOT / "penny" / "demo.html"
 ASSET_SRC = ROOT / "penny" / "penny" / "characters" / "assets"
 OUT = ROOT / "docs"
@@ -92,7 +93,7 @@ def asset_names(text: str, name: str) -> list[str]:
         if found:
             return found
     listed = re.search(
-        rf"const {name} = Object\.fromEntries\(\s*(\[.*?\])\.map", text, re.S
+        rf"const {name} = Object\.fromEntries\(\s*(\[.*?\])\s*\.map", text, re.S
     )
     if listed:
         return json.loads(listed.group(1))
@@ -112,6 +113,10 @@ def replace_asset_assignment(text: str, name: str, replacement: str) -> str:
 
 def build_motion(optimize: bool) -> None:
     text = MOTION.read_text(encoding="utf-8")
+    marker = "/*__RIG3D_MODEL__*/"
+    if marker not in text:
+        raise SystemExit("Segnaposto del modello 3D non trovato")
+    text = text.replace(marker, RIG3D.read_text(encoding="utf-8"), 1)
     sprite_names = asset_names(text, "SPRITE_DATA")
     audio_names = asset_names(text, "AUDIO_DATA")
     use_webp = optimize and bool(shutil.which("convert"))
@@ -127,11 +132,17 @@ def build_motion(optimize: bool) -> None:
         else:
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(src, dest)
+    sounds_dir = OUT / "assets" / "sounds"
+    sounds_dir.mkdir(parents=True, exist_ok=True)
     for name in audio_names:
         src = ASSET_SRC / f"{name}.wav"
         if not src.exists():
             raise SystemExit(f"Audio mancante: {src}")
-        optimize_wav(src, OUT / "assets" / "sounds" / f"{name}.wav", optimize)
+        optimize_wav(src, sounds_dir / f"{name}.wav", optimize)
+    # I vecchi campanelli/registrazioni non devono restare nella build.
+    for old in sounds_dir.glob("*.wav"):
+        if old.stem not in audio_names:
+            old.unlink()
 
     text = replace_asset_assignment(
         text,

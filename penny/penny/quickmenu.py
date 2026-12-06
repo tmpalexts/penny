@@ -46,12 +46,14 @@ class QuickMenu(QWidget):
         ("tip",   "💡\nSuggerimento"),
         ("joke",  "😄\nBattuta"),
         ("greet", "👋\nCiao!"),
-        ("sound", "🐾\nVerso"),
+        ("sound", "🎵\nMelodia hover"),
         ("dance", "🎵\nBalla"),
         ("nap",   "💤\nPisolino"),
         ("ball",  "🎾\nPalla"),
         ("cookie", "🍪\nBiscotto"),
         ("follow", "🖱️\nSegui"),
+        ("home", "🏠\nA casa"),
+        ("well", "🌿\nMomenti"),
         ("train", "🎓\nAddestramento"),
     ]
 
@@ -97,9 +99,15 @@ class QuickMenu(QWidget):
         send.setFixedWidth(42)
         send.clicked.connect(self._send)
         row.addWidget(send)
+        self._send_btn = send
         root.addLayout(row)
 
         self._input.setFocus()
+
+    def set_family_mode(self, enabled: bool):
+        """In famiglia niente testo libero verso servizi esterni."""
+        self._input.setVisible(not enabled)
+        self._send_btn.setVisible(not enabled)
 
     # ------------------------------------------------------------- eventi
     def _send(self):

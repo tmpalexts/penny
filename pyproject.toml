@@ -27,6 +27,9 @@ classifiers = [
 dependencies = [
   "PySide6>=6.5",
   "html5lib>=1.1",
+  # Motore JavaScript leggero per la verifica anti-bot di duck.ai:
+  # la chat funziona anche senza Node.js di sistema.
+  "quickjs>=1.19",
 ]
 
 [project.optional-dependencies]
@@ -46,7 +49,7 @@ where = ["penny"]
 include = ["penny*"]
 
 [tool.setuptools.package-data]
-penny = ["stubs.js"]
+penny = ["stubs.js", "rig3d_model.json"]
 "penny.characters" = ["assets/*.png", "assets/*.wav", "assets/*.json"]
 
 [tool.pytest.ini_options]

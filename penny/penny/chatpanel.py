@@ -81,7 +81,8 @@ class MessageBubble(QWidget):
         super().__init__(parent)
         lay = QHBoxLayout(self)
         lay.setContentsMargins(4, 3, 4, 3)
-        lab = QLabel(text)
+        self.label = QLabel(text)
+        lab = self.label
         lab.setWordWrap(True)
         lab.setTextFormat(Qt.TextFormat.PlainText)
         lab.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Preferred)
@@ -98,11 +99,16 @@ class MessageBubble(QWidget):
             lay.addWidget(lab)
             lay.addStretch(1)
 
+    def set_text(self, text: str):
+        self.label.setText(text)
+
 
 class ChatPanel(QWidget):
     submitted = Signal(str)
     model_changed = Signal(str)
     reset_requested = Signal()
+    stop_requested = Signal()
+    retry_requested = Signal()
     closed = Signal()
 
     def __init__(self, parent=None):
@@ -122,7 +128,7 @@ class ChatPanel(QWidget):
         title_box = QVBoxLayout()
         self._title = QLabel("🖊️  Penny & Friends — amici del desktop")
         self._title.setObjectName("HeaderTitle")
-        self._status = QLabel("duck.ai · connesso" )
+        self._status = QLabel("duck.ai · pronto")
         self._status.setObjectName("StatusLine")
         title_box.addWidget(self._title)
         title_box.addWidget(self._status)
@@ -135,6 +141,12 @@ class ChatPanel(QWidget):
         self.model_box.currentIndexChanged.connect(
             lambda i: self.model_changed.emit(self.model_box.itemData(i)))
         head.addWidget(self.model_box)
+
+        web_btn = QPushButton("duck.ai ↗")
+        web_btn.setObjectName("IconBtn")
+        web_btn.setToolTip("Apri il sito ufficiale duck.ai nel browser")
+        web_btn.clicked.connect(self.open_duckai_site)
+        head.addWidget(web_btn)
 
         reset_btn = QPushButton("⟳")
         reset_btn.setObjectName("IconBtn")
@@ -169,33 +181,84 @@ class ChatPanel(QWidget):
         row.addWidget(self._input, 1)
         self._send_btn = QPushButton("Invia")
         self._send_btn.setObjectName("SendBtn")
-        self._send_btn.clicked.connect(self._send)
+        self._send_btn.clicked.connect(self._send_or_stop)
         row.addWidget(self._send_btn)
+        self._retry_btn = QPushButton("Riprova")
+        self._retry_btn.setObjectName("IconBtn")
+        self._retry_btn.setVisible(False)
+        self._retry_btn.clicked.connect(self.retry_requested.emit)
+        row.addWidget(self._retry_btn)
         root.addLayout(row)
 
         self._thinking_bubble = None
+        self._stream_bubble = None
+        self._busy = False
 
     # ------------------------------------------------------------------ API
 
-    def set_status(self, text: str):
+    @staticmethod
+    def open_duckai_site():
+        """Alternativa sempre disponibile: il servizio ufficiale nel browser."""
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+        QDesktopServices.openUrl(QUrl("https://duck.ai/"))
+
+    def set_status(self, text: str, detail: str = ""):
         self._status.setText(text)
+        self._status.setToolTip(detail or "")
 
     def set_persona(self, name: str, emoji: str):
         self._title.setText(f"{emoji}  {name} — amici del desktop")
 
     def set_busy(self, busy: bool):
+        self._busy = bool(busy)
         self._input.setEnabled(not busy)
-        self._send_btn.setEnabled(not busy)
+        self._send_btn.setText("■ Stop" if busy else "Invia")
+        self._send_btn.setToolTip("Interrompi la risposta" if busy else "Invia il messaggio")
+        self._send_btn.setEnabled(True)
+
+    def set_retry_available(self, available: bool):
+        self._retry_btn.setVisible(bool(available))
+
+    def clear_history(self):
+        """Rimuove anche la cronologia visibile (usato da «Dimentica i dati»)."""
+        self._clear_thinking()
+        self._stream_bubble = None
+        while self._lay.count() > 1:  # l'ultimo elemento è lo stretch
+            item = self._lay.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
+        self._input.clear()
 
     def add_message(self, text: str, mine: bool):
-        if self._thinking_bubble is not None:
-            self._lay.removeWidget(self._thinking_bubble)
-            self._thinking_bubble.deleteLater()
-            self._thinking_bubble = None
+        self._clear_thinking()
         bubble = MessageBubble(text, mine)
         self._lay.insertWidget(self._lay.count() - 1, bubble)  # prima dello stretch finale
         self._scroll_to_bottom()
         return bubble
+
+    def start_stream_message(self):
+        """Crea la bolla che si riempie con i token, senza aspettare la fine."""
+        self._clear_thinking()
+        if self._stream_bubble is None:
+            self._stream_bubble = self.add_message("", mine=False)
+        return self._stream_bubble
+
+    def append_stream(self, token: str):
+        if self._stream_bubble is None:
+            self.start_stream_message()
+        self._stream_bubble.set_text(self._stream_bubble.label.text() + token)
+        self._scroll_to_bottom()
+
+    def finish_stream(self):
+        self._stream_bubble = None
+
+    def _clear_thinking(self):
+        if self._thinking_bubble is not None:
+            self._lay.removeWidget(self._thinking_bubble)
+            self._thinking_bubble.deleteLater()
+            self._thinking_bubble = None
 
     def show_thinking(self):
         bubble = self.add_message("• • •", mine=False)
@@ -210,11 +273,20 @@ class ChatPanel(QWidget):
 
     # ------------------------------------------------------------ interni
 
+    def _send_or_stop(self):
+        if self._busy:
+            self.stop_requested.emit()
+            return
+        self._send()
+
     def _send(self):
+        if self._busy:
+            return
         text = self._input.text().strip()
         if not text:
             return
         self._input.clear()
+        self._retry_btn.setVisible(False)
         self.add_message(text, mine=True)
         self.submitted.emit(text)
 

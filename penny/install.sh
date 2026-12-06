@@ -34,14 +34,11 @@ pip install --quiet -r requirements.txt
 # Installa anche il comando `penny` dentro l'ambiente virtuale.
 pip install --quiet --no-deps -e "$HERE/.."
 
-# solver opzionale per la sfida di duck.ai
+# QuickJS è installato dai requisiti: la chat non dipende da Node.js.
 if command -v node >/dev/null 2>&1; then
-    echo "✓ Node.js trovato: la sfida di duck.ai si risolve da sola."
+    echo "✓ Chat duck.ai pronta (Node.js + QuickJS di riserva)."
 else
-    echo "→ Node.js assente: provo a installare mini-racer come solver…"
-    pip install --quiet mini-racer 2>/dev/null \
-        || pip install --quiet quickjs 2>/dev/null \
-        || echo "⚠ Nessun solver JS: Penny funzionerà in modalità offline (consigliato: sudo apt install nodejs)"
+    echo "✓ Chat duck.ai pronta (QuickJS; Node.js non necessario)."
 fi
 
 # --- icona ---
@@ -140,5 +137,4 @@ case ":$PATH:" in
 esac
 echo
 echo "📎 Consigli:"
-echo "   - Node.js per le chat AI:  sudo apt install nodejs"
 echo "   - Icona del vassoio su GNOME:  sudo apt install gnome-shell-extension-appindicator"

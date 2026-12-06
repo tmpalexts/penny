@@ -15,7 +15,7 @@ puoi toccare i personaggi, trascinarli, cambiare amico, rispondere alle
 domande e cancellare in ogni momento i dati salvati nel browser.
 
 - [**Versione animata**](https://tmpalexts.github.io/penny/) — il desktop
-  interattivo, con movimenti, audio e tre personaggi.
+  interattivo, con modello 3D, movimenti e una melodia discreta.
 - [**Versione tascabile**](https://tmpalexts.github.io/penny/pocket.html) —
   più leggera e immediata, pensata per il telefono.
 
@@ -34,13 +34,16 @@ domande e cancellare in ogni momento i dati salvati nel browser.
 | 🚶 **Vivono da soli** | Camminano, saltano, si voltano, si stiracchiano e ogni tanto fanno una sorpresa. |
 | 🌅 **Seguono il ritmo del giorno** | Energia, sonno e attività cambiano con l'ora e con il carattere di ciascuno. |
 | 🧠 **Non sono mai prevedibili** | Ritmo vitale, catena di Markov e memoria anti-ripetizione guidano le azioni. |
-| 🦴 **Si muovono con naturalezza** | Nina e Buddy usano uno scheletro 2D con cinematica inversa sulle zampe. |
+| 🦴 **Hanno un vero corpo 3D** | Nina, Buddy e Penny sono modelli volumetrici con scheletro, profondità e movimenti personalizzati: non ruotano come carte. |
 | 🎾 **Giocano con te** | Palla, biscotti, coccole, corsa, ballo e «segui il cursore». |
-| 🖐️ **Puoi prenderli in braccio** | Trascinali delicatamente: penzolano, scalciando e poi tornano sul pavimento. |
+| 🖐️ **Puoi prenderli in braccio** | Trascinali delicatamente: penzolano, scalciando e poi tornano sul pavimento, anche su più monitor. |
 | 💤 **Hanno bisogni e routine** | Energia e allegria cambiano; di notte dormono e puoi svegliarli con un tocco. |
-| 💬 **Chiacchierano** | Sul desktop usano duck.ai senza account oppure la personalità locale offline. |
+| 💬 **Chiacchierano** | Sul desktop usano duck.ai senza account oppure la personalità locale offline, con streaming, Stop e Riprova. |
+| 🌿 **Ti tengono compagnia con gentilezza** | Check-in, respiro, pause, routine, gratitudine e ricordi locali: niente streak o notifiche insistenti. |
+| 👨‍👩‍👧 **Modalità famiglia** | Solo contenuti guidati e risposte locali; il testo libero non parte verso servizi esterni. |
 | 🎓 **Imparano a conoscerti** | Una domanda alla volta, con risposte cliccabili; il profilo resta sul dispositivo. |
-| 🔊 **Hanno una voce** | Miagolii, fusa, abbaiare e un piccolo carillon, senza effetti sonori di terzi. |
+| 🎵 **Un suono discreto** | Una breve melodia soltanto quando passi il mouse sopra; niente campanelli, versi o suoni automatici. |
+| ♿ **Rispettano i tuoi tempi** | Tastiera, focus visibile, movimento ridotto e `prefers-reduced-motion`. |
 
 Penny, Nina e Buddy sono **personaggi originali**, pensati per famiglie e
 bambini: niente gergo tecnico nell'interfaccia, niente contenuti violenti
@@ -107,10 +110,29 @@ penny
 | **Doppio clic** | Un suggerimento carino. |
 | **Trascina** | Li prende delicatamente per la collottola. |
 | **Scuoti avanti/indietro** | Occhi a spirale e frasi buffe, senza far loro male davvero. |
-| **Tasto destro** | Menù completo: palla, biscotto, sonno, curiosità, privacy e modelli. |
+| **Tasto destro** | Menù completo: palla, biscotto, sonno, curiosità, privacy, famiglia, movimento ridotto e modelli. |
+| **Trascina e rilascia** | Li appoggi o li lanci con dolcezza; atterrano con ombra e rimbalzo leggero. |
 
 Le azioni del menù rapido — suggerimenti, battute, versi, ballo, pisolino,
-palla, biscotto e «segui» — funzionano **anche senza internet**.
+palla, biscotto, «segui», «a casa» e «Momenti» — funzionano **anche senza
+internet**. Nella demo web puoi usare anche **Invio**, **M**, **Esc** e le
+frecce della tastiera.
+
+### 🌿 Compagnia gentile, non dipendenza
+
+I «Momenti per te» sono facoltativi e restano sul dispositivo:
+
+- check-in dell'umore con risposte brevi e non giudicanti;
+- respirazione lenta, timer di concentrazione o pausa;
+- routine del mattino e della sera, senza caselle da completare;
+- gratitudine e piccoli ricordi che puoi rileggere o eliminare;
+- promemoria acqua/movimento **solo se li attivi**, ogni 45 minuti e solo
+  mentre Penny è aperta;
+- modalità famiglia e cancellazione completa con un pulsante.
+
+Niente pubblicità, streak, classifiche, sensi di colpa o notifiche
+insistenti. I suggerimenti spontanei del desktop sono disattivati per
+default e si attivano dal menù.
 
 ---
 
@@ -124,9 +146,16 @@ servizi di analisi.
 - Le **curiosità autonome** partono sempre da un elenco fisso e locale di
   richieste generiche. Non viene mai inviato ciò che scrivi, apri o fai.
 - Ogni curiosità usa una conversazione nuova, senza il tuo profilo.
-- La chat invia a duck.ai **soltanto i messaggi che scrivi nella chat**.
-- Il profilo, i nomi, gli interessi e le risposte sono salvati localmente
-  in `~/.local/share/penny/profile.json`.
+- La chat invia a duck.ai **soltanto i messaggi che scrivi nella chat** e
+  l'identità del personaggio: interessi, risposte ai check-in, ricordi e
+  profilo appreso non vengono mai allegati.
+- La chat mostra connessione, verifica, scrittura e attesa; puoi fermare
+  una risposta con **Stop** o riprovare dopo un errore. Senza rete passa
+  alla personalità locale senza perdere il filo. Il pulsante **duck.ai ↗**
+  apre sempre il servizio ufficiale nel browser.
+- Il profilo, i nomi, gli interessi, i check-in e i ricordi sono salvati
+  localmente in `~/.local/share/penny/profile.json`; **Dimentica tutti i
+  dati** li cancella.
 - La posizione del cursore è letta solo in locale per lo sguardo e per
   «segui il cursore»; non viene trasmessa.
 - Curiosità e inseguimento del cursore si possono disattivare dal menù.
@@ -150,7 +179,10 @@ servizi di analisi.
 │   │   ├── app.py             # mondo multi-pet, chat, vassoio e menù
 │   │   ├── behavior.py        # cervello Tamagotchi e azioni
 │   │   ├── rhythm.py          # ritmo vitale, Markov, orologio biologico
-│   │   ├── rig.py             # scheletro 2D e cinematica inversa
+│   │   ├── rig3d.py           # rendering 3D e camera volumetrica
+│   │   ├── rig3d_core.py      # scheletro, pose e movimenti personali
+│   │   ├── rig3d_model.json   # struttura 3D condivisa con il web
+│   │   ├── hover_audio.py     # melodia locale solo al passaggio
 │   │   ├── profile.py         # profilo locale e domande graduali
 │   │   ├── engine.py          # chat duck.ai + personalità offline
 │   │   ├── duckai.py          # client non ufficiale, uso moderato
@@ -159,6 +191,7 @@ servizi di analisi.
 │   │   └── characters/        # Penny, Nina, Buddy e asset originali
 │   ├── demo_server.py         # demo locale con profilo adattivo
 │   ├── motion.html            # sorgente della demo animata
+│   ├── rig3d.js               # modello 3D originale della demo web
 │   ├── demo.html              # sorgente della demo tascabile
 │   ├── install.sh             # installer Ubuntu/Debian
 │   └── requirements.txt
@@ -176,9 +209,10 @@ Il **ritmo vitale** combina quattro ingredienti:
 3. una catena di Markov che rende naturali le sequenze di azioni;
 4. una memoria che penalizza ripetizioni e percorsi già fatti.
 
-Le zampe di Nina e Buddy non scivolano: la cinematica inversa pianta i
-piedi nel mondo mentre il corpo si muove. La grafica resta interamente
-raster, come nelle illustrazioni originali.
+Nina, Buddy e Penny condividono la struttura del modello 3D ma hanno
+ritmi, appoggi e gesti differenti. Quando vengono sollevati, lo scheletro
+passa a una posa di presa e le zampe reagiscono alla direzione del
+trascinamento: non viene mai mostrata una sprite in piedi per errore.
 
 ---
 
@@ -205,8 +239,8 @@ python3 tools/build_site.py
 
 La build è autonoma: usa solo la libreria standard. Se trova
 ImageMagick (`convert`) ottimizza le immagini in WebP; in caso contrario
-copia i PNG/JPEG originali. Gli audio WAV diventano mono 22 kHz per
-ridurre il peso senza cambiare i personaggi.
+copia i PNG/JPEG originali. Il sito non include audio: la melodia è
+sintetizzata solo al passaggio del mouse, dopo un gesto di consenso.
 
 Per provarlo in locale:
 
@@ -239,8 +273,32 @@ No. La demo è libera e l'app funziona offline. duck.ai è un servizio
 pubblico esterno usato senza account, con moderazione.
 
 **Posso usarlo senza internet?**
-Sì: movimenti, giochi, versi, battute, suggerimenti e personalità locale
-funzionano offline. Solo la chat AI e le curiosità online richiedono rete.
+Sì: movimenti, giochi, battute, suggerimenti, Momenti per te e
+personalità locale funzionano offline. Solo la chat AI e le curiosità
+online richiedono rete. La modalità famiglia forza le risposte locali.
+
+**La demo web usa duck.ai?**
+No. La pagina pubblica resta locale e offline: non invia messaggi a
+servizi esterni. La chat duck.ai è una funzione dell'app desktop, con
+Stop, retry e spiegazioni chiare in caso di rete assente o servizio pieno.
+
+**Come si verifica che la chat duck.ai funzioni davvero?**
+Ci sono due controlli distinti:
+
+```bash
+# integrazione completa locale: HTTP, sfida JS, payload, streaming e 2 turni
+python3 -m unittest tests.test_duckai_e2e_local -v
+
+# conversazione reale con il servizio (da eseguire sulla propria rete)
+PENNY_DUCKAI_LIVE=1 python3 -m unittest tests.test_duckai_live -v
+```
+
+Il test live invia soltanto «prima prova riuscita» e una domanda di
+verifica, senza profilo o dati personali; richiede accesso a duck.ai e
+può fallire per limiti del servizio o della rete. L'endpoint è privato e
+non ufficiale: se cambia, l'app mostra l'errore e resta utilizzabile con
+la personalità locale, senza far passare una risposta locale per una
+risposta di duck.ai.
 
 **I personaggi restano dove li metto?**
 Sì, la posizione viene ricordata. `penny --reset-pos` la ripristina.

@@ -280,12 +280,43 @@ class PetWidget(QWidget):
 
     def enterEvent(self, e):
         self._gaze_target = (0.42, -0.2)
+        hover = getattr(self.window(), "on_pet_hover", None)
+        if hover is not None:
+            hover()
 
     def leaveEvent(self, e):
         self._gaze_target = (0.0, 0.0)
 
     def mousePressEvent(self, e):
         self._gaze_target = (0.6, 0.3)
+        # Il personaggio occupa tutta la finestra: senza inoltro esplicito
+        # la pressione resterebbe qui e il trascinamento non inizierebbe mai.
+        self._forward_mouse("mousePressEvent", e)
+
+    def mouseMoveEvent(self, e):
+        self._forward_mouse("mouseMoveEvent", e)
+
+    def mouseReleaseEvent(self, e):
+        self._forward_mouse("mouseReleaseEvent", e)
+
+    def mouseDoubleClickEvent(self, e):
+        self._forward_mouse("mouseDoubleClickEvent", e)
+
+    def contextMenuEvent(self, e):
+        win = self.window()
+        if win is not self and hasattr(win, "_context_menu"):
+            win._context_menu(e.globalPos())
+            e.accept()
+
+    def _forward_mouse(self, name, event):
+        """Porta il gesto alla finestra, mantenendo coordinate coerenti."""
+        win = self.window()
+        handler = getattr(win, name, None)
+        if win is self or not callable(handler):
+            return False
+        handler(event)
+        event.accept()
+        return True
 
     # -------- pittura --------
     def body_transform(self, p: QPainter):
@@ -319,8 +350,18 @@ class PetWidget(QWidget):
         shadow_w = getattr(self, "_shadow_w", None) or self.width() * 0.36
         draw_ground_shadow(p, self.width() / 2, self.height() - 10, shadow_w)
         p.save()
-        self.body_transform(p)
-        self.paint_pet(p, self.width(), self.height())
+        view = getattr(self.window(), "rig3d", None)
+        if view is not None:
+            # Modello volumetrico: la posa la calcola lo scheletro 3D,
+            # non una trasformazione della sprite (niente effetto carta).
+            try:
+                state = self.window().rig3d_state()
+            except Exception:
+                state = {}
+            view.paint(p, self.width(), self.height(), state)
+        else:
+            self.body_transform(p)
+            self.paint_pet(p, self.width(), self.height())
         p.restore()
 
     def paint_pet(self, p: QPainter, w, h):
