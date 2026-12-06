@@ -12,3 +12,11 @@ venv/
 
 # Sistema
 .DS_Store
+
+# Build e packaging locale
+.pytest_cache/
+*.egg-info/
+penny/penny.png
+
+# Artefatti setuptools
+build/

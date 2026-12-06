@@ -15,7 +15,7 @@ from PySide6.QtGui import QCursor
 
 from . import tips
 from .characters.base import Mood
-from .curiosity import ANNOUNCE, THINKING, CuriosityFinder
+from .curiosity import ANNOUNCE, THINKING
 from .rhythm import BehaviorRhythm
 
 NIGHT_START = 22   # ore 22:00 → 7:00: pisolone notturno
@@ -252,7 +252,7 @@ class PetBrain(QObject):
         screen = self.win.screen().availableGeometry() if self.win.screen() else None
         if screen is None:
             return
-        w, h = self.win.width(), self.win.height()
+        w, _h = self.win.width(), self.win.height()
         # la meta nasce dal ritmo: avanza lungo il pavimento, mai prevedibile
         tx, _ = self.rhythm.next_walk_target(
             self.win.x(), self.win.y(),

@@ -21,7 +21,6 @@ import hashlib
 import json
 import logging
 import os
-import random
 import re
 import secrets
 import subprocess
@@ -32,7 +31,7 @@ import time
 import uuid
 from http.cookiejar import CookieJar
 from typing import Any, Dict, Iterator, List, Optional, Tuple
-from urllib.error import HTTPError, URLError
+from urllib.error import HTTPError
 from urllib.request import HTTPCookieProcessor, Request, build_opener
 
 log = logging.getLogger("penny.duckai")

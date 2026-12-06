@@ -1,0 +1,1004 @@
+<!DOCTYPE html>
+<html lang="it" data-static="true">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Penny &amp; Friends — gioca nel browser</title>
+<meta name="description" content="Penny, Nina e Buddy: tre amici originali da coccolare nel browser. Nessuna installazione, nessun account, zero dati inviati.">
+<meta name="theme-color" content="#2b3a5c">
+<meta property="og:title" content="Penny &amp; Friends">
+<meta property="og:description" content="Coccole, giochi e pisolini con Penny, Nina e Buddy. Funziona anche senza internet.">
+<meta property="og:type" content="website">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; font-family: system-ui, "Segoe UI", sans-serif;
+               user-select: none; touch-action: manipulation; }
+  /* ── desktop finto ─────────────────────────────── */
+  #desktop { position: fixed; inset: 0;
+    background:
+      radial-gradient(1200px 500px at 20% -10%, rgba(255,255,255,.16), transparent 60%),
+      radial-gradient(900px 420px at 90% 10%, rgba(255,190,150,.14), transparent 55%),
+      linear-gradient(168deg, #2b3a5c 0%, #3c5a7a 38%, #6ea3a0 72%, #c9b394 100%); }
+  #desktop::after { content:""; position:absolute; inset:0; pointer-events:none;
+    background: radial-gradient(140% 110% at 50% 40%, transparent 55%, rgba(10,14,26,.38)); }
+  /* finestre finte */
+  .win { position: absolute; background: #f6f8fc; border-radius: 10px; overflow: hidden;
+    box-shadow: 0 18px 50px rgba(8,12,24,.38), 0 2px 0 rgba(255,255,255,.5) inset; }
+  .win .tb { height: 30px; background: #e9edf5; display: flex; align-items: center; gap: 6px; padding: 0 10px; }
+  .win .tb i { width: 10px; height: 10px; border-radius: 50%; background: #ff5f57; display: inline-block; }
+  .win .tb i:nth-child(2) { background: #febc2e; } .win .tb i:nth-child(3) { background: #28c840; }
+  .win .tb span { font-size: 11px; color: #5c6672; margin-left: 6px; }
+  .win .body { padding: 12px 14px; font-size: 12px; color: #3b4557; }
+  .row { display: flex; gap: 8px; padding: 6px 4px; border-radius: 6px; }
+  .row:hover { background: #eef3fb; }
+  .row .ic { width: 20px; height: 20px; border-radius: 5px; flex: none; }
+  #win1 { left: 4%; top: 7%; width: 330px; }
+  #win2 { right: 5%; top: 12%; width: 300px; }
+  #win3 { left: 26%; top: 30%; width: 360px; display: none; }
+  @media (max-width: 760px) {
+    #win1 { width: 46vw; top: 4%; } #win2 { width: 44vw; top: 9%; }
+  }
+  /* ── barra in basso = PAVIMENTO dei pet ────────── */
+  #bar { position: fixed; left: 0; right: 0; bottom: 0; height: 62px; z-index: 40;
+    background: linear-gradient(180deg, #20293c 0%, #141b2a 100%);
+    border-top: 1px solid rgba(255,255,255,.12); display: flex; align-items: center;
+    padding: 0 12px; gap: 10px; }
+  #start { display: flex; align-items: center; gap: 8px; color: #dfe7f6; font-weight: 700;
+    font-size: 13px; background: rgba(255,255,255,.08); border: none; border-radius: 10px;
+    padding: 9px 13px; cursor: pointer; }
+  .task { color: #b9c4da; font-size: 12px; background: rgba(255,255,255,.06);
+    border: none; border-radius: 9px; padding: 8px 12px; cursor: pointer; }
+  .task.on { background: rgba(120,170,255,.22); color: #eaf1ff; }
+  #tray { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .sw { border: none; background: rgba(255,255,255,.08); color: #cdd7ea; border-radius: 9px;
+    padding: 7px 10px; font-size: 12px; cursor: pointer; }
+  .sw.on { background: rgba(120,170,255,.28); color: #fff; }
+  #clock { color: #dfe7f6; font-size: 12px; text-align: center; line-height: 1.25; min-width: 58px; }
+  /* ── il PET (cammina SULLA barra, mai sotto/dietro) ── */
+  #pet { position: fixed; bottom: 62px; z-index: 50; width: 150px; height: 150px;
+    cursor: pointer; will-change: transform;
+    touch-action: none; -webkit-user-select: none; }
+  #petImg { position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: contain; object-position: bottom center;
+    filter: drop-shadow(0 10px 10px rgba(10,14,24,.35));
+    transform: scaleX(1); transition: transform .18s ease; }
+  #pet.bob #petImg { animation: bob .5s ease-in-out infinite; }
+  @keyframes bob { 0%,100% { transform: translateY(0) scaleX(var(--sx,1)); }
+                   50% { transform: translateY(-5px) scaleX(var(--sx,1)); } }
+  /* fumetto */
+  #bubble { position: fixed; z-index: 60; max-width: 260px; background: #fffdf6;
+    color: #2c3242; border-radius: 14px; padding: 10px 13px; font-size: 13px; line-height: 1.35;
+    box-shadow: 0 12px 30px rgba(8,12,24,.3); opacity: 0; transition: opacity .25s, transform .25s;
+    transform: translateY(6px); pointer-events: none; }
+  #bubble.show { opacity: 1; transform: translateY(0); }
+  /* indicatore fusa */
+  #purrTag { position: fixed; z-index: 60; font-size: 15px; letter-spacing: 3px; color: #fff;
+    text-shadow: 0 2px 8px rgba(0,0,0,.5); opacity: 0; transition: opacity .3s; }
+  #purrTag.show { opacity: .95; animation: wob 1.1s ease-in-out infinite; }
+  @keyframes wob { 0%,100% { transform: translateX(0) } 50% { transform: translateX(7px) } }
+  /* ── menù rapido (pressione prolungata) ────────── */
+  #menu { position: fixed; z-index: 80; display: none; width: 292px;
+    background: #171c2bee; color: #eef2ff; border: 1px solid rgba(255,255,255,.16);
+    border-radius: 16px; padding: 12px; box-shadow: 0 24px 60px rgba(4,8,18,.55); }
+  #menu h4 { margin: 2px 4px 10px; font-size: 13px; color: #b9c7ea; }
+  #menu .grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 7px; }
+  #menu button { background: #232a3f; color: #eaf0ff; border: 1px solid rgba(255,255,255,.14);
+    border-radius: 11px; padding: 9px 4px; font-size: 11px; cursor: pointer; line-height: 1.25; }
+  #menu button:hover { background: #2e3a5c; }
+  #menu .wide { grid-column: span 3; font-size: 12px; padding: 10px; }
+  /* ── pannelli (Addestramento / Rinomina) ───────── */
+  .panel { position: fixed; z-index: 85; right: 14px; bottom: 76px; width: 330px; max-width: 92vw;
+    background: #171c2bf2; color: #eef2ff; border: 1px solid rgba(255,255,255,.16);
+    border-radius: 16px; padding: 14px; box-shadow: 0 24px 60px rgba(4,8,18,.55); display: none; }
+  .panel h3 { margin: 0 0 6px; font-size: 14px; }
+  .panel .muted { color: #9fb0d8; font-size: 11.5px; margin-bottom: 9px; }
+  .panel .q { background: #232c47; border-radius: 11px; padding: 10px 12px; font-size: 13.5px;
+    font-weight: 600; line-height: 1.4; margin-bottom: 9px; }
+  .panel .opts button { display: block; width: 100%; text-align: left; margin: 5px 0;
+    background: #232a3f; color: #eaf0ff; border: 1px solid rgba(255,255,255,.14);
+    border-radius: 10px; padding: 9px 11px; font-size: 12.5px; cursor: pointer; }
+  .panel .opts button:hover { background: #2e3a5c; }
+  .panel input { width: 100%; margin-top: 7px; background: #10141f; color: #fff;
+    border: 1px solid rgba(255,255,255,.2); border-radius: 10px; padding: 9px 11px; font-size: 12.5px; }
+  .panel .rowb { display: flex; gap: 7px; margin-top: 9px; }
+  .panel .rowb button { flex: 1; background: #2b3550; color: #eaf0ff; border: none;
+    border-radius: 10px; padding: 9px; font-size: 12px; cursor: pointer; }
+  .panel .rowb button.primary { background: #3f68d8; }
+  .panel .chips { margin-top: 9px; }
+  .panel .chip { display: inline-block; background: #22304f; border-radius: 999px;
+    padding: 3px 9px; font-size: 11px; margin: 2px 3px 0 0; color: #cfe0ff; }
+  #hint { position: fixed; left: 12px; top: 10px; z-index: 70; color: #f2f6ff; font-size: 11.5px;
+    background: rgba(14,20,36,.55); padding: 7px 11px; border-radius: 10px; backdrop-filter: blur(4px); }
+  #hint b { color: #ffd9a0; }
+
+  /* reazioni visibili ai tocchi */
+  #petInner { position: absolute; inset: 0; }
+  .bounce #petInner { animation: bounce .55s ease; }
+  @keyframes bounce {
+    0% { transform: translateY(0) } 32% { transform: translateY(-20px) }
+    58% { transform: translateY(0) } 78% { transform: translateY(-8px) }
+    100% { transform: translateY(0) } }
+  .bobd #petInner { animation: bobd .5s ease-in-out infinite; }
+  @keyframes bobd { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-7px) } }
+  .ptc { position: fixed; z-index: 70; font-size: 21px; pointer-events: none;
+    animation: pfly 1.15s ease-out forwards; will-change: transform, opacity; }
+  @keyframes pfly {
+    from { transform: translate(0, 0) scale(.6); opacity: 0 }
+    25% { opacity: 1 }
+    to { transform: translate(var(--dx), calc(-1 * var(--dy))) scale(1.05); opacity: 0 } }
+  .lifted #petInner { animation: sway 1.3s ease-in-out infinite; }
+  @keyframes sway { 0%,100% { transform: rotate(-3.5deg) } 50% { transform: rotate(3.5deg) } }
+  #hint { max-width: 78vw; line-height: 1.45; }
+  #hint .x { float: right; margin-left: 10px; cursor: pointer; opacity: .8;
+    font-size: 15px; padding: 0 4px; }
+
+  #webnav { position: fixed; z-index: 100; top: 12px; right: 14px; display: flex;
+    gap: 8px; align-items: center; font: 600 13px system-ui, sans-serif; }
+  #webnav a { color: #fff; text-decoration: none; padding: 8px 12px; border-radius: 999px;
+    background: rgba(15,22,38,.58); border: 1px solid rgba(255,255,255,.24);
+    backdrop-filter: blur(8px); }
+  #webnav a:hover { background: rgba(15,22,38,.82); }
+  @media (max-width: 760px) { #webnav { top: 8px; right: 8px; }
+    #webnav a { padding: 7px 9px; font-size: 12px; } }
+</style>
+</head>
+<body>
+<nav id="webnav" aria-label="Navigazione demo"><a href="pocket.html">📱 Tascabile</a><a href="https://github.com/tmpalexts/penny#readme" target="_blank" rel="noopener">ℹ️ Progetto</a></nav>
+<div id="desktop">
+  <div class="win" id="win1">
+    <div class="tb"><i></i><i></i><i></i><span>Documenti — Esplora file</span></div>
+    <div class="body">
+      <div class="row"><div class="ic" style="background:#7db4ff"></div>Vacanze_estive 📁</div>
+      <div class="row"><div class="ic" style="background:#8fd6a5"></div>Ricette_della_nonna 📁</div>
+      <div class="row"><div class="ic" style="background:#ffca7a"></div>playlist_jazz.m3u 🎵</div>
+      <div class="row"><div class="ic" style="background:#e59ad0"></div>foto_mare_2026 📁</div>
+    </div>
+  </div>
+  <div class="win" id="win2">
+    <div class="tb"><i></i><i></i><i></i><span>Note</span></div>
+    <div class="body">
+      <div class="row">📌 Ricordati di annaffiare le piante</div>
+      <div class="row">🛒 Pane, caffè, cioccolata</div>
+      <div class="row">📞 Chiamare nonna domenica</div>
+    </div>
+  </div>
+</div>
+
+<div id="hint"><span class="x" onclick="document.getElementById('hint').style.display='none'">✕</span>
+  🖥️ <b>tocca</b> = coccole · <b>trascina in alto</b> = sollevalo ·
+  <b>tieni premuto</b> = menù · <b>scuotilo</b> = si arrabbia 💢
+  <span id="offTag" style="display:none; color:#ffd9a0">🔒 <b>Demo offline</b>: nomi e risposte restano in questo browser.</span></div>
+
+<div id="bubble"></div>
+<div id="purrTag">p r r r …</div>
+
+<div id="pet"><div id="petInner"><img id="petImg" alt="pet"></div></div>
+
+<div id="menu">
+  <h4 id="menuTitle">✨ Penny &amp; Friends</h4>
+  <div class="grid">
+    <button onclick="doAct('pet')">😻<br>Coccole</button>
+    <button onclick="doAct('sound')">🐾<br>Verso</button>
+    <button onclick="doAct('zoom')">⚡<br>Corri</button>
+    <button onclick="doAct('jump')">🦘<br>Salta</button>
+    <button onclick="doAct('dance')">🎵<br>Balla</button>
+    <button onclick="doAct('sleep')">💤<br>Dormi</button>
+    <button onclick="doAct('ball')">🎾<br>Palla</button>
+    <button onclick="doAct('groom')">🫧<br>Pulisci</button>
+    <button onclick="doAct('follow')">🖱️<br>Segui</button>
+    <button class="wide" onclick="openTrain()">🎓 Addestramento — domande con risposte cliccabili</button>
+    <button class="wide" onclick="openRename()">✏️ Cambia nome…</button>
+  </div>
+</div>
+
+<div class="panel" id="trainPanel">
+  <h3>🎓 Addestramento</h3>
+  <div class="muted">Una domanda alla volta: <b>clicca la risposta</b>. La prossima arriva
+    subito — nessuna attesa.</div>
+  <div class="q" id="tq">…</div>
+  <div class="opts" id="topts"></div>
+  <input id="ttext" placeholder="…oppure scrivi la tua risposta">
+  <div class="rowb">
+    <button class="primary" onclick="trainSend()">Rispondi</button>
+    <button onclick="trainNext()">↻ Altra domanda</button>
+    <button onclick="resetOffline()">🗑 Dimentica i dati</button>
+    <button onclick="hide('trainPanel')">Chiudi</button>
+  </div>
+  <div class="chips" id="tchips"></div>
+</div>
+
+<div class="panel" id="renamePanel">
+  <h3>✏️ Cambia nome</h3>
+  <div class="muted">Il nome è coerente ovunque: fumetti, fusa e memoria.</div>
+  <input id="rname" placeholder="Nuovo nome…">
+  <div class="rowb">
+    <button class="primary" onclick="renameGo()">Salva</button>
+    <button onclick="hide('renamePanel')">Chiudi</button>
+  </div>
+</div>
+
+<div id="bar">
+  <button id="start">🐧 Penny &amp; Friends</button>
+  <button class="task on">📁 Documenti</button>
+  <button class="task">📝 Note</button>
+  <button class="task" onclick="location.href='pocket.html'">📱 Versione tascabile</button>
+  <div id="tray">
+    <button class="sw on" id="sw-nina" onclick="switchChar('nina')">🐱 Nina</button>
+    <button class="sw" id="sw-buddy" onclick="switchChar('buddy')">🐶 Buddy</button>
+    <button class="sw" id="sw-penny" onclick="switchChar('penny')">✨ Penny</button>
+    <div id="clock">--:--</div>
+  </div>
+</div>
+
+<script>
+// Gli asset restano file separati: la pagina pesa pochi KB e funziona
+// sia aprendo il file, sia con demo_server.py, sia su GitHub Pages.
+const SPRITE_DATA = Object.fromEntries(
+  ["nina_idle", "nina_walk1", "nina_walk2", "nina_walk3", "nina_happy", "nina_blink", "nina_rear", "nina_groom", "nina_sleep", "nina_thinking", "buddy_idle", "buddy_walk1", "buddy_walk2", "buddy_walk3", "buddy_happy", "buddy_blink", "buddy_rear", "buddy_play", "buddy_sleep", "buddy_thinking", "penny_idle", "penny_happy", "penny_blink", "penny_doodle", "penny_sleep", "penny_thinking"].map(n => [n, `assets/sprites/${n}.webp`]))
+const AUDIO_DATA = Object.fromEntries(
+  ["purr", "meow", "bark", "pant", "chime", "hiss", "growl"].map(n => [n, `assets/sounds/${n}.wav`]))
+const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare mentre lavori o studi? 🎵", "options": [{"label": "🎵 Musica sempre, anche forte", "topics": ["musica"]}, {"label": "Solo di sottofondo", "topics": ["musica"]}, {"label": "Meglio il silenzio", "topics": []}, {"label": "Dipende dal momento", "topics": []}]}, {"id": "q_mare", "question": "Sei più mare o montagna? 🏖️⛰️", "options": [{"label": "🏖️ Mare!", "topics": ["mare", "natura"]}, {"label": "⛰️ Montagna!", "topics": ["montagna", "natura"]}, {"label": "🏕️ Entrambi, basta natura", "topics": ["natura"]}, {"label": "🏙️ Città tutta la vita", "topics": ["citta"]}]}, {"id": "q_food", "question": "Cosa hai mangiato di buono ultimamente? 🍝", "options": [{"label": "🍝 Pasta fatta in casa", "topics": ["cucina", "cibo"]}, {"label": "🍕 Pizza o sushi da asporto", "topics": ["cibo", "ristoranti"]}, {"label": "🥗 Qualcosa di leggero", "topics": ["sano", "cibo"]}, {"label": "🍰 Un dolce buono", "topics": ["dolci", "cibo"]}]}, {"id": "q_color", "question": "Qual è il tuo colore preferito? 🎨", "options": [{"label": "🔴 Rosso o corallo", "topics": ["colori"]}, {"label": "🔵 Blu o azzurro", "topics": ["colori"]}, {"label": "🌿 Verde natura", "topics": ["colori", "natura"]}, {"label": "🌈 Cambia sempre", "topics": ["colori"]}]}, {"id": "q_pet", "question": "Hai un animaletto a casa? Raccontami! 🐾", "options": [{"label": "🐶 Sì, un cane", "topics": ["animali", "cani"]}, {"label": "🐱 Sì, un gatto", "topics": ["animali", "gatti"]}, {"label": "🐢 Altri animali", "topics": ["animali"]}, {"label": "No, per ora", "topics": []}]}, {"id": "q_free", "question": "Cosa ami fare nel tempo libero? 🌟", "options": [{"label": "📚 Leggere", "topics": ["libri", "tempo_libero"]}, {"label": "🎬 Film e serie", "topics": ["film", "tempo_libero"]}, {"label": "🚶 Stare all'aria aperta", "topics": ["natura", "passeggiate", "tempo_libero"]}, {"label": "🎮 Giochi e divertimento", "topics": ["giochi", "tempo_libero"]}]}, {"id": "q_morning", "question": "Sei più mattiniero o nottambulo? 🌅🌙", "options": [{"label": "🌅 Mattiniero", "topics": ["mattina", "routine"]}, {"label": "🌙 Nottambulo", "topics": ["sera", "notte", "routine"]}, {"label": "🔄 Dipende dal giorno", "topics": []}, {"label": "😴 Amo dormire", "topics": ["sonno"]}]}, {"id": "q_book", "question": "Ultimo libro o film che ti è piaciuto? 📚🎬", "options": [{"label": "📚 Un libro", "topics": ["libri"]}, {"label": "🎬 Un film", "topics": ["film"]}, {"label": "📺 Una serie TV", "topics": ["serie-tv"]}, {"label": "Non ricordo… 😅", "topics": []}]}, {"id": "q_travel", "question": "Qual è il viaggio dei tuoi sogni? ✈️", "options": [{"label": "🏝️ Isole e mare", "topics": ["viaggi", "mare"]}, {"label": "🗾 Città d'arte", "topics": ["viaggi", "arte"]}, {"label": "🏔️ Montagna e natura", "topics": ["viaggi", "montagna", "natura"]}, {"label": "🚀 Viaggi lunghi nel mondo", "topics": ["viaggi"]}]}, {"id": "q_laugh", "question": "Cosa ti fa ridere di più? 😂", "options": [{"label": "😂 Le battute", "topics": ["umorismo"]}, {"label": "🐶 Gli animali buffi", "topics": ["umorismo", "animali"]}, {"label": "🎬 Le commedie", "topics": ["umorismo", "film"]}, {"label": "👥 Gli amici", "topics": ["umorismo", "amici"]}]}, {"id": "q_sport", "question": "Fai qualche sport o attività fisica? ⚽", "options": [{"label": "🏃 Corsa o passeggiate", "topics": ["sport", "passeggiate"]}, {"label": "🧘 Palestra o yoga", "topics": ["sport", "yoga"]}, {"label": "⚽ Sport di squadra", "topics": ["sport"]}, {"label": "😅 Niente per ora", "topics": []}]}, {"id": "q_season", "question": "La tua stagione preferita dell'anno? 🍂☀️", "options": [{"label": "☀️ Estate", "topics": ["estate"]}, {"label": "❄️ Inverno", "topics": ["inverno"]}, {"label": "🌸 Primavera", "topics": ["primavera"]}, {"label": "🍂 Autunno", "topics": ["autunno"]}]}, {"id": "q_game", "question": "Giochi a videogiochi, giochi da tavolo o carte? 🎲", "options": [{"label": "🎮 Videogiochi", "topics": ["giochi", "videogiochi"]}, {"label": "🎲 Giochi da tavolo", "topics": ["giochi", "tavolo"]}, {"label": "♠️ Carte", "topics": ["giochi", "carte"]}, {"label": "Nessun gioco", "topics": []}]}, {"id": "q_cook", "question": "Ti piace cucinare? Qual è la tua specialità? 👨‍🍳", "options": [{"label": "👨‍🍳 Sì, è la mia passione", "topics": ["cucina"]}, {"label": "🍕 Solo piatti semplici", "topics": ["cucina", "cibo"]}, {"label": "🍣 Meglio ordinare", "topics": ["cibo", "ristoranti"]}, {"label": "🍰 Solo i dolci", "topics": ["cucina", "dolci"]}]}, {"id": "q_dream", "question": "Da bambino cosa sognavi di fare da grande? 🚀", "options": [{"label": "🚀 Astronauta", "topics": ["sogni"]}, {"label": "🎨 Artista", "topics": ["sogni", "arte"]}, {"label": "🏅 Sportivo", "topics": ["sogni", "sport"]}, {"label": "📚 Non mi ricordo", "topics": []}]}, {"id": "q_friend", "question": "Cosa ami di più degli amici? 💛", "options": [{"label": "💬 Le chiacchierate", "topics": ["amicizia"]}, {"label": "🎉 Le feste insieme", "topics": ["amicizia", "feste"]}, {"label": "🤝 La fiducia", "topics": ["amicizia"]}, {"label": "😂 Il divertimento", "topics": ["amicizia", "umorismo"]}]}, {"id": "q_weekend", "question": "Il tuo weekend ideale com'è? 🛋️🌳", "options": [{"label": "🛋️ Relax totale", "topics": ["riposo", "tempo_libero"]}, {"label": "🌳 Natura e passeggiate", "topics": ["natura", "passeggiate", "tempo_libero"]}, {"label": "🎉 Divertimento", "topics": ["tempo_libero", "feste"]}, {"label": "👥 Amici", "topics": ["amici", "tempo_libero"]}]}, {"id": "q_tech", "question": "Che cosina tecnologica non potresti mai abbandonare? 📱", "options": [{"label": "📱 Lo smartphone", "topics": ["tecnologia"]}, {"label": "💻 Il computer", "topics": ["tecnologia", "computer"]}, {"label": "🎧 Cuffie e musica", "topics": ["tecnologia", "musica"]}, {"label": "Niente, vivo offline 😌", "topics": []}]}, {"id": "q_sweet", "question": "Dolce o salato? 🍰🧂", "options": [{"label": "🍰 Dolce", "topics": ["dolci"]}, {"label": "🧂 Salato", "topics": ["salato"]}, {"label": "😋 Entrambi", "topics": ["cibo"]}, {"label": "🥗 Mangio sano", "topics": ["sano"]}]}, {"id": "q_emoji", "question": "Qual è la tua emoji preferita? 😊", "options": [{"label": "😂", "topics": ["umorismo", "colori"]}, {"label": "❤️", "topics": []}, {"label": "🌟", "topics": ["colori"]}, {"label": "🐱", "topics": ["animali"]}]}, {"id": "q_plant", "question": "Hai piante a casa? Le curi bene? 🌱", "options": [{"label": "🌱 Sì, tante!", "topics": ["natura", "piante"]}, {"label": "🪴 Qualcuna", "topics": ["natura", "piante"]}, {"label": "💀 Le faccio seccare…", "topics": []}, {"label": "Nessuna", "topics": []}]}, {"id": "q_sound", "question": "Qual è il suono che ti rilassa di più? 🌊🔥", "options": [{"label": "🌊 Il mare", "topics": ["natura", "mare"]}, {"label": "🔥 Il camino", "topics": ["natura"]}, {"label": "🌧️ La pioggia", "topics": ["natura"]}, {"label": "🎵 La musica", "topics": ["musica"]}]}, {"id": "q_party", "question": "Sei più festa con gli amici o serata tranquilla? 🎉🕯️", "options": [{"label": "🎉 Festa con gli amici!", "topics": ["feste", "amici"]}, {"label": "🕯️ Serata tranquilla", "topics": ["riposo"]}, {"label": "🎬 Film e divano", "topics": ["film", "casa"]}, {"label": "Dipende dal giorno", "topics": []}]}, {"id": "q_learn", "question": "Cosa ti piacerebbe imparare questo anno? 📖", "options": [{"label": "📖 Lingue", "topics": ["lingue"]}, {"label": "💻 Tecnologia", "topics": ["tecnologia"]}, {"label": "🎨 Arte o cucina", "topics": ["arte", "cucina"]}, {"label": "🔧 Cose pratiche", "topics": []}]}];
+
+</script>
+<script>
+/* ═══════════════ Penny & Friends — motore interazioni v2 ═══════════════
+   · tocchi con reazione VISIBLE (rimbalzo + particelle + versi reali)
+   · audio da registrazioni reali incorporate (fusa, miagolio, abbaiare)
+   · respiro del pet (soprattutto il cane) + ansito dopo le corse
+   · punta-eventi unificati (mouse + touch)                          */
+
+const CHARS = {
+  nina:  { name: "Nina",  kind: "cat", idle: "nina_idle",
+           walk: ["nina_walk1","nina_walk2","nina_walk3","nina_walk2"],
+           happy: "nina_happy", blink: "nina_blink", rear: "nina_rear",
+           groom: "nina_groom", sleep: "nina_sleep", think: "nina_thinking",
+           lines: { pet: ["prrr… 😽 Ecco, proprio lì.", "Mmmh, che coccole perfette…",
+                          "Ronf… mi sciogli come il burro."],
+                    zoom: ["Zoom! 🐈‍⬛", "Ti prendo! Corroooo!", "Uh, che energia oggi!"],
+                    jump: ["Hop! 🐱", "Guarda come salto!", "Un bel balzo!"],
+                    dance: ["Balla con me! 🎵", "Muovi la coda… ehm, il corpo!"],
+                    groom: ["Devo sistemarmi il pelo… 🫧", "Un gatto sempre in ordine!"],
+                    sleep: ["Pisolino serio… 💤", "Non svegliarmi, sto sognando i topi."],
+                    ball: ["La palla! La palla! 🎾", "Riprendila, dai!"],
+                    sound: ["Miao! 🐱", "Miaooo…", "Miao miao!"] } },
+  buddy: { name: "Buddy", kind: "dog", idle: "buddy_idle",
+           walk: ["buddy_walk1","buddy_walk2","buddy_walk3","buddy_walk2"],
+           happy: "buddy_happy", blink: "buddy_blink", rear: "buddy_rear",
+           groom: "buddy_play", sleep: "buddy_sleep", think: "buddy_thinking",
+           lines: { pet: ["*scodinzola* 🐶 Mi fai sciogliere!", "Bau! Coccole, le migliori!",
+                          "Ancora! Ancora! 🐾"],
+                    zoom: ["Bau bau! Corriamo! 🐕", "Che corsa, che corsa!"],
+                    jump: ["Bau! 🦴", "Guarda quanto salto in alto!"],
+                    dance: ["Balla con me! 🎶", "Muovo tutto, persino le orecchie!"],
+                    groom: ["Bau! Che palla! La prendo! 🎾", "Gioco? SEMPRE pronto!"],
+                    sleep: ["Zzz… 🦴 soggno l'osso…", "Un pisolino e si riparte."],
+                    ball: ["LA PALLA! 🎾", "Rilancio! Baaau!"],
+                    sound: ["Bau! Bau! 🐶", "Bau!", "Bau bau bau!"] } },
+  penny: { name: "Penny", kind: "pen", idle: "penny_idle",
+           walk: ["penny_idle","penny_happy","penny_idle"],
+           happy: "penny_happy", blink: "penny_blink", rear: "penny_thinking",
+           groom: "penny_doodle", sleep: "penny_sleep", think: "penny_thinking",
+           lines: { pet: ["✨ Mi fai brillare ancora di più!", "Che bella giornata per scrivere storie.",
+                          "Un sorriso in più, e vado!"],
+                    zoom: ["Vado a tutta pennella! ✍️", "Seguimi, segniamo la strada!"],
+                    jump: ["Hop! ✨", "Un salto tra le nuvole!"],
+                    dance: ["Girotondo di stelle! 🌟", "Balla con la mia stella!"],
+                    groom: ["Disegno qualcosa di carino… 🎨", "Un doodle per te!"],
+                    sleep: ["Cappuccio e riposo… 💤", "Mi riposo sul cuscino giallo."],
+                    ball: ["Non ho zampe… ma ti lancio un pensiero! ✨", "Che divertimento!"],
+                    sound: ["Tililin! ✨", "Ding! 🌟", "Brillilin!"] } },
+};
+const img = n => SPRITE_DATA[n] || ("/sprite/" + n + ".png");
+CHARS.nina.dangle = "nina_dangle";   CHARS.nina.angry = "nina_rear";
+CHARS.buddy.dangle = "buddy_dangle"; CHARS.buddy.angry = "buddy_sad";
+CHARS.penny.dangle = "penny_thinking"; CHARS.penny.angry = "penny_sad";
+CHARS.nina.lines.angry = ["Ssss! 😾 Lasciami respirare!", "Miao! Non mi piace! 😾",
+                          "Basta così, eh! 😾"];
+CHARS.buddy.lines.angry = ["Bau! Non mi piace! 😾", "Grrr… piano, eh! 🐶",
+                           "Mi hai stufato! 😾"];
+CHARS.penny.lines.angry = ["Ehi, piano! 😤", "Non è per niente carino! ✖️",
+                           "Mi gira la testa! 😤"];
+
+/* ── audio reale (registrazioni incorporate) ─────────────────────── */
+const SND = {};
+const lastSnd = {};
+function playSnd(name, vol) {
+  const now = performance.now();
+  const gap = name === "purr" ? 9500
+            : (name === "hiss" || name === "growl") ? 4500
+            : 3200;
+  if (lastSnd[name] && now - lastSnd[name] < gap) return null;  // UNA volta, poi attesa
+  lastSnd[name] = now;
+  try {
+    if (!SND[name]) { SND[name] = new Audio(AUDIO_DATA[name]); SND[name].preload = "auto"; }
+    const a = SND[name].cloneNode();
+    a.volume = vol === undefined ? 1 : vol;
+    a.play().catch(() => {});
+    return a;
+  } catch (e) { return null; }
+}
+function startPurrReal() {
+  if (C().kind !== "cat") return;
+  const a = playSnd("purr", 0.9);   // UNA riproduzione (playSnd gestisce la pausa)
+  if (a) {
+    document.getElementById("purrTag").classList.add("show");
+    setTimeout(() => document.getElementById("purrTag").classList.remove("show"), 3400);
+  }
+}
+function stopPurrReal() {
+  document.getElementById("purrTag").classList.remove("show");
+}
+
+/* ── stato ───────────────────────────────────────────────────────── */
+let pet = "nina";
+let X = Math.round(innerWidth * 0.35), dir = 1, vel = 0;
+let action = "idle", actUntil = 0, frame = 0, lastFrame = 0, blinkAt = 0;
+let history = [];
+let follow = false, sleepMode = false;
+let reactUntil = 0, pantUntil = 0, tapCount = 0;
+let liftY = 0, lifting = false, falling = false, fallV = 0;
+let targetVel = 0, turning = 0, turnNewDir = 1, rotYdeg = 0, turnHop = 0, lean = 0;
+const TURN_MS = 880;
+
+/* SVOLTA REALE: decelerare, pivotare col corpo (rotateY 3D + balzo),
+   girarsi nel punto edge-on e ripartire — mai il flip istantaneo. */
+function startTurn(newDir) {
+  if (turning || lifting || falling || sleepMode) return;
+  turning = performance.now();
+  turnNewDir = newDir;
+  targetVel = 0;
+}
+let angryUntil = 0, dragFlips = 0, lastDragX = 0, lastFlipT = 0;
+const tapTimes = [];
+const petImg = document.getElementById("petImg");
+const petEl  = document.getElementById("pet");
+function C() { return CHARS[pet]; }
+function setSprite(name) {
+  const s = img(name);
+  if (!petImg.src.endsWith(s)) petImg.src = s;
+}
+
+/* ── PRNG temporale: mosse mai prevedibili ───────────────────────── */
+function seedNow() {
+  const d = new Date();
+  return (d.getHours() * 60 + d.getMinutes()) * 7919 + Math.floor(performance.now() / 60000);
+}
+let rngState = seedNow();
+function rng() {
+  rngState ^= rngState << 13; rngState ^= rngState >>> 17; rngState ^= rngState << 5;
+  return ((rngState >>> 0) % 100000) / 100000;
+}
+setInterval(() => { rngState = seedNow() + (rngState % 997); }, 60000);
+
+/* ── motore di movimento (~30fps) ───────────────────────────────── */
+function pickAction() {
+  const h = new Date().getHours();
+  const night = h >= 23 || h < 6;
+  let pool = [
+    ["walk", night ? 2 : 5], ["idle", 4], ["zoom", night ? 1 : 2.2],
+    ["jump", 1.6], ["groom", C().kind === "cat" ? 2 : 1], ["dance", 1.2],
+    ["look", 1.8],
+  ];
+  if (night) pool.push(["sleep", 4]);
+  pool = pool.filter(([a]) => !history.includes(a));
+  if (!pool.length) pool = [["walk", 1], ["idle", 1]];
+  let total = pool.reduce((s, [, w]) => s + w, 0), r = rng() * total;
+  for (const [a, w] of pool) { r -= w; if (r <= 0) return a; }
+  return "idle";
+}
+
+function startAction(a) {
+  action = a; history.unshift(a); history = history.slice(0, 3);
+  const now = performance.now();
+  if (a === "walk") {
+    targetVel = (52 + rng() * 30) * dir;
+    actUntil = now + 2800 + rng() * 3600;
+  } else if (a === "zoom") {
+    if (rng() < .5) startTurn(-dir);
+    targetVel = (250 + rng() * 90) * dir;
+    actUntil = now + 2300 + rng() * 1700 + TURN_MS;
+    sayLine("zoom");
+  } else if (a === "jump") {
+    targetVel = 0; actUntil = now + 1250; sayLine("jump");
+    petEl.classList.remove("bounce"); void petEl.offsetWidth;
+    petEl.classList.add("bounce");
+  } else if (a === "groom") {
+    targetVel = 0; actUntil = now + 2400; sayLine("groom");
+    if (C().kind === "cat") startPurrReal();
+  } else if (a === "dance") {
+    targetVel = 0; actUntil = now + 2400; sayLine("dance");
+    petEl.classList.add("bobd");
+    playSnd("chime", 0.4);
+  } else if (a === "sleep") {
+    targetVel = 0; actUntil = now + 6000 + rng() * 6000; sayLine("sleep");
+  } else if (a === "look") {
+    targetVel = 0; actUntil = now + 1600;
+    if (rng() < .5) startTurn(-dir);
+  } else {
+    targetVel = 0; actUntil = now + 1800 + rng() * 3200;
+    if (rng() < .25) startTurn(-dir);
+  }
+}
+
+function tick(t) {
+  const dt = 1 / 30;
+  if (t > actUntil && !sleepMode && !lifting && !falling && !turning) {
+    petEl.classList.remove("bobd");
+    startAction(pickAction());
+  }
+  if (sleepMode && action !== "sleep") { action = "sleep"; vel = 0; }
+
+  /* ── SVOLTA: fermo → pivot 3D col corpo → flip edge-on → ripartenza ── */
+  turnHop = 0;
+  if (turning) {
+    const p = (t - turning) / TURN_MS;
+    targetVel = 0;
+    if (p < 0.30) {
+      vel *= 0.85;                                     // frenata di scorrimento prima del pivot
+      rotYdeg = -(p / 0.30) * 9;                       // si "appoggia" fermandosi
+    } else if (p < 0.72) {
+      const q = (p - 0.30) / 0.42;
+      if (q >= 0.5 && dir !== turnNewDir) dir = turnNewDir;   // flip nel punto edge-on
+      rotYdeg = Math.sin(q * Math.PI) * 86;            // pivot visibile
+      turnHop = Math.sin(q * Math.PI) * 9;             // piccolo balzo durante la svolta
+    } else {
+      const q = (p - 0.72) / 0.28;
+      rotYdeg = (1 - q) * 5 * dir;
+    }
+    if (p >= 1) {
+      turning = 0; rotYdeg = 0;
+      if (action === "walk" || action === "zoom")
+        targetVel = (action === "zoom" ? 250 : 62) * dir;
+    }
+  }
+
+  /* ── accelerazione/decelerazione: mai cambi istantanei ── */
+  const accel = Math.abs(targetVel) > 100 ? 540 : 270;
+  if (vel < targetVel) vel = Math.min(targetVel, vel + accel * dt);
+  else if (vel > targetVel) vel = Math.max(targetVel, vel - accel * dt);
+
+  /* la velocità del passo oscilla leggermente: mai meccanica */
+  if (action === "walk" && !turning) {
+    targetVel = dir * (56 + 22 * Math.sin(t / 1700) + 12 * Math.sin(t / 613));
+  }
+
+  X += vel * dt;
+  const lo = 8, hi = innerWidth - 8;
+  if (X < lo) { X = lo; if (!turning && !lifting) startTurn(1); }
+  if (X > hi - 130) { X = hi - 130; if (!turning && !lifting) startTurn(-1); }
+
+  /* caduta con gravità + rimbalzo sul pavimento (barra) */
+  if (falling) {
+    fallV += 2300 * dt;
+    liftY -= fallV * dt;
+    if (liftY <= 0) {
+      liftY = 0; falling = false; fallV = 0;
+      petEl.classList.remove("bounce"); void petEl.offsetWidth;
+      petEl.classList.add("bounce");
+      if (navigator.vibrate) { try { navigator.vibrate(22); } catch (e) {} }
+      reactUntil = t + 1300;
+      say(C().kind === "cat" ? "Oof! 😸" : C().kind === "dog" ? "Uffa! 🐶" : "Oplà! ✨");
+    }
+  }
+  if (lifting) { vel = 0; }
+
+  petEl.style.transform =
+    `translateX(${Math.round(X - 8)}px) translateY(${-Math.round(liftY + turnHop)}px)`;
+
+  const moving = Math.abs(vel) > 4;
+  /* il corpo si inclina in accelerazione — dettaglio da animale vero */
+  const leanTarget = Math.max(-5, Math.min(5, (targetVel - vel) / 90));
+  lean += (leanTarget - lean) * 0.12;
+
+  /* sprite: rabbia > sospeso in mano > reazione > movimento > azioni > idle */
+  if (t < angryUntil) {
+    setSprite(C().angry);
+  } else if (lifting || falling) {
+    setSprite(C().dangle);
+  } else if (turning && rotYdeg > 55) {
+    setSprite(C().rear);          // al culmine del pivot: posa frontale (maschera il flip)
+  } else if (t < reactUntil) {
+    setSprite(C().happy);
+  } else if (moving && t - lastFrame > Math.max(70, Math.min(210, 8600 / Math.max(24, Math.abs(vel))))) {
+    /* passo sincronizzato con la velocità → i piedi NON slittano */
+    frame = (frame + 1) % C().walk.length;
+    setSprite(C().walk[frame]);
+    lastFrame = t;
+  } else if (!moving) {
+    if (action === "jump") setSprite(C().rear);
+    else if (action === "groom") setSprite(C().groom);
+    else if (action === "dance") setSprite(C().happy);
+    else if (action === "sleep" || sleepMode) setSprite(C().sleep);
+    else if (action === "think") setSprite(C().think);
+    else {
+      if (t > blinkAt) {
+        setSprite(C().blink);
+        setTimeout(() => {
+          if (Math.abs(vel) < 4 && action === "idle" && t >= reactUntil) setSprite(C().idle);
+        }, 160);
+        blinkAt = t + 2800 + rng() * 4200;
+      } else if (!petImg.src.endsWith(img(C().blink))) setSprite(C().idle);
+    }
+  }
+
+  /* RESPIRO: il pet respira (più visibile nel cane) + bob della penna */
+  const bx = dir < 0 ? -1 : 1;
+  let extra = "";
+  const rot3d = rotYdeg ? ` perspective(700px) rotateY(${rotYdeg.toFixed(1)}deg)` : "";
+  const leanS = ` rotate(${lean.toFixed(2)}deg)`;
+  if (C().kind === "pen") {
+    extra = ` translateY(${(moving ? Math.sin(t / 210) * 3 : Math.sin(t / 900) * 2).toFixed(2)}px)`;
+    const glow = 1 + 0.012 * Math.sin(t / 800);
+    petImg.style.transform = `scaleX(${bx})${leanS}${rot3d} scale(${glow})` + extra;
+  } else {
+    const rate = (C().kind === "dog" ? (t < pantUntil ? 380 : 760) : 620);
+    const br = 1 + (C().kind === "dog" ? 0.016 : 0.011) * Math.sin(t / rate);
+    petImg.style.transform = `scaleX(${bx})${leanS}${rot3d} scaleY(${br.toFixed(4)})` + extra;
+  }
+
+  /* ansito del cane dopo lo sprint */
+  if (C().kind === "dog" && pantUntil && t > pantUntil - 5000 && t > pantUntil - 4900 && !panting) {
+    panting = true;
+    playSnd("pant", 0.55);
+    say("*pant pant* 🐶");
+    setTimeout(() => panting = false, 5200);
+  }
+
+
+  /* fumetto e indicatore seguono il pet */
+  const b = document.getElementById("bubble");
+  if (b.classList.contains("show")) {
+    b.style.left = Math.min(Math.max(X + 40, 8), innerWidth - 270) + "px";
+    b.style.bottom = 218 + "px";
+  }
+  const p = document.getElementById("purrTag");
+  p.style.left = (X + 46) + "px"; p.style.bottom = 194 + "px";
+
+  if (follow && !sleepMode && !moving && !turning) {
+    const nd = (mouseX > X + 75) ? 1 : -1;
+    if (nd !== dir) startTurn(nd);
+  }
+  requestAnimationFrame(tick);
+}
+let panting = false;
+
+/* ── particelle della reazione (cuori / zampe / scintille) ───────── */
+function particles(kind) {
+  const emo = kind === "cat" ? "❤️" : kind === "dog" ? "🐾" : "✨";
+  for (let i = 0; i < 8; i++) {
+    const s = document.createElement("div");
+    s.className = "ptc";
+    s.textContent = emo;
+    s.style.left = (X + 55 + (Math.random() * 80 - 40)) + "px";
+    s.style.bottom = (150 + Math.random() * 70) + "px";
+    s.style.setProperty("--dx", (Math.random() * 70 - 35) + "px");
+    s.style.setProperty("--dy", (70 + Math.random() * 80) + "px");
+    s.style.animationDelay = (Math.random() * 0.2) + "s";
+    document.body.appendChild(s);
+    setTimeout(() => s.remove(), 1500);
+  }
+}
+
+/* ── RABBIA: scuotimento, troppe coccole o cadute → si arrabbia ──── */
+function particlesAngry() {
+  for (let i = 0; i < 6; i++) {
+    const s = document.createElement("div");
+    s.className = "ptc";
+    s.textContent = "💢";
+    s.style.left = (X + 55 + (Math.random() * 80 - 40)) + "px";
+    s.style.bottom = (175 + Math.random() * 60) + "px";
+    s.style.setProperty("--dx", (Math.random() * 60 - 30) + "px");
+    s.style.setProperty("--dy", (45 + Math.random() * 55) + "px");
+    s.style.animationDelay = (Math.random() * 0.15) + "s";
+    document.body.appendChild(s);
+    setTimeout(() => s.remove(), 1500);
+  }
+}
+
+function makeAngry() {
+  const now = performance.now();
+  if (now < angryUntil) return;
+  angryUntil = now + 3400;
+  reactUntil = 0;
+  stopPurrReal();
+  lifting = false; falling = false; liftY = 0;
+  petEl.classList.remove("lifted");
+  petEl.classList.remove("bounce"); void petEl.offsetWidth;
+  petEl.classList.add("bounce");
+  if (navigator.vibrate) { try { navigator.vibrate([35, 45, 35]); } catch (e) {} }
+  particlesAngry();
+  if (C().kind === "cat") playSnd("hiss", 0.95);        // sibilo vero
+  else if (C().kind === "dog") playSnd("growl", 0.95);  // ringhio vero
+  else playSnd("chime", 0.5);
+  sayLine("angry");
+  const nd = (mouseX > X + 75) ? -1 : 1;   // si volta (svolta vera) e si allontana
+  if (nd !== dir) startTurn(nd);
+  targetVel = 95 * nd;
+  action = "walk";
+  actUntil = now + 3200 + TURN_MS;
+}
+
+/* ── fumetti ─────────────────────────────────────────────────────── */
+let lineBag = {};
+function sayLine(kind) {
+  const lines = C().lines[kind] || ["…"];
+  const used = lineBag[kind] = lineBag[kind] || [];
+  const fresh = lines.filter(l => !used.includes(l));
+  const pick = fresh.length ? fresh : lines;
+  const l = pick[Math.floor(rng() * pick.length)];
+  used.push(l); if (used.length >= lines.length) used.length = 0;
+  say(l);
+}
+function say(text) {
+  const b = document.getElementById("bubble");
+  b.textContent = text;
+  b.classList.add("show");
+  clearTimeout(say._t);
+  say._t = setTimeout(() => b.classList.remove("show"), 3400);
+}
+
+/* ── azioni ──────────────────────────────────────────────────────── */
+function doAct(kind) {
+  hide("menu");
+  const now = performance.now();
+  if (kind === "pet") {
+    /* troppe coccole di fila → si arrabbia (come un animale vero) */
+    tapTimes.push(now);
+    while (tapTimes.length && now - tapTimes[0] > 2600) tapTimes.shift();
+    if (tapTimes.length >= 5) { tapTimes.length = 0; makeAngry(); return; }
+    /* TOCCO = reazione completa: rimbalzo + particelle + versi reali */
+    action = "idle"; targetVel = 0; actUntil = now + 2000;
+    reactUntil = now + 2100;
+    petEl.classList.remove("bounce"); void petEl.offsetWidth;
+    petEl.classList.add("bounce");
+    if (navigator.vibrate) { try { navigator.vibrate(18); } catch (e) {} }
+    particles(C().kind);
+    sayLine("pet");
+    if (C().kind === "cat") {
+      if (playSnd("purr", 0.9)) {          // fusa UNA volta, poi attesa
+        document.getElementById("purrTag").classList.add("show");
+        setTimeout(() => document.getElementById("purrTag").classList.remove("show"), 3400);
+      } else playSnd("meow", 0.8);         // in attesa delle fusa: un miagolio
+    } else if (C().kind === "dog") {
+      if (!playSnd("bark", 0.5)) playSnd("pant", 0.55);   // mai due versi di fila
+    } else {
+      playSnd("chime", 0.85);
+    }
+    api("/api/action", { kind: "pet", pet });
+  } else if (kind === "sound") {
+    reactUntil = now + 1400;
+    sayLine("sound");
+    if (C().kind === "cat") playSnd("meow", 1);
+    else if (C().kind === "dog") playSnd("bark", 1);
+    else playSnd("chime", 1);
+    api("/api/action", { kind: "sound", pet });
+  } else if (kind === "zoom") {
+    startAction("zoom");
+    if (C().kind === "dog") { playSnd("bark", 0.6); pantUntil = now + 5000; }
+  }
+  else if (kind === "jump") {
+    startAction("jump");
+    playSnd(C().kind === "dog" ? "bark" : C().kind === "cat" ? "meow" : "chime", 0.6);
+  }
+  else if (kind === "dance") { startAction("dance"); }
+  else if (kind === "sleep") {
+    sleepMode = !sleepMode;
+    if (!sleepMode) { action = "idle"; actUntil = 0; say("Mi sono svegliato! ☀️"); }
+    else sayLine("sleep");
+  }
+  else if (kind === "ball") {
+    sayLine("ball");
+    startAction("zoom");
+    if (C().kind === "dog") {
+      playSnd("bark", 0.9);
+      setTimeout(() => playSnd("bark", 0.7), 380);
+      pantUntil = now + 5200;
+    }
+    api("/api/action", { kind: "play", pet });
+  }
+  else if (kind === "groom") {
+    startAction("groom");
+    if (C().kind !== "cat") playSnd("chime", 0.5);
+  }
+  else if (kind === "follow") {
+    follow = !follow;
+    say(follow ? "Ti seguo con lo sguardo! 🖱️" : "Va bene, resto dove sono.");
+  }
+}
+
+/* ── menù rapido ─────────────────────────────────────────────────── */
+function openMenuAt() {
+  const m = document.getElementById("menu");
+  m.style.left = Math.min(Math.max(X, 8), innerWidth - 302) + "px";
+  m.style.bottom = "232px";
+  m.style.display = "block";
+  document.getElementById("menuTitle").textContent = `${C().name} — menù rapido`;
+}
+function hide(id) { document.getElementById(id).style.display = "none"; }
+
+/* ── punta-eventi unificati: tap = reazione, premiuto = menù, drag = sposta ── */
+let mouseX = 0;
+addEventListener("mousemove", e => { mouseX = e.clientX; });
+
+const ptr = { down: false, dragged: false, x0: 0, y0: 0, hold: null };
+let lastTapT = 0;
+
+function onDown(e) {
+  if (e.button === 2) return;
+  e.preventDefault();
+  ptr.down = true; ptr.dragged = false;
+  ptr.x0 = e.clientX; ptr.y0 = e.clientY;
+  ptr.lift0 = liftY || 0;
+  ptr.lastSgn = 0;
+  try { petEl.setPointerCapture(e.pointerId); } catch (er) {}
+  clearTimeout(ptr.hold);
+  ptr.hold = setTimeout(() => {
+    if (ptr.down && !ptr.dragged) {
+      ptr.down = false;
+      if (navigator.vibrate) { try { navigator.vibrate(25); } catch (er) {} }
+      openMenuAt();
+    }
+  }, 520);
+}
+function onMove(e) {
+  mouseX = e.clientX;
+  if (!ptr.down) return;
+  const dx = e.clientX - ptr.x0, dy = e.clientY - ptr.y0;
+  if (Math.abs(dx) > 9 || Math.abs(dy) > 9) {
+    ptr.dragged = true;
+    clearTimeout(ptr.hold);
+    X = Math.min(Math.max(e.clientX - 75, 8), innerWidth - 140);
+    /* SOLLEVAMENTO: il pet si alza col dito e penzola */
+    const want = Math.min(Math.max(ptr.lift0 - dy, 0), 235);
+    lifting = want > 6;
+    liftY = want;
+    vel = 0; action = lifting ? "held" : "idle";
+    actUntil = performance.now() + 1200;
+    petEl.classList.toggle("lifted", lifting);
+    /* scuotimento rapido = si arrabbia */
+    const now = performance.now();
+    const sgn = Math.sign(e.clientX - lastDragX || 1);
+    if (ptr.lastSgn && sgn !== ptr.lastSgn && now - lastFlipT < 420) dragFlips++;
+    else if (now - lastFlipT > 600) dragFlips = 0;
+    ptr.lastSgn = sgn; lastFlipT = now;
+    if (dragFlips >= 4) { dragFlips = 0; makeAngry(); }
+    lastDragX = e.clientX;
+  }
+}
+function onUp() {
+  clearTimeout(ptr.hold);
+  if (!ptr.down) return;
+  ptr.down = false;
+  if (ptr.dragged) {
+    if (lifting) {
+      lifting = false;
+      petEl.classList.remove("lifted");
+      if (liftY > 8) { falling = true; fallV = 0; }  // cade e rimbalza
+    }
+    return;
+  }
+  const now = performance.now();
+  const wasDouble = now - lastTapT < 320;
+  lastTapT = now;
+  if (wasDouble) doAct(C().kind === "dog" ? "ball" : "zoom");
+  else doAct("pet");
+}
+petEl.addEventListener("pointerdown", onDown);
+addEventListener("pointermove", onMove);
+addEventListener("pointerup", onUp);
+addEventListener("pointercancel", () => {
+  ptr.down = false; clearTimeout(ptr.hold);
+});
+petEl.addEventListener("contextmenu", e => { e.preventDefault(); openMenuAt(); });
+addEventListener("mousedown", e => {
+  const m = document.getElementById("menu");
+  if (!m.contains(e.target) && !petEl.contains(e.target)) m.style.display = "none";
+});
+
+/* ── api con engine offline di riserva ───────────────────────────── */
+function _sid() {
+  try {
+    let s = localStorage.getItem("penny_sid");
+    if (!s) { s = Math.random().toString(36).slice(2, 12);
+              localStorage.setItem("penny_sid", s); }
+    return s;
+  } catch (e) {
+    window._sidv = window._sidv || Math.random().toString(36).slice(2, 12);
+    return window._sidv;
+  }
+}
+const STATIC_WEB = document.documentElement.dataset.static === "true" ||
+                     location.protocol === "file:";
+const OFF_KEY = "penny_web_profile_v1";
+function freshOff() {
+  return { interests: {}, asked: [], answers: 0,
+           names: { nina: "Nina", buddy: "Buddy", penny: "Penny" } };
+}
+function loadOff() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(OFF_KEY) || "null");
+    if (saved && typeof saved === "object") {
+      const base = freshOff();
+      return { interests: saved.interests || base.interests,
+               asked: Array.isArray(saved.asked) ? saved.asked : [],
+               answers: Number(saved.answers) || 0,
+               names: Object.assign(base.names, saved.names || {}) };
+    }
+  } catch (e) { /* storage non disponibile: la demo funziona lo stesso */ }
+  return freshOff();
+}
+const OFF = loadOff();
+function saveOff() {
+  try { localStorage.setItem(OFF_KEY, JSON.stringify(OFF)); } catch (e) {}
+}
+let OFFLINE = STATIC_WEB;
+
+function offNext() {
+  const pool = OFFLINE_Q.filter(q => !OFF.asked.includes(q.id));
+  const list = pool.length ? pool : OFFLINE_Q;
+  const q = list[Math.floor(Math.random() * list.length)];
+  OFF.asked.push(q.id);
+  if (OFF.asked.length >= OFFLINE_Q.length - 2) OFF.asked.shift();
+  return { qid: q.id, question: q.question, options: q.options };
+}
+
+function offlineApi(path, body) {
+  if (path === "/api/train") {
+    if (body && body.text) {
+      (body.topics || []).forEach(t => OFF.interests[t] = 1);
+      body.text.toLowerCase().split(/[^a-zàèéìòù]+/)
+        .filter(w => w.length > 4).slice(0, 3).forEach(w => OFF.interests[w] = 1);
+      OFF.answers++;
+      saveOff();
+      return { reaction: "Segnato! (modalità offline) 📝",
+               state: { interests: OFF.interests }, next: offNext() };
+    }
+    return offNext();
+  }
+  if (path === "/api/rename") {
+    OFF.names[body.pet] = body.name;
+    saveOff();
+    return { name: body.name, reaction: `Da oggi mi chiamo ${body.name}! 🥰`,
+             state: { interests: OFF.interests } };
+  }
+  if (path === "/api/action") {
+    return { line: "", purr: body.kind === "pet" && body.pet === "nina",
+             state: { interests: OFF.interests } };
+  }
+  if (path === "/api/state") {
+    return { interests: OFF.interests };
+  }
+  return {};
+}
+
+async function api(path, body) {
+  // Su GitHub Pages/file locale non esiste un server: nessuna richiesta.
+  if (STATIC_WEB) return offlineApi(path, body);
+  const sep = path.includes("?") ? "&" : "?";
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 2500);
+    const r = await fetch(path + sep + "sid=" + _sid(), Object.assign(
+      body ? { method: "POST", headers: { "Content-Type": "application/json" },
+               body: JSON.stringify(body) } : {},
+      { signal: ctrl.signal }));
+    clearTimeout(t);
+    if (!r.ok) throw 0;
+    const j = await r.json();
+    if (OFFLINE) { OFFLINE = false; setOfflineTag(false); }
+    return j;
+  } catch (e) {
+    if (!OFFLINE) { OFFLINE = true; setOfflineTag(true); }
+    return offlineApi(path, body);
+  }
+}
+function setOfflineTag(on) {
+  const el = document.getElementById("offTag");
+  if (el) el.style.display = on ? "inline" : "none";
+}
+
+/* ── Addestramento (condiviso col profilo in modalità live) ──────── */
+function drawTrain(d) {
+  window._train = d;
+  document.getElementById("tq").textContent = d.question;
+  const box = document.getElementById("topts");
+  box.innerHTML = "";
+  (d.options || []).forEach(o => {
+    const b = document.createElement("button");
+    b.textContent = o.label;
+    b.onclick = () => trainAnswer(o.label, o.topics);
+    box.appendChild(b);
+  });
+}
+async function trainNext() { drawTrain(await api("/api/train")); }
+async function openTrain() {
+  hide("menu");
+  document.getElementById("trainPanel").style.display = "block";
+  await trainNext();
+  api("/api/state").then(s => renderChips(s.interests));
+}
+async function trainAnswer(text, topics) {
+  const d = await api("/api/train", { qid: (window._train || {}).qid, text, topics: topics || [] });
+  say(d.reaction);
+  playSnd("chime", 0.5);
+  if (d.next) drawTrain(d.next);
+  renderChips(d.state.interests);
+}
+async function trainSend() {
+  const el = document.getElementById("ttext");
+  const t = el.value.trim();
+  if (!t) return;
+  el.value = "";
+  await trainAnswer(t, []);
+}
+function renderChips(interests) {
+  const el = document.getElementById("tchips");
+  const keys = Object.keys(interests || {}).slice(0, 12);
+  el.textContent = keys.length ? "🔎 Interessi appresi: " : "";
+  keys.forEach(k => {
+    const chip = document.createElement("span");
+    chip.className = "chip";
+    chip.textContent = k.replaceAll("_", " ");  // mai HTML da testo utente
+    el.appendChild(chip);
+  });
+}
+
+function resetOffline() {
+  if (!confirm("Dimenticare nomi e risposte salvati in questo browser?")) return;
+  try { localStorage.removeItem(OFF_KEY); } catch (e) {}
+  Object.assign(OFF, freshOff());
+  renderChips({});
+  say("Memoria locale cancellata. Ricominciamo! 🌱");
+}
+
+/* ── rinomina ────────────────────────────────────────────────────── */
+function openRename() {
+  hide("menu");
+  document.getElementById("renamePanel").style.display = "block";
+}
+async function renameGo() {
+  const el = document.getElementById("rname");
+  const name = el.value.trim();
+  if (!name) return;
+  el.value = "";
+  const d = await api("/api/rename", { pet, name });
+  CHARS[pet].name = d.name;
+  hide("renamePanel");
+  say(d.reaction);
+  playSnd("chime", 0.6);
+}
+
+/* ── cambio personaggio ──────────────────────────────────────────── */
+function switchChar(p) {
+  pet = p;
+  document.querySelectorAll(".sw").forEach(b => b.classList.remove("on"));
+  document.getElementById("sw-" + p).classList.add("on");
+  lineBag = {};
+  action = "idle"; vel = 0; targetVel = 0;
+  turning = 0; rotYdeg = 0; actUntil = 0; sleepMode = false;
+  stopPurrReal();
+  say(`Sono ${CHARS[p].name}! ${p === "nina" ? "🐱" : p === "buddy" ? "🐶" : "✨"}`);
+  if (p === "nina") playSnd("meow", 0.9);
+  else if (p === "buddy") playSnd("bark", 0.9);
+  else playSnd("chime", 0.9);
+}
+
+/* ── orologio ────────────────────────────────────────────────────── */
+function clockTick() {
+  const d = new Date();
+  document.getElementById("clock").innerHTML =
+    d.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }) +
+    "<br>" + d.toLocaleDateString("it-IT", { day: "2-digit", month: "short" });
+}
+clockTick(); setInterval(clockTick, 15000);
+
+/* ── avvio ───────────────────────────────────────────────────────── */
+setSprite(C().idle);
+petEl.style.transform = `translateX(${X - 8}px)`;
+requestAnimationFrame(tick);
+if (STATIC_WEB) setOfflineTag(true);
+setTimeout(() => say("Ciao! Sono Nina 🐱 — toccami per le coccole!"), 700);
+setTimeout(trainNext, 1200);
+</script>
+</body>
+</html>
