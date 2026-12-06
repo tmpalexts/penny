@@ -8,6 +8,7 @@ import json
 import shutil
 import sys
 import threading
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -249,6 +250,60 @@ class FakeBrokenClient(FakeOnlineClient):
 
 
 class ChatEngineTests(unittest.TestCase):
+    def test_reset_non_blocca_la_gui_e_ignora_la_risposta_vecchia(self):
+        class BlockingClient(FakeOnlineClient):
+            def __init__(self, model):
+                super().__init__(model)
+                self.started = threading.Event()
+                self.release = threading.Event()
+
+            def stream(self, text, *, timeout=90.0, cancel_event=None, on_status=None):
+                self.started.set()
+                self.release.wait(3)
+                yield {"message": "risposta vecchia"}
+
+        engine = ChatEngine()
+        client = BlockingClient(engine.model)
+        engine._client = client
+        replies = []
+        tokens = []
+        states = []
+        engine.ask_background(
+            "prima", replies.append, on_token=tokens.append, on_status=states.append
+        )
+        self.assertTrue(client.started.wait(1))
+        started = time.monotonic()
+        engine.reset()
+        elapsed = time.monotonic() - started
+        self.assertLess(elapsed, 0.4)
+        self.assertIsNone(engine._client)
+        client.release.set()
+        deadline = time.monotonic() + 2
+        while time.monotonic() < deadline:
+            with engine._cancel_guard:
+                if engine._active_cancel is None:
+                    break
+            time.sleep(0.01)
+        self.assertEqual(replies, [])
+        self.assertEqual(tokens, [])
+        self.assertEqual(states, [])
+
+    def test_reset_senza_richiesta_resetta_il_client(self):
+        class ResettableClient(FakeOnlineClient):
+            def __init__(self, model):
+                super().__init__(model)
+                self.reset_called = False
+
+            def reset(self):
+                self.reset_called = True
+
+        engine = ChatEngine()
+        client = ResettableClient(engine.model)
+        engine._client = client
+        engine.reset()
+        self.assertTrue(client.reset_called)
+        self.assertIs(engine._client, client)
+
     def test_contesto_identico_non_azzera_la_conversazione(self):
         engine = ChatEngine()
         marker = object()

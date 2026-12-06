@@ -457,8 +457,7 @@ class Profile:
         now = time.time() if now is None else now
         return now >= self.data.get("next_question_at", 0)
 
-    def next_question(self, context: str = ""):
-        """Prossima domanda MAI fatta. Contesto = momento della giornata."""
+    def _pick_question(self, context: str = ""):
         asked = set(self.data["user"]["questions_asked"])
         pool = [q for q in QUESTIONS if q[0] not in asked]
         if not pool:
@@ -469,8 +468,38 @@ class Profile:
         pick = random.choice(pref or pool)
         return pick[0], pick[1]
 
+    def prepare_question(self, context: str = "", gap_hint: float | None = None):
+        """Prepara una domanda annunciabile senza marcarla come già vista.
+
+        Il cervello può così dire «ne ho una pronta» e il menù mostrare
+        esattamente quella, anche dopo un riavvio.
+        """
+        asked = set(self.data["user"]["questions_asked"])
+        ready = self.data.get("ready_question")
+        if not isinstance(ready, dict) or ready.get("q") in asked:
+            qid, text = self._pick_question(context)
+            ready = {"q": qid, "text": text}
+            self.data["ready_question"] = ready
+        if gap_hint is not None:
+            self.data["next_question_at"] = time.time() + gap_hint
+        self.save()
+        return ready["q"], ready["text"]
+
+    def next_question(self, context: str = ""):
+        """Prossima domanda non ancora mostrata; usa prima quella annunciata."""
+        ready = self.data.get("ready_question")
+        asked = set(self.data["user"]["questions_asked"])
+        self.data["ready_question"] = None
+        if isinstance(ready, dict) and ready.get("q") not in asked:
+            self.save()
+            return ready["q"], ready["text"]
+        return self._pick_question(context)
+
     def record_question(self, q_id: str, gap_hint: float | None = None):
         self.data["user"]["questions_asked"].append(q_id)
+        ready = self.data.get("ready_question")
+        if isinstance(ready, dict) and ready.get("q") == q_id:
+            self.data["ready_question"] = None
         # la prossima domanda arriva "più tardi": mai subito, mai uguale
         base = gap_hint if gap_hint else random.uniform(60 * 12, 60 * 35)
         self.data["next_question_at"] = time.time() + base

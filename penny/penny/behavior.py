@@ -16,6 +16,7 @@ from PySide6.QtGui import QCursor
 from . import tips
 from .characters.base import Mood
 from .curiosity import ANNOUNCE, THINKING
+from .geometry import pet_travel_bounds, prop_target_x
 from .rhythm import BehaviorRhythm
 
 NIGHT_START = 22  # ore 22:00 → 7:00: pisolone notturno
@@ -103,6 +104,11 @@ class PetBrain(QObject):
         if self.win._drag_pos is not None or self._turning:
             return
 
+        # Un gioco avviato dalla persona ha priorità: non sovrapporre una
+        # passeggiata autonoma a quella verso palla o biscotto.
+        if getattr(self, "_chase", None) is not None or getattr(self, "_feed", None) is not None:
+            return
+
         # notte → si addormenta
         if self.is_night_now():
             self.sleep(night=True)
@@ -130,7 +136,7 @@ class PetBrain(QObject):
         # l'utente risponde CLICCANDO nel menù, senza sleep.
         prof = self.win.world.profile
         if prof.question_due():
-            prof.record_question(prof.next_question("menu")[0], gap_hint=45 * 60)
+            prof.prepare_question("menu", gap_hint=45 * 60)
             self.win.say(
                 "Ho una domanda pronta per te nel menù Addestramento! 🎓",
                 mood=Mood.HAPPY,
@@ -212,10 +218,13 @@ class PetBrain(QObject):
                 hop = QTimer(self)
                 hop.timeout.connect(self.win.pet.landing_bounce)
                 hop.start(430)
-            # la finestra è cresciuta (profilo): rientra nello schermo
+            # la finestra è cresciuta (profilo): rientra nello schermo.
+            # Usa gli stessi limiti di `prop_target_x()`: un pixel di
+            # differenza bastava a rendere un biscotto "irraggiungibile".
             screen = self.win.screen().availableGeometry()
             t = QPoint(target)
-            t.setX(max(screen.left() + 4, min(t.x(), screen.right() - self.win.width() - 4)))
+            low, high = pet_travel_bounds(screen.left(), screen.right(), self.win.width())
+            t.setX(max(low, min(t.x(), high)))
             t.setY(max(screen.top() + 4, min(t.y(), self.win.floor_y())))  # pavimento
 
             def finish():
@@ -300,10 +309,30 @@ class PetBrain(QObject):
             self._chase = self._feed = None
             self._prop_timer.stop()
             return
-        target = QPoint(prop.x() - self.win.width() // 2, self.win.floor_y())
-        if abs(target.x() - self.win.x()) > 70:
-            self.walk_to(target)
+        screen = self.win.screen().availableGeometry() if self.win.screen() else None
+        if screen is None:
+            self._chase = self._feed = None
+            self._prop_timer.stop()
             return
+
+        pet_center = self.win.x() + self.win.width() / 2
+        prop_center = prop.x() + prop.width() / 2
+        if abs(prop_center - pet_center) > 70:
+            target_x = prop_target_x(prop.x(), self.win.width(), screen.left(), screen.right())
+            # L'animazione già avviata non va ricreata a ogni tick: prima si
+            # conclude il passo, poi si corregge la rotta.
+            if self._turning or self.win.pet._walking:
+                return
+            if abs(target_x - self.win.x()) <= 4:
+                # Oggetto irraggiungibile (per esempio una palla uscita dal
+                # monitor): il pet non deve restare in camminata per sempre.
+                self._chase = self._feed = None
+                self._prop_timer.stop()
+                self.win.pet.set_walking(False)
+                return
+            self.walk_to(QPoint(target_x, self.win.floor_y()))
+            return
+
         # raggiunto!
         if getattr(self, "_feed", None) is prop:
             prop.eaten = True

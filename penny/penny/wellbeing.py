@@ -173,6 +173,11 @@ class WellbeingPanel(QWidget):
         self.family_box.blockSignals(False)
         self._home()  # niente campi liberi rimasti aperti da prima
 
+    def sync_reminders(self, enabled: bool):
+        self.reminders_box.blockSignals(True)
+        self.reminders_box.setChecked(bool(enabled))
+        self.reminders_box.blockSignals(False)
+
     def _set_family(self, enabled: bool):
         self._family = bool(enabled)
         self.family_changed.emit(self._family)

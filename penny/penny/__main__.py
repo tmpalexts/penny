@@ -54,7 +54,7 @@ def main():
 
     from .app import run
 
-    sys.exit(run([sys.argv[0]]))
+    sys.exit(run([sys.argv[0]], initial_action="reset" if args.reset_pos else "show"))
 
 
 if __name__ == "__main__":

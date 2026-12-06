@@ -238,6 +238,7 @@ class ChatPanel(QWidget):
             if widget is not None:
                 widget.deleteLater()
         self._input.clear()
+        self.set_busy(False)
 
     def add_message(self, text: str, mine: bool):
         self._clear_thinking()

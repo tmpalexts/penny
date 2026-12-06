@@ -29,6 +29,7 @@ from .chatpanel import ChatPanel
 from .curiosity import CuriosityFinder
 from .duckai import DEFAULT_MODEL, MODELS
 from .engine import ChatEngine
+from .geometry import default_pet_x, reachable_prop_x
 from .quickmenu import QuickMenu
 from .wellbeing import WellbeingPanel
 
@@ -382,7 +383,7 @@ class PetWindow(QWidget):
     def _pos_key(self) -> str:
         return f"pos/{self.character_key}"
 
-    def load_position(self, index: int = 0):
+    def load_position(self, index: int = 0, total: int = 3):
         pos = self.settings.value(self._pos_key())
         if pos is not None:
             self.move(pos)
@@ -393,8 +394,16 @@ class PetWindow(QWidget):
             self.move(x, self.floor_y())  # sempre sulla barra!
             return
         screen = QApplication.primaryScreen().availableGeometry()
-        # default: angolo in basso a destra, appoggiato alla barra inferiore
-        self.move(screen.right() - self.width() - 28 - index * (self.width() + 18), self.floor_y())
+        # default: fila in basso a destra; su schermi stretti si riduce
+        # soltanto lo spazio fra i personaggi, mai la loro visibilità.
+        x = default_pet_x(
+            screen.left(),
+            screen.right(),
+            self.width(),
+            index,
+            total,
+        )
+        self.move(x, self.floor_y())
 
     def save_position(self):
         self.settings.setValue(self._pos_key(), self.pos())
@@ -1093,6 +1102,10 @@ class PetWindow(QWidget):
             sleep_action.triggered.connect(self.brain.sleep)
             menu.addAction(sleep_action)
 
+        show_all_action = QAction("👀 Mostra tutti", menu)
+        show_all_action.triggered.connect(self.world.show_all)
+        menu.addAction(show_all_action)
+
         hide_action = QAction("🙈 Nascondimi", menu)
         hide_action.triggered.connect(self.hide)
         menu.addAction(hide_action)
@@ -1212,7 +1225,16 @@ class World(QObject):
             except Exception:
                 pass
         ground = win.floor_y() + win.height()
-        cookie = Prop(self, "cookie", win.x() + random.randint(140, 300), ground - 30)
+        screen = (win.screen() or QApplication.primaryScreen()).availableGeometry()
+        desired_x = win.x() + random.randint(140, 300)
+        x = reachable_prop_x(
+            desired_x,
+            30,
+            win.width(),
+            screen.left(),
+            screen.right(),
+        )
+        cookie = Prop(self, "cookie", x, ground - 30)
         cookie.show()
         self._cookie = cookie
         win.say("Mmmh, un biscotto! 🍪", mood=Mood.HAPPY, instant=True)
@@ -1281,7 +1303,7 @@ class World(QObject):
         order = [primary] + [k for k in CHARACTERS if k != primary]
         for i, key in enumerate(order):
             win = PetWindow(self, self.settings, key)
-            win.load_position(index=i)
+            win.load_position(index=i, total=len(order))
             self.wins.append(win)
             self.brains.append(win.brain)
         for win in self.wins:
@@ -1289,6 +1311,47 @@ class World(QObject):
         main = self.wins[0]
         QTimer.singleShot(500, lambda: main.say(main.info["hello"], mood=Mood.HAPPY))
         return main
+
+    def show_all(self):
+        """Recupera tutti i personaggi, anche dopo «Nascondimi»."""
+        for win in self.wins:
+            win.show()
+            win.clamp_to_floor(use_cursor=False)
+            win.raise_()
+
+    def attach_single_instance(self, server):
+        """Riceve i comandi delle successive invocazioni del launcher."""
+        if server is None:
+            return
+        self._single_instance_server = server
+        server.newConnection.connect(self._single_instance_connection)
+
+    def _single_instance_connection(self):
+        server = getattr(self, "_single_instance_server", None)
+        if server is None:
+            return
+        while server.hasPendingConnections():
+            conn = server.nextPendingConnection()
+            conn.readyRead.connect(lambda c=conn: self._single_instance_command(c))
+            conn.disconnected.connect(conn.deleteLater)
+
+    def _single_instance_command(self, conn):
+        data = bytes(conn.readAll()).decode("utf-8", "replace")
+        if "reset" in data:
+            self.reset_positions_and_show()
+        else:
+            self.show_all()
+        conn.disconnectFromServer()
+
+    def reset_positions_and_show(self):
+        """Ripristina la fila iniziale su tutti i monitor disponibili."""
+        for key in tuple(CHARACTERS) + ("felix",):
+            self.settings.remove(f"pos/{key}")
+        for index, win in enumerate(self.wins):
+            win.load_position(index=index, total=len(self.wins))
+            win.show()
+            win.raise_()
+        self.settings.sync()
 
     def _for_each(self, fn):
         for w in self.wins:
@@ -1444,12 +1507,35 @@ class World(QObject):
         self._wellbeing_panel.activateWindow()
 
     def _after_data_erased(self):
-        self.set_family_mode(False, announce=False)
-        self.toggle_gentle_reminders(False, announce=False)
-        # Toglie subito anche nome, conversazione e contesto in memoria.
+        # Ferma subito eventuali risposte in volo e azzera lo stato runtime.
         self.engine.reset()
+        self._proactive.stop()
+        self._gentle_timer.stop()
+        self.family_mode = False
+        self.engine.family_mode = False
+        self.curiosity_enabled = True
+        self.engine.set_model(DEFAULT_MODEL)
+        self.curiosity.set_model(DEFAULT_MODEL)
+        self.chat.select_model(DEFAULT_MODEL)
+        self.hover_audio.set_enabled(True)
+        set_motion_reduced(False)
+        # Toglie subito anche nome, conversazione e contesto in memoria.
         self.engine.set_profile_extra("")
         self.chat.clear_history()
+        if self._wellbeing_panel is not None:
+            self._wellbeing_panel.sync_family(False)
+            self._wellbeing_panel.sync_reminders(False)
+        for item in self.wins:
+            item.follow_cursor = True
+            item._fall = None
+            if getattr(item, "_fall_timer", None) is not None:
+                item._fall_timer.stop()
+            item.brain.on_user_interaction()
+        self.reset_positions_and_show()
+        # QSettings non deve conservare posizione, modello o preferenze:
+        # il pulsante promette la cancellazione di tutti i dati locali.
+        self.settings.clear()
+        self.settings.sync()
         win = self._speaker or (self.wins[0] if self.wins else None)
         if win is not None:
             info = win.info
@@ -1457,8 +1543,7 @@ class World(QObject):
             self.engine.set_persona(info["voice"], name, info["emoji"])
             if self.chat.isVisible():
                 self.chat.set_persona(name, info["emoji"])
-        for win in self.wins:
-            win.brain.on_user_interaction()
+                self.chat.set_status(f"duck.ai · {self.engine.model}")
 
     def set_family_mode(self, enabled: bool, announce: bool = True):
         self.family_mode = bool(enabled)
@@ -1553,6 +1638,8 @@ class World(QObject):
         self.chat.finish_stream()
         self._stream_started = False
         self.chat.set_retry_available(False)
+        self.bridge.busy.emit(False)
+        self.chat.set_status("nuova conversazione")
         self.chat.add_message("— nuova conversazione —", mine=False)
         win = self._speaker or self.wins[0]
         win.say("Nuova conversazione! Ripartiamo da zero.", instant=True)
@@ -1623,7 +1710,7 @@ def _tray_icon() -> QIcon:
     return QIcon(pix)
 
 
-def run(argv=None):
+def run(argv=None, *, initial_action: str = "show"):
     argv = argv if argv is not None else sys.argv
     # La QApplication va creata UNA SOLA VOLTA: se __main__.py (o un altro
     # chiamante) ne ha già creata una, la riutilizziamo — niente crash da
@@ -1635,12 +1722,28 @@ def run(argv=None):
     app.setOrganizationName("Penny")
     app.setQuitOnLastWindowClosed(False)
 
+    from .single_instance import SingleInstance
+
+    single = SingleInstance()
+    if not single.try_start():
+        if not single.notify_existing(initial_action):
+            from PySide6.QtWidgets import QMessageBox
+
+            QMessageBox.warning(
+                None,
+                "Penny & Friends",
+                "Penny risulta già in esecuzione ma non risponde.\n"
+                "Chiudi l'altra istanza e riprova.",
+            )
+        return 0
+
     settings = QSettings()
     primary = settings.value("character", DEFAULT_CHARACTER, type=str)
     if primary not in CHARACTERS:
         primary = DEFAULT_CHARACTER
 
     world = World(settings, argv)
+    world.attach_single_instance(single.server)
     world.build(primary)
 
     if QSystemTrayIcon.isSystemTrayAvailable():
@@ -1654,6 +1757,10 @@ def run(argv=None):
         tip_act.triggered.connect(lambda: world.wins[0].say(tips.random_tip(), instant=True))
         menu.addAction(tip_act)
         menu.addSeparator()
+        show_act = QAction("👀 Mostra tutti", menu)
+        show_act.triggered.connect(world.show_all)
+        menu.addAction(show_act)
+        menu.addSeparator()
         wake_act = QAction("⏰ Sveglia tutti", menu)
         wake_act.triggered.connect(world.wake_all)
         menu.addAction(wake_act)
@@ -1666,10 +1773,14 @@ def run(argv=None):
         menu.addAction(quit_act)
         tray.setContextMenu(menu)
         tray.activated.connect(
-            lambda reason: world.open_chat(world.wins[0])
-            if reason == QSystemTrayIcon.ActivationReason.Trigger
-            else None
+            lambda reason: (
+                world.open_chat(world.wins[0])
+                if reason == QSystemTrayIcon.ActivationReason.Trigger
+                else None
+            )
         )
         tray.show()
 
-    return app.exec()
+    result = app.exec()
+    single.unlock()
+    return result
