@@ -10,6 +10,8 @@ cfgv==3.5.0
     # via pre-commit
 distlib==0.4.4
     # via virtualenv
+exceptiongroup==1.3.2
+    # via penny-and-friends (pyproject.toml)
 filelock==4.3.3
     # via
     #   python-discovery
@@ -68,6 +70,10 @@ six==1.17.0
     # via html5lib
 tomli==2.5.0
     # via penny-and-friends (pyproject.toml)
+typing-extensions==4.16.0
+    # via
+    #   exceptiongroup
+    #   penny-and-friends (pyproject.toml)
 virtualenv==21.16.0
     # via pre-commit
 webencodings==0.6.1

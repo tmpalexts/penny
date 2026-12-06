@@ -9,3 +9,6 @@ ruff>=0.6
 # build usa tomli su Python 3.10: va incluso nel lock anche se generato
 # con una versione più recente, perché la CI installa con --require-hashes.
 tomli>=1.1.0
+# Dipendenze condizionali di pytest/exceptiongroup su Python 3.10.
+exceptiongroup>=1
+typing-extensions>=4.6
