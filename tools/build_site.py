@@ -37,12 +37,27 @@ DATA_URI = re.compile(r"data:([^;\"')]+);base64,([^\"')]+)")
 
 
 def optimize_image(src: Path, dest: Path, enabled: bool) -> Path:
-    """PNG/JPEG -> WebP; se convert manca, copia il formato originale."""
+    """Converte in WebP senza perdere i colori delle tavole pixel-art.
+
+    Il WebP lossy creava aloni e cambiava le tinte piatte degli sprite: per
+    questi asset la fedeltà visiva conta più della massima compressione.
+    """
     dest.parent.mkdir(parents=True, exist_ok=True)
     if enabled and shutil.which("convert"):
+        command = ["convert", str(src), "-strip"]
+        if dest.suffix.lower() == ".webp":
+            command += [
+                "-define",
+                "webp:lossless=true",
+                "-quality",
+                "100",
+            ]
+        else:
+            command += ["-quality", "82"]
+        command.append(str(dest))
         try:
             subprocess.run(
-                ["convert", str(src), "-strip", "-quality", "82", str(dest)],
+                command,
                 check=True,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
