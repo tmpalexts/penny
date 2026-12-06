@@ -128,7 +128,9 @@ class DesktopQtTests(unittest.TestCase):
         world.give_cookie(win)
         prop = world._cookie
         self.assertLessEqual(prop.x() + prop.width(), win.screen().availableGeometry().right() + 1)
-        deadline = time.monotonic() + 5
+        # Il renderer software offscreen può impiegare più di 5 secondi per
+        # completare il percorso: il limite copre anche le macchine lente.
+        deadline = time.monotonic() + 12
         while time.monotonic() < deadline and (not prop.eaten or win.pet._walking):
             self._pump(0.1)
         self.assertTrue(prop.eaten)
