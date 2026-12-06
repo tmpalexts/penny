@@ -180,8 +180,8 @@ def build_motion(optimize: bool) -> None:
         count=1,
         flags=re.S,
     )
-    # Materiali procedurali dei peluche: il renderer non incorpora tavole
-    # ritagliate né pelli 2D. Ogni stato usa la stessa mesh volumetrica.
+    # Pelli originali dei peluche applicate alle mesh volumetriche: il
+    # renderer non incorpora tavole ritagliate né pelli 2D per singolo osso.
     texture_dir = OUT / "assets" / "textures"
     texture_dir.mkdir(parents=True, exist_ok=True)
     models_dir = ASSET_SRC / "models3d"
@@ -349,6 +349,15 @@ def main() -> int:
 
     cname = OUT / "CNAME"
     saved_cname = cname.read_text(encoding="utf-8") if cname.exists() else None
+    # Ritratti e scene sono generati dal motore 3D e versionati: in CI o in
+    # un ambiente senza Qt/NumPy restano quelli già verificati, invece di
+    # far fallire l'intera build statica o tornare alle vecchie tavole.
+    media_dir = OUT / "assets" / "portraits"
+    saved_media = (
+        {path.name: path.read_bytes() for path in media_dir.glob("*") if path.is_file()}
+        if media_dir.is_dir()
+        else {}
+    )
     # Documentazione di release e note manuali vivono accanto al sito
     # generato: non vanno cancellate a ogni rebuild.
     saved_markdown = (
@@ -368,10 +377,18 @@ def main() -> int:
     build_motion(not args.no_optimize)
     build_pocket(not args.no_optimize)
     # Ritratti, hero e schermate sono nuove rese dei modelli 3D, non le
-    # vecchie tavole incorporate nella demo tascabile.
-    from build_media import main as build_media
-
-    build_media()
+    # vecchie tavole incorporate nella demo tascabile. Se gli strumenti di
+    # rendering non sono installati, conserviamo i media 3D già presenti.
+    try:
+        from build_media import main as build_media
+    except (ImportError, OSError) as error:
+        print(f"⚠ Rendering 3D non disponibile ({error}); uso i media già generati.")
+        if saved_media:
+            media_dir.mkdir(parents=True, exist_ok=True)
+            for name, content in saved_media.items():
+                (media_dir / name).write_bytes(content)
+    else:
+        build_media()
 
     # La pagina 404 riporta alla demo senza dipendere da percorsi assoluti.
     (OUT / "404.html").write_text(

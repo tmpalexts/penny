@@ -774,6 +774,8 @@ class PetWindow(QWidget):
         if self.brain.sleeping:
             action = "sleep"
         moving = bool(getattr(self.pet, "_walking", False))
+        walk_phase = int(getattr(self.pet, "_walk_phase", 0.0)) % 4
+        walk_frame = self.pet.WALK_CYCLE[walk_phase]
         cur = QCursor.pos()
         center = self.frameGeometry().center()
         gaze = max(-1.0, min(1.0, (cur.x() - center.x()) / 260.0))
@@ -789,6 +791,7 @@ class PetWindow(QWidget):
             "yaw": -0.25 if getattr(self.pet, "_facing", 1) >= 0 else math.pi + 0.25,
             "gaze": gaze,
             "moving": moving and not self.brain.sleeping,
+            "walk_frame": walk_frame,
             "speed": self._rig3d_speed,
             "lifting": carrying,
             "falling": falling,

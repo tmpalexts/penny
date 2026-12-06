@@ -16,12 +16,59 @@ from typing import Dict, Optional, Sequence, Tuple
 
 import numpy as np
 from PySide6.QtCore import QPointF, Qt
-from PySide6.QtGui import QColor, QImage, QPainter, QPolygonF
+from PySide6.QtGui import QBrush, QColor, QImage, QPainter, QPolygonF, QTransform
 
 from .rig3d_core import Model3D, look_at
 
 ASSET_DIR = Path(__file__).resolve().parent / "characters" / "assets" / "models3d"
 _BIND_CACHE: Dict[str, Dict[str, np.ndarray]] = {}
+WALK_CYCLE = ("walk1", "walk2", "walk3", "walk2")
+# Queste mesh sono già modellate sulla posa originale: lo scheletro conserva
+# il movimento globale, ma non deve distorcere di nuovo il disegno.
+STATIC_STATE_MESHES = {
+    "happy",
+    "sad",
+    "thinking",
+    "sleep",
+    "walk1",
+    "walk2",
+    "walk3",
+    "groom",
+    "rear",
+    "play",
+    "doodle",
+}
+
+
+def state_asset_for(who: str, state: dict) -> str:
+    """Sceglie la mesh originale coerente con azione, umore e passo."""
+    if state.get("lifting") or state.get("falling"):
+        return "dangle"
+    if state.get("angry"):
+        return "angry"
+    action = str(state.get("action") or "idle")
+    if state.get("sleeping") or action == "sleep":
+        return "sleep"
+    if action in ("think", "thinking"):
+        return "thinking"
+    if action in ("jump", "rear") or state.get("turning"):
+        return "rear"
+    if action == "groom":
+        return "groom"
+    if action == "play":
+        return "doodle" if who == "penny" else "play"
+    if action == "dance":
+        return "doodle" if who == "penny" else "happy"
+    if state.get("happy") or state.get("reacting") or action == "happy":
+        return "happy"
+    if state.get("sad") or action == "sad":
+        return "sad"
+    if state.get("moving") or action in ("walk", "run", "follow", "zoom"):
+        frame = state.get("walk_frame")
+        if frame is None:
+            frame = int(float(state.get("time", 0.0)) / 180.0)
+        return WALK_CYCLE[int(frame) % len(WALK_CYCLE)]
+    return "base"
 
 
 def _mat4(values: Sequence[float]) -> np.ndarray:
@@ -92,33 +139,66 @@ class PlushMesh:
         self.bone_weights = bytes_(count * 4).reshape((-1, 4)).astype(np.float64) / 255.0
         front = shorts(int(self.header["front_triangles"]) * 3)
         back = shorts(int(self.header["back_triangles"]) * 3)
-        self.faces = np.concatenate((front, back)).reshape((-1, 3)).astype(np.int32)
+        self.front_faces = front.reshape((-1, 3)).astype(np.int32)
+        self.back_faces = back.reshape((-1, 3)).astype(np.int32)
+        self.faces = np.concatenate((self.front_faces, self.back_faces)).astype(np.int32)
+        self.face_texture = np.concatenate(
+            (
+                np.zeros(len(self.front_faces), dtype=np.int8),
+                np.ones(len(self.back_faces), dtype=np.int8),
+            )
+        )
         self.bind_inverse = _bind_inverse(
             self.header["who"], dict(self.header.get("reference") or {})
         )
-        if self.header.get("vertex_colors"):
+        self.has_vertex_colors = bool(self.header.get("vertex_colors"))
+        if self.has_vertex_colors:
             self.colors = floats(count * 3).reshape((-1, 3))
         else:
-            palette_path = self.path.with_name(self.header["front_texture"] + ".png")
-            image = QImage(str(palette_path)).convertToFormat(QImage.Format.Format_RGB32)
-            if image.isNull():
-                palette = np.full((256, 3), 0.65, dtype=np.float64)
-            else:
-                palette = np.array(
-                    [
-                        [
-                            image.pixelColor(i, 0).redF(),
-                            image.pixelColor(i, 0).greenF(),
-                            image.pixelColor(i, 0).blueF(),
-                        ]
-                        for i in range(image.width())
-                    ],
-                    dtype=np.float64,
-                )
-            indices = np.clip((self.uvs[:, 0] * len(palette)).astype(np.int32), 0, len(palette) - 1)
-            self.colors = palette[indices]
+            self.colors = None
+        self.front_texture_name = str(self.header.get("front_texture") or "")
+        self.back_texture_name = str(self.header.get("back_texture") or "")
+        self.blink_texture_name = str(self.header.get("blink_texture") or "")
+        self.state = str(self.header.get("state") or "base")
+        self._textures: Dict[str, Optional[QImage]] = {}
         self.who = self.header["who"]
-        self.kind = "continuous_plush_mesh"
+        self.kind = str(self.header.get("kind") or "continuous_plush_mesh")
+
+    def texture(self, name: str) -> Optional[QImage]:
+        """Pelle originale associata alla mesh (fronte, retro o blink)."""
+        if not name:
+            return None
+        if name not in self._textures:
+            path = self.path.with_name(name + ".png")
+            if not path.exists():
+                path = self.path.parent.parent / (name + ".png")
+            image = QImage(str(path))
+            if image.isNull():
+                self._textures[name] = None
+            else:
+                self._textures[name] = image.convertToFormat(
+                    QImage.Format.Format_ARGB32_Premultiplied
+                )
+        return self._textures[name]
+
+    def blink_active(self, state: dict) -> bool:
+        if self.state != "base" or not self.blink_texture_name:
+            return False
+        t = float(state.get("time", 0.0)) / 1000.0
+        offset = 0.7 if self.who == "penny" else (0.3 if self.who == "nina" else 1.8)
+        q = (t + offset) % 4.7
+        blink = 1.0 if q < 4.38 or q > 4.60 else max(0.08, abs((q - 4.49) / 0.11))
+        return bool(
+            state.get("sleeping")
+            or state.get("action") == "sleep"
+            or (not state.get("reduced") and blink < 0.985)
+        )
+
+    def textures_for(self, state: dict) -> Tuple[Optional[QImage], Optional[QImage]]:
+        front_name = self.front_texture_name
+        if self.blink_active(state):
+            front_name = self.blink_texture_name
+        return self.texture(front_name), self.texture(self.back_texture_name)
 
     def skin(self, model: Model3D) -> Tuple[np.ndarray, np.ndarray]:
         worlds = _world_matrices(model)
@@ -156,6 +236,7 @@ class PlushRenderer:
     def __init__(self, who: str):
         self.who = who
         self._cache: Dict[str, Optional[PlushMesh]] = {}
+        self._pose_models: Dict[str, Model3D] = {}
         self._mesh_for_state("base")
 
     def _mesh_for_state(self, state: str) -> Optional[PlushMesh]:
@@ -168,19 +249,35 @@ class PlushRenderer:
         return self._cache[state]
 
     def mesh_for(self, state: dict) -> Optional[PlushMesh]:
-        if state.get("lifting") or state.get("falling"):
-            name = "dangle"
-        elif state.get("angry"):
-            name = "angry"
-        else:
-            name = "base"
+        name = state_asset_for(self.who, state)
         return self._mesh_for_state(name) or self._mesh_for_state("base")
+
+    def _model_for_mesh(self, mesh: PlushMesh, model: Model3D) -> Model3D:
+        """Blocca le pose statiche sulla tavola che le ha generate.
+
+        Conserva soltanto posizione e orientamento globali del pet: il
+        movimento sulla scrivania, il bob e il trascinamento restano vivi,
+        mentre occhi, zampe e silhouette non vengono deformati lontano dal
+        disegno originale. Riposo, rabbia e penzolamento restano dinamici.
+        """
+        if mesh.state not in STATIC_STATE_MESHES:
+            return model
+        canonical = self._pose_models.get(mesh.state)
+        if canonical is None:
+            canonical = Model3D.load(self.who)
+            self._pose_models[mesh.state] = canonical
+        canonical.apply(dict(mesh.header.get("reference") or {}))
+        canonical.root.p = list(model.root.p)
+        canonical.root.r = list(model.root.r)
+        return canonical
 
     @staticmethod
     def _project(points: np.ndarray, view: np.ndarray, focal: float, w: int, h: int):
         camera = points @ view[:3, :3].T + view[:3, 3]
         depth = np.maximum(0.08, -camera[:, 2])
-        x = w * 0.5 + focal * camera[:, 0] / depth
+        # Le tavole originali guardano verso destra; l'asse orizzontale
+        # della camera va quindi letto nello stesso verso del disegno.
+        x = w * 0.5 - focal * camera[:, 0] / depth
         y = h * 0.5 - focal * camera[:, 1] / depth
         return np.column_stack((x, y)), camera
 
@@ -204,7 +301,9 @@ class PlushRenderer:
         )
         big.fill(Qt.GlobalColor.transparent)
         mesh_painter = QPainter(big)
-        ok = self._paint_mesh(mesh_painter, model, w * oversample, h * oversample, state)
+        mesh_state = dict(state)
+        mesh_state["_oversample"] = oversample
+        ok = self._paint_mesh(mesh_painter, model, w * oversample, h * oversample, mesh_state)
         mesh_painter.end()
         if not ok:
             return False
@@ -225,23 +324,38 @@ class PlushRenderer:
         mesh = self.mesh_for(state)
         if mesh is None:
             return False
-        positions, normals = mesh.skin(model)
+        positions, normals = mesh.skin(self._model_for_mesh(mesh, model))
         if not len(positions) or not len(mesh.faces):
             return False
 
         if state.get("camera_yaw") is not None:
             yaw = float(state.get("camera_yaw", 0.0))
-            eye = (math.sin(yaw) * 7.0, 2.5, math.cos(yaw) * 7.0)
+            eye = (math.sin(yaw) * 6.4, 2.5, math.cos(yaw) * 6.4)
         elif state.get("moving"):
             eye = (0.25, 2.45, 7.0)
         else:
             # Tre quarti frontale: si leggono entrambi gli occhi e il volume
             # del muso; durante la corsa la camera passa al profilo.
-            eye = (6.4, 2.55, 2.0)
+            eye = (6.4, 2.50, 0.0)
         target = (0.12, 1.25, 0.0)
         view = _mat4(look_at(eye, target))
         focal = (h * 0.5) / math.tan(math.radians(32) * 0.5)
         projected, camera = self._project(positions, view, focal, w, h)
+        # Le tavole originali sono disegni frontali, non fotografie con
+        # prospettiva: in esportazione una proiezione ortografica mantiene
+        # proporzioni e alpha fedeli. Il volume resta 3D e le superfici
+        # laterali/posteriori continuano a essere rasterizzate; nel browser
+        # e nell'app la camera prospettica resta attiva.
+        orthographic = bool(state.get("export") and state.get("fixed_scale") is not None)
+        if orthographic:
+            world_scale = max(1e-6, float(mesh.header.get("world_scale") or 1.0))
+            pixel_scale = float(state.get("_oversample", 1)) / world_scale
+            projected = np.column_stack(
+                (
+                    w * 0.5 - camera[:, 0] * pixel_scale,
+                    h * 0.5 - camera[:, 1] * pixel_scale,
+                )
+            )
 
         cam_faces = camera[mesh.faces]
         depth = -cam_faces[:, :, 2].mean(axis=1)
@@ -254,6 +368,9 @@ class PlushRenderer:
         )
         centers = positions[mesh.faces].mean(axis=1)
         to_eye = np.asarray(eye) - centers
+        # La mesh è chiusa: le facce rivolte dalla parte opposta alla
+        # camera non devono trasparire nei vuoti della pelle (zampe, coda,
+        # baffi), altrimenti il retro sporca il disegno originale.
         visible = np.einsum("ij,ij->i", geometric_normals, to_eye) > 0.0
         if not np.any(visible):
             return False
@@ -264,7 +381,12 @@ class PlushRenderer:
         height = max(1.0, float(max_xy[1] - min_xy[1]))
         lifted = bool(state.get("lifting") or state.get("falling"))
         fixed_scale = state.get("fixed_scale")
-        if fixed_scale is not None:
+        if orthographic:
+            # La mesh è costruita in unità-mondo derivate dai pixel della
+            # tavola originale: qui il rapporto è esattamente 1 pixel = 1
+            # unità di texture, senza ritagli o ricampionamenti arbitrari.
+            screen = projected
+        elif fixed_scale is not None:
             # Esportazione degli sprite: la scala e il centro non dipendono
             # dalla posa, quindi camminata, salto e sollevamento conservano
             # la stessa taglia fisica del personaggio.
@@ -287,6 +409,54 @@ class PlushRenderer:
                 screen[:, 0] = w * 0.5 + (projected[:, 0] - midpoint[0]) * scale
                 screen[:, 1] = baseline - (max_xy[1] - projected[:, 1]) * scale
         triangles = screen[mesh.faces]
+        order = np.argsort(-depth)
+        order = order[visible[order]]
+        if mesh.colors is None:
+            # La pelle frontale deve chiudere sopra il retro: il depth sort
+            # da solo può alternare i due strati sui bordi trasparenti e
+            # sporcare il disegno originale con il pelo della schiena.
+            texture_order = mesh.face_texture[order]
+            order = np.concatenate((order[texture_order == 1], order[texture_order == 0]))
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+        painter.setPen(Qt.PenStyle.NoPen)
+        if mesh.colors is None:
+            front_texture, back_texture = mesh.textures_for(state)
+            textures = (front_texture, back_texture)
+            painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
+            for index in order:
+                texture = textures[int(mesh.face_texture[index])]
+                if texture is None:
+                    continue
+                points = triangles[index]
+                polygon = QPolygonF(
+                    [
+                        QPointF(float(points[0, 0]), float(points[0, 1])),
+                        QPointF(float(points[1, 0]), float(points[1, 1])),
+                        QPointF(float(points[2, 0]), float(points[2, 1])),
+                    ]
+                )
+                uv = mesh.uvs[mesh.faces[index]]
+                source = np.column_stack(
+                    (
+                        uv[:, 0] * (texture.width() - 1),
+                        (1.0 - uv[:, 1]) * (texture.height() - 1),
+                    )
+                )
+                transform = self._texture_transform(source, points)
+                if transform is None:
+                    continue
+                brush = QBrush(texture)
+                brush.setTransform(transform)
+                painter.setBrush(brush)
+                painter.drawPolygon(polygon)
+            if state.get("angry"):
+                painter.save()
+                painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceAtop)
+                painter.fillRect(0, 0, w, h, QColor(255, 70, 45, 58))
+                painter.restore()
+            painter.restore()
+            return True
 
         base_color = mesh.colors[mesh.faces].mean(axis=1)
         vertex_normals = normals[mesh.faces]
@@ -306,12 +476,6 @@ class PlushRenderer:
             colors[:, 1] *= 0.86
             colors[:, 2] *= 0.86
         rgb = np.clip(np.rint(colors * 255.0), 0, 255).astype(np.int32)
-
-        order = np.argsort(-depth)
-        order = order[visible[order]]
-        painter.save()
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
-        painter.setPen(Qt.PenStyle.NoPen)
         color_cache = {}
         for index in order:
             points = triangles[index]
@@ -332,3 +496,19 @@ class PlushRenderer:
             )
         painter.restore()
         return True
+
+    @staticmethod
+    def _texture_transform(source: np.ndarray, destination: np.ndarray) -> Optional[QTransform]:
+        """Mappa affine dei tre vertici UV sul triangolo proiettato."""
+        matrix = np.column_stack((source, np.ones(3)))
+        if abs(float(np.linalg.det(matrix))) < 1e-8:
+            return None
+        coeff = np.linalg.solve(matrix, destination)
+        return QTransform(
+            float(coeff[0, 0]),
+            float(coeff[1, 0]),
+            float(coeff[0, 1]),
+            float(coeff[1, 1]),
+            float(coeff[2, 0]),
+            float(coeff[2, 1]),
+        )

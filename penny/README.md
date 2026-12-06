@@ -98,14 +98,14 @@ da saltare di gioia!
 
 ## 🦴 Il modello 3D e lo scheletro
 
-Tutti e tre hanno un **modello 3D volumetrico** costruito da solidi
-originali e guidato da uno scheletro gerarchico. Ogni osso possiede
-posizione e rotazione nello spazio: fianchi, muso, zampe e coda restano
-visibili da ogni lato. Nina ha un appoggio felpato e la coda lenta,
+Tutti e tre hanno un **modello 3D volumetrico** costruito gonfiando la
+silhouette originale e guidato da uno scheletro gerarchico. Ogni osso
+possiede posizione e rotazione nello spazio: fianchi, muso, zampe e coda
+restano visibili da ogni lato. Nina ha un appoggio felpato e la coda lenta,
 Buddy un molleggio allegro e lo scodinzolio rapido, Penny braccia e gesti
-propri e pelli originali con pelo, rilievo e ciuffi. Nel sollevamento e
-nella rabbia usano le tavole originali complete (`dangle`, `sad`/`rear`),
-così occhi ed espressione restano quelli disegnati, non un aspetto nudo.
+propri. La mesh continua conserva la texture originale completa, con pelo,
+rilievo e ciuffi; nel sollevamento e nella rabbia usa le tavole `dangle` e
+`sad`/`rear`, così occhi ed espressione restano quelli disegnati.
 Le pose di sollevamento distinguono presa,
 oscillazioni, pausa e caduta. Quando li prendi, il punto della collottola
 resta sotto il cursore e il corpo pende verso il basso, con le orecchie

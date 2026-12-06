@@ -1019,7 +1019,7 @@ function tick(t) {
   }
   const rigState = {
     time: t, who: pet, action, yaw: rigYaw, gaze: gaze / 4.5,
-    moving, speed: vel, lifting, falling, turning: !!turning,
+    moving, walk_frame: frame, speed: vel, lifting, falling, turning: !!turning,
     lift_pose: (lifting || falling) ? currentLiftPose() : null,
     lift_progress: Math.max(0, Math.min(1, liftY / 90)),
     sleeping: sleepMode, happy: t < reactUntil,

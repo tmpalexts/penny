@@ -11,6 +11,7 @@ Uso: python3 tools/render_sprites3d.py [--check]
 from __future__ import annotations
 
 import argparse
+import math
 import os
 import sys
 from pathlib import Path
@@ -32,7 +33,7 @@ from penny.rig3d import Rig3DView  # noqa: E402
 ASSETS = ROOT / "penny" / "penny" / "characters" / "assets"
 RENDER_SIZE = 900
 FIXED_SCALE = 1.0
-CAMERA_YAW = 1.18
+CAMERA_YAW = math.pi / 2
 BASE_HEIGHT = 318
 
 
@@ -102,10 +103,14 @@ def save_lift(path: Path, image: Image.Image, scale: float) -> None:
 
 
 def normal_states(who: str) -> dict[str, dict]:
+    # Il battito è sfalsato per personaggio: il fotogramma di blink deve
+    # cadere nella breve chiusura degli occhi, non in un istante qualsiasi.
+    blink_offset = {"nina": 0.3, "buddy": 1.8, "penny": 0.7}[who]
+    blink_time = int(round((4.49 - blink_offset) * 1000))
     states = {
         "idle": {},
         "happy": {"time": 1200, "happy": True, "reacting": True},
-        "blink": {"time": 4490},
+        "blink": {"time": blink_time},
         "sad": {"time": 1200, "sad": True},
         "thinking": {"action": "think"},
         "sleep": {"action": "sleep", "sleeping": True},
@@ -157,7 +162,10 @@ def main() -> int:
             print(f"  ✓ {dest.name}")
         for name, pose in POSES.items():
             state = dict(pose)
-            state["camera_yaw"] = 1.08
+            # Anche le pose di presa/penzolamento conservano il disegno
+            # originale: la camera resta frontale, il volume viene dalle
+            # deformazioni dello scheletro e non da un ritaglio laterale.
+            state["camera_yaw"] = CAMERA_YAW
             dest = ASSETS / f"{who}_{name}.png"
             save_lift(dest, render(who, state), scale)
             print(f"  ✓ {dest.name}")

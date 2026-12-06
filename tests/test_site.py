@@ -164,16 +164,19 @@ class SiteTests(unittest.TestCase):
         self.assertNotIn("/*__RIG3D_MODEL__*/", self.index)
 
     def test_materiale_3d_continuo_e_collottola(self):
-        for name in ("plush_buddy", "plush_nina", "plush_penny"):
+        # Il volume è 3D, ma la pelle resta quella originale disegnata: le
+        # texture complete non vengono sostituite da materiali procedurali.
+        for name in (
+            "nina_idle",
+            "buddy_idle",
+            "penny_idle",
+            "nina_dangle",
+            "buddy_dangle",
+            "penny_dangle",
+        ):
             self.assertTrue((DOCS / "assets" / "textures" / f"{name}.png").exists(), name)
         # Le vecchie pelli 2D per osso non fanno più parte del sito.
-        for name in (
-            "rig_nina_head",
-            "rig_buddy_head",
-            "nina_idle",
-            "nina_dangle",
-            "penny_idle",
-        ):
+        for name in ("rig_nina_head", "rig_buddy_head"):
             self.assertFalse((DOCS / "assets" / "textures" / f"{name}.png").exists(), name)
         self.assertIn('const RIG_TEXTURE_BASE = "assets/textures";', self.index)
         self.assertIn("uUVRect", self.index)
@@ -205,11 +208,27 @@ class SiteTests(unittest.TestCase):
                 self.assertEqual(header["who"], who)
                 self.assertEqual(header["state"], state)
                 self.assertEqual(header["kind"], "continuous_plush_mesh")
-                self.assertEqual(header["material"], "vertex_color")
-                self.assertTrue(header["vertex_colors"])
-                self.assertEqual(header["front_texture"], f"plush_{who}")
-                self.assertEqual(header["back_texture"], f"plush_{who}")
-                self.assertIsNone(header["blink_texture"])
+                self.assertEqual(header["material"], "original_texture")
+                self.assertFalse(header["vertex_colors"])
+                expected = {
+                    "nina": {"base": "nina_idle", "dangle": "nina_dangle", "angry": "nina_rear"},
+                    "buddy": {
+                        "base": "buddy_idle",
+                        "dangle": "buddy_dangle",
+                        "angry": "buddy_sad",
+                    },
+                    "penny": {
+                        "base": "penny_idle",
+                        "dangle": "penny_dangle",
+                        "angry": "penny_sad",
+                    },
+                }[who][state]
+                self.assertEqual(header["front_texture"], expected)
+                self.assertEqual(header["back_texture"], expected + "_back")
+                if state == "base":
+                    self.assertEqual(header["blink_texture"], f"{who}_blink_aligned")
+                else:
+                    self.assertIsNone(header["blink_texture"])
                 self.assertGreater(header["vertices"], 800)
                 self.assertGreater(header["front_triangles"], 500)
                 self.assertGreater(header["back_triangles"], 500)
@@ -217,9 +236,10 @@ class SiteTests(unittest.TestCase):
                 if who != "penny":
                     self.assertIn("scruff", header["bones"])
 
-        build = (ROOT / "tools" / "build_plush3d.py").read_text(encoding="utf-8")
+        build = (ROOT / "tools" / "build_3d_assets.py").read_text(encoding="utf-8")
         self.assertIn("measure.marching_cubes", build)
         self.assertIn("skin_weights", build)
+        self.assertIn("original_texture", build)
         self.assertNotIn(
             "tavole ritagliate, collage", build.replace("Niente tavole ritagliate, collage", "")
         )

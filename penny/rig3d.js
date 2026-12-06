@@ -351,7 +351,7 @@
     const root = model.root;
     root.r[1] = baseYaw;
 
-    if (model.kind === "pen") {
+    if (String(model.kind).endsWith("pen")) {
       const tt = reduced ? 0 : t;
       const bob = moving ? Math.abs(Math.sin(tt * 7.5)) * 0.13
                          : Math.sin(tt * 2.1) * 0.045;
@@ -669,7 +669,7 @@
      non ci sono tavole appoggiate a cubi/sfere né solidi senza pelle. */
   const ASSET_DATA = global.PENNY_RIG3D_ASSET_DATA || {};
   const ASSET_CACHE = {};
-  const CAMERA_EYE = [6.4, 2.55, 2.0];
+  const CAMERA_EYE = [6.4, 2.50, 0.0];
   const CAMERA_TARGET = [0.12, 1.25, 0];
 
   function textureBasesFor(options) {
@@ -689,11 +689,70 @@
     return base.replace(/\/$/, "") + "/" + name + ".png";
   }
 
-  function skinNameForState(state) {
+  const WALK_CYCLE = ["walk1", "walk2", "walk3", "walk2"];
+  const STATIC_STATE_MESHES = new Set([
+    "happy", "sad", "thinking", "sleep", "walk1", "walk2", "walk3",
+    "groom", "rear", "play", "doodle"
+  ]);
+
+  function hasStateAsset(who, name) {
+    return !!ASSET_DATA[`${who}_${name}`];
+  }
+
+  function availableState(who, name) {
+    return hasStateAsset(who, name) ? name : "base";
+  }
+
+  function skinNameForState(state, who) {
     const s = state || {};
+    const pet = who || s.who || "";
     if (s.lifting || s.falling) return "dangle";
     if (s.angry) return "angry";
+    const action = s.action || "idle";
+    if (s.sleeping || action === "sleep") return availableState(pet, "sleep");
+    if (action === "think" || action === "thinking") {
+      return availableState(pet, "thinking");
+    }
+    if (action === "jump" || action === "rear" || s.turning) {
+      return availableState(pet, "rear");
+    }
+    if (action === "groom") return availableState(pet, "groom");
+    if (action === "play") {
+      return availableState(pet, pet === "penny" ? "doodle" : "play");
+    }
+    if (action === "dance") {
+      const special = pet === "penny" ? "doodle" : "happy";
+      return availableState(pet, special);
+    }
+    if (s.happy || s.reacting || action === "happy") {
+      return availableState(pet, "happy");
+    }
+    if (s.sad || action === "sad") return availableState(pet, "sad");
+    if (s.moving || action === "walk" || action === "run" ||
+        action === "follow" || action === "zoom") {
+      const raw = s.walk_frame === undefined
+        ? Math.floor((s.time || 0) / 180) : Math.floor(Number(s.walk_frame) || 0);
+      return availableState(pet, WALK_CYCLE[raw % WALK_CYCLE.length]);
+    }
     return "base";
+  }
+
+  function stateNamesFor(who) {
+    const prefix = `${who}_`;
+    return Object.keys(ASSET_DATA).filter(key => key.startsWith(prefix));
+  }
+
+  function applyAssetPose(model, state, stateName, asset) {
+    applyPose(model, state);
+    if (!STATIC_STATE_MESHES.has(stateName)) return;
+    // La mesh è già la superficie del disegno di questo stato: si conserva
+    // soltanto il moto globale del pet, senza deformare di nuovo occhi,
+    // zampe e silhouette lontano dalla tavola originale.
+    const p = model.root.p.slice();
+    const r = model.root.r.slice();
+    applyPose(model, Object.assign({}, asset.header.reference || {}));
+    model.root.p = p;
+    model.root.r = r;
   }
 
   function worldMatricesFor(model) {
@@ -913,8 +972,8 @@
     " vUV = vec2(uUVRect.x + aUV.x*uUVRect.z,",
     "   1.0-uUVRect.y-uUVRect.w+aUV.y*uUVRect.w);",
     " vec4 clip = uViewProj*w;",
-    " gl_Position = vec4((clip.xy-uCenter*clip.w)*uScale+",
-    "   uOffset*clip.w,clip.z,clip.w); }"
+    " vec2 centered = (clip.xy-uCenter*clip.w)*uScale+uOffset*clip.w;",
+    " gl_Position = vec4(-centered.x,centered.y,clip.z,clip.w); }"
   ].join("\n");
   const FRAGMENT_SHADER = [
     "precision mediump float; uniform sampler2D uTexture;",
@@ -925,24 +984,25 @@
     "varying vec3 vColor;",
     "void main(){",
     " vec4 texel = texture2D(uTexture,vUV);",
-    " if(texel.a < 0.45) discard;",
+    " if(texel.a < 0.05) discard;",
     " vec3 n = normalize(vNormal);",
-    " vec3 lightDir = normalize(vec3(0.35,0.78,0.52));",
     " vec3 viewDir = normalize(uEye-vWorld);",
+    " if(dot(n,viewDir) <= 0.0) discard;",
+    " vec3 lightDir = normalize(vec3(0.35,0.78,0.52));",
     " float diff = max(dot(n,lightDir),0.0);",
     " float hemi = 0.5+0.5*n.y;",
     " float rim = pow(1.0-max(dot(n,viewDir),0.0),2.4);",
     " float strand = sin(vWorld.x*31.0+sin(vWorld.y*17.0))*",
     "   sin(vWorld.z*27.0+vWorld.y*13.0);",
     " vec3 albedo = mix(texel.rgb*uTexStrength, vColor, uVertexColors);",
-    " vec3 col = albedo*(0.62+0.38*diff+0.10*hemi);",
+    " vec3 col = albedo*(0.94+0.06*diff);",
     " col = mix(col, col*vec3(1.18,0.54,0.44)+vec3(0.10,0.0,0.0),",
     "   clamp(uAngry,0.0,1.0)*0.52);",
-    " col *= 1.0+strand*0.010*uFur;",
-    " col += rim*0.055*vec3(1.0,0.92,0.82)*uFur;",
+    " col *= 1.0+strand*0.004*uFur;",
+    " col += rim*0.018*vec3(1.0,0.92,0.82)*uFur;",
     " float spec = pow(max(dot(reflect(-lightDir,n),viewDir),0.0),32.0);",
-    " col += spec*0.10;",
-    " gl_FragColor = vec4(col,1.0); }"
+    " col += spec*0.025;",
+    " gl_FragColor = vec4(col,texel.a); }"
   ].join("\n");
 
   class Renderer {
@@ -969,8 +1029,8 @@
       this._preloadTextures();
     }
     _preloadTextures() {
-      for (const state of ["base", "dangle", "angry"]) {
-        const asset = getAsset(this.who, state);
+      for (const key of stateNamesFor(this.who)) {
+        const asset = getAsset(this.who, key.slice(this.who.length + 1));
         if (!asset) continue;
         this._texture(asset.header.front_texture);
         this._texture(asset.header.back_texture);
@@ -1107,7 +1167,7 @@
       return mesh;
     }
     isReady(state) {
-      const name = skinNameForState(state);
+      const name = skinNameForState(state, this.who);
       const asset = getAsset(this.who, name);
       if (!asset) return false;
       const front = this._texture(asset.header.front_texture);
@@ -1138,9 +1198,14 @@
       gl.vertexAttribPointer(this.loc.uv, 2, gl.FLOAT, false, 0, 0);
       gl.uniform1f(this.loc.vertexColors, asset.colors ? 1 : 0);
       if (mesh.color) {
+        gl.enableVertexAttribArray(this.loc.color);
         gl.bindBuffer(gl.ARRAY_BUFFER, mesh.color);
         gl.vertexAttribPointer(this.loc.color, 3, gl.FLOAT, false, 0, 0);
       } else {
+        // Un attributo abilitato senza buffer rende drawElements invalido;
+        // con la texture originale il colore arriva da uTexture e aColor è
+        // una costante. Disabilitare l'array usa correttamente il valore 3f.
+        gl.disableVertexAttribArray(this.loc.color);
         gl.vertexAttrib3f(this.loc.color, 1, 1, 1);
       }
       gl.uniform4fv(this.loc.uvRect, new Float32Array([0, 0, 1, 1]));
@@ -1162,7 +1227,7 @@
     render(state) {
       const gl = this.gl;
       if (gl.isContextLost && gl.isContextLost()) return false;
-      const stateName = skinNameForState(state);
+      const stateName = skinNameForState(state, this.who);
       const asset = getAsset(this.who, stateName);
       if (!asset) return false;
       const front = this._texture(asset.header.front_texture);
@@ -1170,7 +1235,7 @@
       if (!front || !front.ready || !back || !back.ready) return false;
       this._angry = !!state.angry;
       const blink = this._blinkTexture(asset, state);
-      applyPose(this.model, state);
+      applyAssetPose(this.model, state, stateName, asset);
       const worlds = this._worldMatrices();
       const positions = skinAsset(this, asset, worlds);
       const dpr = Math.min(2, global.devicePixelRatio || 1);
@@ -1217,8 +1282,8 @@
       this._preloadTextures();
     }
     _preloadTextures() {
-      for (const state of ["base", "dangle", "angry"]) {
-        const asset = getAsset(this.who, state);
+      for (const key of stateNamesFor(this.who)) {
+        const asset = getAsset(this.who, key.slice(this.who.length + 1));
         if (!asset) continue;
         this._texture(asset.header.front_texture);
         this._texture(asset.header.back_texture);
@@ -1289,7 +1354,7 @@
       ];
     }
     isReady(state) {
-      const name = skinNameForState(state);
+      const name = skinNameForState(state, this.who);
       const asset = getAsset(this.who, name);
       if (!asset) return false;
       const front = this._texture(asset.header.front_texture);
@@ -1297,7 +1362,7 @@
       return !!(front && front.ready && back && back.ready);
     }
     _screenFrame(worlds, vp, w, h, lifted, falling, asset, state) {
-      const use = asset || getAsset(this.who, skinNameForState(state));
+      const use = asset || getAsset(this.who, skinNameForState(state, this.who));
       if (!use) return { center: [0, 0], offset: [0, 0], scale: 1 };
       const positions = skinAsset(this, use, worlds);
       return screenFrame(positions, worlds, vp, w, h, lifted, falling);
@@ -1317,14 +1382,28 @@
           const d = Math.max(0.02, cw);
           const nx = (cx / d - frame.center[0]) * frame.scale + frame.offset[0];
           const ny = (cy / d - frame.center[1]) * frame.scale + frame.offset[1];
-          return [(nx * 0.5 + 0.5) * w, (0.5 - ny * 0.5) * h, cw];
+          return [(-nx * 0.5 + 0.5) * w, (0.5 - ny * 0.5) * h, cw];
         };
         const a = project([positions[ia], positions[ia + 1], positions[ia + 2]]);
         const b = project([positions[ib], positions[ib + 1], positions[ib + 2]]);
         const c = project([positions[ic], positions[ic + 1], positions[ic + 2]]);
+        const ux = positions[ib] - positions[ia];
+        const uy = positions[ib + 1] - positions[ia + 1];
+        const uz = positions[ib + 2] - positions[ia + 2];
+        const vx = positions[ic] - positions[ia];
+        const vy = positions[ic + 1] - positions[ia + 1];
+        const vz = positions[ic + 2] - positions[ia + 2];
+        const fnx = uy * vz - uz * vy;
+        const fny = uz * vx - ux * vz;
+        const fnz = ux * vy - uy * vx;
+        const fcx = (positions[ia] + positions[ib] + positions[ic]) / 3;
+        const fcy = (positions[ia + 1] + positions[ib + 1] + positions[ic + 1]) / 3;
+        const fcz = (positions[ia + 2] + positions[ib + 2] + positions[ic + 2]) / 3;
+        if (fnx * (eye[0] - fcx) + fny * (eye[1] - fcy) +
+            fnz * (eye[2] - fcz) <= 0) continue;
         const area = (b[0] - a[0]) * (c[1] - a[1]) -
                      (b[1] - a[1]) * (c[0] - a[0]);
-        if (area >= 0) continue;
+        if (area <= 0) continue;
         const x0 = Math.max(0, Math.floor(Math.min(a[0], b[0], c[0])));
         const x1 = Math.min(w - 1, Math.ceil(Math.max(a[0], b[0], c[0])));
         const y0 = Math.max(0, Math.floor(Math.min(a[1], b[1], c[1])));
@@ -1344,7 +1423,7 @@
             const z = wa * a[2] + wb * b[2] + wc * c[2];
             const zi = y * w + x;
             if (z <= zbuffer[zi]) continue;
-            let cr, cg, cb;
+            let cr, cg, cb, alpha = 255;
             if (colors) {
               cr = wa * colors[ia] + wb * colors[ib] + wc * colors[ic];
               cg = wa * colors[ia + 1] + wb * colors[ib + 1] + wc * colors[ic + 1];
@@ -1358,8 +1437,9 @@
               const ty = Math.max(0, Math.min(th - 1,
                                   Math.floor((1 - v) * (th - 1))));
               const ti = (ty * tw + tx) * 4;
-              if (tex[ti + 3] < 115) continue;
+              if (tex[ti + 3] < 13) continue;
               cr = tex[ti] / 255; cg = tex[ti + 1] / 255; cb = tex[ti + 2] / 255;
+              alpha = tex[ti + 3];
             }
             const nx = wa * normals[ia] + wb * normals[ib] + wc * normals[ic];
             const ny = wa * normals[ia + 1] + wb * normals[ib + 1] +
@@ -1368,25 +1448,25 @@
                        wc * normals[ic + 2];
             const nl = Math.hypot(nx, ny, nz) || 1;
             const diffuse = Math.max(0, (nx * 0.35 + ny * 0.78 + nz * 0.52) / nl);
-            const shade = 0.70 + 0.30 * diffuse;
+            const shade = 0.94 + 0.06 * diffuse;
             zbuffer[zi] = z;
             const di = zi * 4;
             data[di] = Math.min(255, cr * 255 * shade);
             data[di + 1] = Math.min(255, cg * 255 * shade);
             data[di + 2] = Math.min(255, cb * 255 * shade);
-            data[di + 3] = 255;
+            data[di + 3] = alpha;
           }
         }
       }
     }
     render(state) {
-      const stateName = skinNameForState(state);
+      const stateName = skinNameForState(state, this.who);
       const asset = getAsset(this.who, stateName);
       if (!asset) return false;
       const front = this._texture(asset.header.front_texture);
       const back = this._texture(asset.header.back_texture);
       if (!front || !front.ready || !back || !back.ready) return false;
-      applyPose(this.model, state);
+      applyAssetPose(this.model, state, stateName, asset);
       const worlds = this._worldMatrices();
       const positions = skinAsset(this, asset, worlds);
       const dpr = Math.min(1.5, global.devicePixelRatio || 1);

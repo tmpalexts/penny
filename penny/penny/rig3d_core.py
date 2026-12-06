@@ -216,14 +216,14 @@ class Model3D:
             self.last_pose = {"rootY": 0.0, "yaw": base_yaw, "action": "bind", "lift": False}
             return self
 
-        if self.kind == "pen":
+        if self.kind.endswith("pen"):
             self._pen_pose(s, tt, moving, lift, action, gaze, base_yaw)
         else:
             self._quadruped_pose(
                 s, tt, moving, speed, lift, action, gaze, base_yaw, self.who == "nina"
             )
         if s.get("angry"):
-            if self.kind == "pen":
+            if self.kind.endswith("pen"):
                 self.add_rot("body", z=math.sin(tt * 18) * 0.10)
                 self.rot("arm_l", -0.5, 0, -1.0)
                 self.rot("arm_r", -0.5, 0, 1.0)
@@ -248,7 +248,9 @@ class Model3D:
             self.add_rot("chest", z=math.sin(tt * 8) * 0.035)
             self.add_rot("head", y=math.sin(tt * 4) * 0.06)
         if not reduced and action != "sleep" and not s.get("sleeping"):
-            self.do_blink(t, 0.7 if self.kind == "pen" else (0.3 if self.who == "nina" else 1.8))
+            self.do_blink(
+                t, 0.7 if self.kind.endswith("pen") else (0.3 if self.who == "nina" else 1.8)
+            )
         root.r = (root.r[0], root.r[1], root.r[2] + float(s.get("lean", 0.0)) * 0.35)
         self.last_pose = {"rootY": root.p[1], "yaw": root.r[1], "action": action, "lift": lift}
         return self

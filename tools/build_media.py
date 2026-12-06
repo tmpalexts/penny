@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Ritratti e scene del sito resi dai modelli 3D peluche.
 
-Ogni personaggio è una singola mesh volumetrica: qui vengono soltanto
-inquadrati su sfondi fotografici/da desktop. Non si compongono arti o
-ritagli 2D e non si usano le vecchie tavole come pelle del modello.
+Ogni personaggio è una singola mesh volumetrica, deformata dallo scheletro e
+texturizzata con le tavole originali: non si compongono arti o ritagli 2D.
+Qui il modello viene soltanto inquadrato su sfondi fotografici/da desktop.
 """
 
 from __future__ import annotations

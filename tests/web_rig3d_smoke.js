@@ -88,7 +88,12 @@ for (const who of ["nina", "buddy", "penny"]) {
         `(${minx}, ${miny})-(${maxx}, ${maxy})`);
     }
   }
-  // Tutti gli stati usano la stessa mesh chiusa e il materiale procedurale.
+  // Tutti gli stati usano la stessa mesh chiusa con la pelle originale.
+  const expectedTextures = {
+    nina: { base: "nina_idle", dangle: "nina_dangle", angry: "nina_rear" },
+    buddy: { base: "buddy_idle", dangle: "buddy_dangle", angry: "buddy_sad" },
+    penny: { base: "penny_idle", dangle: "penny_dangle", angry: "penny_sad" }
+  };
   const skinStates = [
     ["dangle", { time: 1050, yaw: -0.25, lifting: true, lift_pose: "dangle",
        lift_progress: 1 }],
@@ -98,15 +103,15 @@ for (const who of ["nina", "buddy", "penny"]) {
   for (const [stateName, skinState] of skinStates) {
     if (!renderer.render(skinState)) throw new Error(`${who}: modello non reso`);
     const asset = context.PennyRig3D.getAsset(who, stateName);
-    if (!asset || asset.header.front_texture !== `plush_${who}` ||
-        asset.header.back_texture !== `plush_${who}`) {
-      throw new Error(`${who}/${stateName}: materiale peluche non applicato`);
+    const expected = expectedTextures[who][stateName];
+    if (!asset || asset.header.front_texture !== expected ||
+        asset.header.back_texture !== `${expected}_back`) {
+      throw new Error(`${who}/${stateName}: texture originale non applicata`);
     }
     if (asset.header.kind !== "continuous_plush_mesh" ||
-        asset.header.material !== "vertex_color" ||
-        asset.header.vertex_colors !== true ||
-        asset.header.vertices < 800 ||
-        !asset.colors || asset.colors.length !== asset.header.vertices * 3 ||
+        asset.header.material !== "original_texture" ||
+        asset.header.vertex_colors !== false ||
+        asset.header.vertices < 800 || asset.colors !== null ||
         !asset.frontIndices.length || !asset.backIndices.length) {
       throw new Error(`${who}/${stateName}: mesh continua incompleta`);
     }

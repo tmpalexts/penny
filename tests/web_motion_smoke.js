@@ -253,6 +253,12 @@ for (const who of ["nina", "buddy", "penny"]) {
   value(`PennyRig3D.applyPose(__model, {time: 800, yaw: 1.1, action: "walk", moving: true, speed: 100})`);
   const walk = value(`JSON.stringify([__model.bones.root.r, __model.bones.root.p, __model.bones.head.r, __model.bones.head.p])`);
   assert(idle !== walk, `${who}: la camminata non muove lo scheletro`);
+  if (who === "penny") {
+    assert(Math.abs(value("__model.bones.root.r[2]")) < 0.02,
+      "Penny non deve coricarsi con la camminata quadrupede");
+    assert(Math.abs(value("__model.bones.root.p[1]")) < 0.2,
+      "Penny non deve affondare nel piano durante il passo");
+  }
   value(`PennyRig3D.applyPose(__model, {time: 1200, yaw: 0.4, lifting: true, action: "held"})`);
   assert(value("__model.lastPose.lift"), `${who}: posa di sollevamento 3D assente`);
   for (const b of Object.values(bones)) {

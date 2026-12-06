@@ -46,7 +46,7 @@ orecchie, pelo e movimenti diversi da quelli di Buddy e Penny.
 | 🚶 **Vivono da soli** | Camminano, saltano, si voltano, si stiracchiano e ogni tanto fanno una sorpresa. |
 | 🌅 **Seguono il ritmo del giorno** | Energia, sonno e attività cambiano con l'ora e con il carattere di ciascuno. |
 | 🧠 **Non sono mai prevedibili** | Ritmo vitale, catena di Markov e memoria anti-ripetizione guidano le azioni. |
-| 🦴 **Hanno un vero corpo 3D** | Nina, Buddy e Penny sono mesh volumetriche continue con scheletro, materiali procedurali e profondità reale: non ruotano come carte né sono collage di parti 2D. |
+| 🦴 **Hanno un vero corpo 3D** | Nina, Buddy e Penny sono mesh volumetriche continue con scheletro, profondità reale e le texture originali disegnate: non ruotano come carte né sono collage di parti 2D. |
 | 🎾 **Giocano con te** | Palla, biscotti, coccole, corsa, ballo e «segui il cursore». |
 | 🖐️ **Puoi prenderli in braccio** | Trascinali delicatamente: penzolano, scalciando e poi tornano sul pavimento, anche su più monitor. |
 | 💤 **Hanno bisogni e routine** | Energia e allegria cambiano; di notte dormono e puoi svegliarli con un tocco. |
@@ -279,12 +279,12 @@ Il **ritmo vitale** combina quattro ingredienti:
 4. una memoria che penalizza ripetizioni e percorsi già fatti.
 
 Nina, Buddy e Penny condividono il motore 3D ma hanno volumi, proporzioni,
-ritmi, appoggi, materiali e colori differenti. Le mesh nascono da campi di
-distanza e solidi smussati (`tools/build_plush3d.py`): un'unica superficie
-chiusa per personaggio, colorata per vertice, viene deformata da pesi
-scheletrici morbidi. Occhi, naso, bocca e stellina sono piccoli solidi
-aggianciati alle ossa; nessun fotogramma finale è una tavola ritagliata o un
-incollage 2D. Le pose e gli sprite di riserva sono resi dalla stessa mesh.
+ritmi, appoggi e texture differenti. Le silhouette originali vengono gonfiate
+in superfici chiuse (`tools/build_3d_assets.py`): un'unica mesh continua per
+personaggio e stato viene deformata da pesi scheletrici morbidi, mentre la
+pelle resta quella disegnata in origine. Fronte e retro hanno materiali
+distinti, così il volume non sembra una tavola né un collage di parti 2D.
+Le pose e gli sprite di riserva sono resi dalla stessa mesh.
 Quando vengono sollevati, lo scheletro passa a una posa di presa sulla
 collottola: quel punto resta sotto il cursore e il corpo pende verso il
 basso, con orecchie e zampe che reagiscono alla direzione del

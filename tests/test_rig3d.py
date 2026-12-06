@@ -153,6 +153,16 @@ class Rig3DModelTests(unittest.TestCase):
         self.assertNotEqual(nina.bones["head"].r, buddy.bones["head"].r)
         self.assertNotEqual(nina.bones["tail_1"].r, buddy.bones["tail_1"].r)
 
+    def test_penny_resta_bipede_anche_camminando(self):
+        model = Model3D.load("penny")
+        self.assertTrue(model.kind.endswith("pen"))
+        model.apply({"time": 800, "yaw": -0.25, "moving": True, "speed": 90, "action": "walk"})
+        # Il pinguino non deve usare la camminata quadrupede degli altri pet.
+        self.assertAlmostEqual(model.root.r[2], 0.0, places=5)
+        self.assertLess(abs(model.root.p[1]), 0.2)
+        self.assertNotEqual(model.bones["arm_l"].r, model.bones["arm_r"].r)
+        self.assertTrue(all(math.isfinite(v) for v in model.root.p + model.root.r))
+
     def test_camera_guarda_il_modello_da_davanti(self):
         view = look_at((3.4, 2.5, 6.3), (0, 1.2, 0))
         center = transform_point(view, (0, 1.2, 0))
