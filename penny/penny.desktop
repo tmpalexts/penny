@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Penny
+Comment=Il tuo compagno del desktop — animali e penna che vivono sullo schermo
+Exec=python3 -m penny
+Path=.
+Icon=penny
+Terminal=false
+Type=Application
+Categories=Utility;Chat;
+StartupNotify=false

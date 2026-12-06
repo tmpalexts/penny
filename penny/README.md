@@ -1,0 +1,198 @@
+# 🖊️ Penny & Friends — amici del desktop per tutti
+
+Tre piccoli amici che vivono sul tuo schermo e ti tengono compagnia:
+
+| | |
+|---|---|
+| 🖊️ **Penny** | una pennina slanciata ed elegante, creativa e sognatrice |
+| 🐱 **Nina** | una gattina tigrata grigia, dolce e coccolona |
+| 🐶 **Buddy** | un cucciolo di Golden Retriever, giocherellone e leale |
+
+**Stile Tamagotchi**: camminano sullo schermo da soli con movimenti fluidi,
+fanno versucci, si puliscono, giocano con la palla, disegnano, ballano…
+hanno **energia e allegria**, una **routine giorno/notte** (di notte dormono
+con il berretto da notte!) e si ricordano dove li hai lasciati. Puoi
+**prenderli delicatamente per la collottola** e spostarli dove vuoi.
+
+Nei tempi morti **cercano curiosità e idee su duck.ai** — sempre con richieste
+generiche da un elenco fisso, **senza mai inviare i tuoi dati** (vedi la
+sezione privacy).
+
+Perfetti per **tutti**: famiglie, bambini, ragazzi e adulti. Niente gergo
+da computer, solo coccole e buonumore.
+
+![La compagnia](screenshots/tutti_insieme.png)
+
+## 🚀 Installazione
+
+```bash
+sudo apt install python3 python3-venv
+cd penny && ./install.sh
+```
+
+Poi avvia *"Penny & Friends"* dal menu applicazioni (o il comando `penny`).
+
+```bash
+penny --character nina   # personaggio principale (gli altri vivono comunque!)
+penny --reset-pos         # riporta tutti in basso a destra
+```
+
+## ✨ Cosa fanno
+
+- **Vivono da soli** — camminano con movimenti fluidi, si voltano, si fermano
+  a guardare intorno, saltano, si stiracchiano, ballano e fanno versi
+- **Hanno una vita quotidiana** — energia e allegria, routine giorno/notte:
+  la mattina "Buongiorno!", di notte dormono (toccali per svegliarli)
+- **Azioni caratteristiche** — Nina si lava il muso, Buddy fa l'inchino di
+  gioco con la palla, Penny disegna stelline e cuori
+- **Giocano con te** — lancia la 🎾 palla (la inseguono!), dai un 🍪 biscotto
+  (lo mangiano!), o attiva il 🖱️ "segui il cursore" per farti compagnia
+- **Cercano curiosità su duck.ai** nei tempi morti e te le raccontano
+  (con privacy al primo posto 👇)
+- **Prendili per la collottola** — penzolano piano piano, con dolcezza
+- **Scuotili** — si girano la testa! 🌀 Occhi a spirale e frasi buffe
+- **Accarezzali** — più coccole, più allegria (hanno davvero un umore!)
+- **Chiacchierano** — con duck.ai (gratis, senza account) o con la loro
+  personalità locale, sempre pronta
+- **Mai ripetitivi** — un sacchetto di frasi senza ripetizioni
+- **Mai prevedibili** — il "ritmo vitale" decide tutto: vedi sotto 👇
+- **Vivono sulla barra delle finestre** — il loro pavimento: dimensione
+  sempre uguale, non navigano mai sullo schermo
+- **Si muovono davvero** — uno scheletro 2D invisibile con zampe a
+  cinematica inversa: passo, trotto e galoppo senza scivolare, coda e
+  orecchie a molla, sguardo che segue il cursore (vedi sotto 👇)
+
+## 🧠 Comportamento imprevedibile — il ritmo vitale
+
+Un vero animale non fa mai due volte la stessa cosa. Il motore `rhythm.py`
+è l'algoritmo che rende Penny & Friends creature artificiali *vive*:
+
+| Livello | Cosa fa |
+|---|---|
+| 🕰️ **Seme temporale** | Il carattere del momento nasce dalla combinazione **personaggio × giorno × ora × minuti**: nessuna sequenza è replicabile |
+| 🌅 **Orologio biologico** | Curve circadiane per specie: Nina è crepuscolare, Buddy diurno, Penny creativa nel pomeriggio |
+| 🔗 **Catena di Markov** | Ogni azione pesa la successiva: dopo una camminata viene una pausa, dopo un salto un gesto… |
+| 🧠 **Memoria anti-ripetizione** | Bigrammi e trigrammi recenti vengono penalizzati: la stessa trama non torna mai |
+| 🐾 **Momento** | La marcia ha inerzia e sbandate: il percorso è organico, come quello di un animale che esplora |
+| 🎁 **Sorprese** | Eventi rari e irripetibili: le *zoomie*, un verso al mondo, una giravolta |
+
+Ogni personaggio ha anche un **temperamento** proprio (coraggio, socievolezza,
+curiosità, vivacità) che modula ogni scelta.
+
+La **curiosità su duck.ai** è parte del carattere: ciò che imparano lo
+ricordano ("Pensa che…"), e a volte l'apprendimento li rende così felici
+da saltare di gioia!
+
+## 🦴 Lo scheletro 2D invisibile
+
+Nina e Buddy non sono animazioni a fotogrammi: sono pilotati da uno
+**scheletro 2D con cinematica inversa (IK)** che composita le loro stesse
+parti raster (corpo, testa, zampe, coda, orecchie — tutte immagini!).
+
+- **Zampe a 2 ossa** con IK analitica: i piedi si piantano nel mondo e non
+  scivolano mai, alla qualunque velocità
+- **Passo, trotto e galoppo** scelti in base alla velocità reale della finestra
+- **Coda e orecchie a molla** con fisica smorzata: si muovono da sole
+- **Testa e sguardo** seguono il cursore (disattivabile, vedi Privacy)
+- **Pose credibili**: seduti, sdraiati, a dormire, presa per la collottola
+  (penzolone con pendolino), lavaggio muso, inchino di gioco, salto
+
+La grafica resta **100% raster**, con le immagini originali: lo scheletro è
+solo un mezzo tecnico per farle muovere meglio. Nessun vettoriale.
+
+## 🔒 Privacy
+
+La funzione "curiosità" è progettata per **non spiarti in alcun modo**:
+
+1. Le richieste partono **sempre** da un elenco **fisso e locale** di domande
+   generiche ("una curiosità sugli animali?", "un'idea per rilassarsi?"):
+   non viene mai inviato nulla di ciò che fai, scrivi o apri
+2. **Nessuna lettura** di schermo, tastiera, file, appunti o metadati
+3. Ogni ricerca parte da una **conversazione nuova**, senza contesto personale
+4. **Zero telemetria** e zero statistiche locali
+5. Si può **disattivare** dal menu tasto destro → "🔍 Curiosità da duck.ai"
+
+**Sul mouse** 🖱️ — l'app legge la posizione del cursore, **solo in locale**,
+per due motivi: lo sguardo dei personaggi che ti segue e la funzione
+"segui il cursore". Nessun dato va su internet. Se non ti piace, disattiva
+"🖱️ Segui il cursore" dal menù tasto destro o da quello rapido.
+
+La chat vera e propria invia a duck.ai **solo** i messaggi che scrivi tu,
+come in qualsiasi chat.
+
+## 🖱️ Comandi
+
+| Azione | Effetto |
+|---|---|
+| Clic sinistro | apre la chat (o li sveglia se dormono) |
+| **Tieni premuto** (mezzo secondo) | ⚡ **menù rapido**: azioni offline + casella per le domande a duck.ai — la risposta arriva nel fumetto! |
+| Doppio clic | un suggerimento carino |
+| Trascina (dopo aver preso) | li prendi per la collottola, delicatamente |
+| Scuoti avanti/indietro | occhi a spirale! 🌀 |
+| Tasto destro | menu completo (suggerimenti, sonno, modelli AI…) |
+
+**Come fare le domande a duck.ai** — due modi:
+1. **Tieni premuto** sul pet → nel menù scrivi nella casella "Chiedi qualcosa
+   a duck.ai…" e premi invio: la risposta compare nel fumetto, un pezzo
+   alla volta, come una chiacchierata!
+2. **Clic sinistro** → la chat completa, per conversazioni lunghe.
+
+Le 9 azioni del menù rapido (💡 suggerimento, 😄 battuta, 👋 ciao, 🐾 verso,
+🎵 ballo, 💤 pisolino, 🎾 palla, 🍪 biscotto, 🖱️ segui) sono **offline**:
+funzionano sempre, anche senza internet!
+
+Dal **tasto destro** trovi anche: 🎾 lancia la palla, 🍪 dai un biscotto,
+🖱️ segui il cursore (interruttore), 🔍 curiosità da duck.ai, 🔒 privacy.
+
+Guarda la demo completa: apri `demo.html` (funziona anche dal cellulare!).
+
+## 📁 Struttura del progetto
+
+```
+penny/
+├── penny/                # codice sorgente
+│   ├── app.py            # mondo multi-pet, chat, vassoio, menù rapido
+│   ├── behavior.py       # cervellino Tamagotchi (cammina, dorme, gioca)
+│   ├── rhythm.py         # ritmo vitale imprevedibile (minuti + ora)
+│   ├── rig.py            # scheletro 2D con IK (pilota le sprite raster)
+│   ├── quickmenu.py      # menù rapido a pressione lunga
+│   ├── characters/       # Penny, Nina, Buddy + sprite realistici
+│   ├── bubble.py         # fumetto dei personaggi
+│   ├── chatpanel.py      # pannello chat
+│   ├── engine.py         # chat AI + personalità offline
+│   ├── duckai.py         # client duck.ai (gratuito, senza account)
+│   ├── stubs.js          # sfida anti-bot duck.ai (quickjs)
+│   └── tips.py           # centinaia di frasi (senza ripetizioni)
+├── install.sh            # installazione
+├── demo.html             # demo interattiva (perfetta sul cellulare)
+└── screenshots/          # anteprime del prodotto
+```
+
+## ⚖️ Note legali
+
+- Penny, Nina e Buddy sono **personaggi originali** di questo progetto:
+- Nessun personaggio richiama marchi registrati: il gatto si chiama **Nina**
+  (prima "Felix", rinominato per evitare associazioni con marchi noti).
+  puoi usarli e modificarli liberamente secondo la licenza del progetto.
+- **Nessuna affiliazione** con Microsoft, DuckDuckGo o altri marchi citati.
+  Nessun logo o testo di terzi è incluso.
+- duck.ai è un servizio pubblico di DuckDuckGo: questo client è non
+  ufficiale e pensato per uso personale e moderato.
+
+## ❓ FAQ
+
+**Su GNOME il vassoio non si vede?**
+`sudo apt install gnome-shell-extension-appindicator`. Le finestre funzionano
+comunque senza vassoio.
+
+**Posso farli parlare con un'IA?**
+Sì: usano duck.ai gratis, senza account. Senza internet passano alla loro
+personalità locale — divertenti comunque!
+
+**Posso averli tutti e tre insieme?**
+Sempre! Vivono insieme sullo schermo, camminano, giocano e si fanno le
+feste. Usa `--character` per scegliere chi apre la chat per primo.
+
+---
+
+Fatto con 🖊️🐱🐶 per tutti. *Buona compagnia!*

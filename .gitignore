@@ -1,0 +1,14 @@
+# Configurazioni e dati locali
+.config/
+.penny_demo_profiles/
+.sudo_as_admin_successful
+uploads/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Sistema
+.DS_Store

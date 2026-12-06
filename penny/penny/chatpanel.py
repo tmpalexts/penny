@@ -1,0 +1,236 @@
+"""
+chatpanel.py — pannello di chat di Penny & Friends: cronologia, input e selettore modello.
+"""
+
+from __future__ import annotations
+
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QColor, QFont, QKeyEvent
+from PySide6.QtWidgets import (
+    QComboBox,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QScrollArea,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
+)
+
+from .duckai import MODELS
+
+_STYLE = """
+QWidget#ChatPanel {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 #262a3a, stop:1 #1c1f2c);
+    border: 1px solid #3a3f55;
+    border-radius: 14px;
+}
+QLabel#HeaderTitle { color: #e8eaf2; font-size: 13px; font-weight: bold; }
+QLabel#StatusLine { color: #8d93a8; font-size: 10px; }
+QScrollArea { border: none; background: transparent; }
+QWidget#ChatArea { background: transparent; }
+QLabel[role="msg"] {
+    border-radius: 10px;
+    padding: 8px 11px;
+    font-size: 12px;
+}
+QLineEdit {
+    background: #2c3145;
+    border: 1px solid #454c66;
+    border-radius: 9px;
+    padding: 8px 11px;
+    color: #e8eaf2;
+    font-size: 12px;
+}
+QLineEdit:focus { border-color: #6c7bff; }
+QPushButton#SendBtn {
+    background: #5b6cff;
+    color: white;
+    border: none;
+    border-radius: 9px;
+    padding: 8px 15px;
+    font-size: 12px;
+    font-weight: bold;
+}
+QPushButton#SendBtn:hover { background: #6c7bff; }
+QPushButton#SendBtn:disabled { background: #3a4058; color: #7a8098; }
+QComboBox {
+    background: #2c3145;
+    border: 1px solid #454c66;
+    border-radius: 7px;
+    padding: 4px 8px;
+    color: #c8cde0;
+    font-size: 10px;
+}
+QComboBox QAbstractItemView { background: #2c3145; color: #c8cde0; selection-background-color: #454c66; }
+QPushButton#IconBtn {
+    background: transparent;
+    border: none;
+    color: #8d93a8;
+    font-size: 13px;
+    padding: 2px 6px;
+}
+QPushButton#IconBtn:hover { color: #e8eaf2; }
+"""
+
+
+class MessageBubble(QWidget):
+    def __init__(self, text: str, mine: bool, parent=None):
+        super().__init__(parent)
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(4, 3, 4, 3)
+        lab = QLabel(text)
+        lab.setWordWrap(True)
+        lab.setTextFormat(Qt.TextFormat.PlainText)
+        lab.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Preferred)
+        lab.setMaximumWidth(300)
+        lab.setProperty("role", "msg")
+        if mine:
+            lab.setStyleSheet(
+                "background:#5b6cff; color:#ffffff; border-radius:10px; padding:8px 11px; font-size:12px;")
+            lay.addStretch(1)
+            lay.addWidget(lab)
+        else:
+            lab.setStyleSheet(
+                "background:#343a52; color:#e8eaf2; border-radius:10px; padding:8px 11px; font-size:12px;")
+            lay.addWidget(lab)
+            lay.addStretch(1)
+
+
+class ChatPanel(QWidget):
+    submitted = Signal(str)
+    model_changed = Signal(str)
+    reset_requested = Signal()
+    closed = Signal()
+
+    def __init__(self, parent=None):
+        super().__init__(parent, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint
+                         | Qt.WindowType.WindowStaysOnTopHint)
+        self.setObjectName("ChatPanel")
+        self.setStyleSheet(_STYLE)
+        self.setMinimumSize(360, 470)
+        self.resize(380, 510)
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(14, 12, 14, 12)
+        root.setSpacing(9)
+
+        # ---- header ----
+        head = QHBoxLayout()
+        title_box = QVBoxLayout()
+        self._title = QLabel("🖊️  Penny & Friends — amici del desktop")
+        self._title.setObjectName("HeaderTitle")
+        self._status = QLabel("duck.ai · connesso" )
+        self._status.setObjectName("StatusLine")
+        title_box.addWidget(self._title)
+        title_box.addWidget(self._status)
+        head.addLayout(title_box)
+        head.addStretch(1)
+
+        self.model_box = QComboBox()
+        for label, mid in MODELS.items():
+            self.model_box.addItem(label, mid)
+        self.model_box.currentIndexChanged.connect(
+            lambda i: self.model_changed.emit(self.model_box.itemData(i)))
+        head.addWidget(self.model_box)
+
+        reset_btn = QPushButton("⟳")
+        reset_btn.setObjectName("IconBtn")
+        reset_btn.setToolTip("Nuova conversazione")
+        reset_btn.clicked.connect(self.reset_requested.emit)
+        head.addWidget(reset_btn)
+
+        close_btn = QPushButton("✕")
+        close_btn.setObjectName("IconBtn")
+        close_btn.clicked.connect(self.close)
+        head.addWidget(close_btn)
+        root.addLayout(head)
+
+        # ---- cronologia ----
+        self._scroll = QScrollArea()
+        self._scroll.setWidgetResizable(True)
+        self._scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._area = QWidget()
+        self._area.setObjectName("ChatArea")
+        self._lay = QVBoxLayout(self._area)
+        self._lay.setContentsMargins(2, 4, 2, 4)
+        self._lay.setSpacing(5)
+        self._lay.addStretch(1)  # in fondo: i messaggi partono dall'alto
+        self._scroll.setWidget(self._area)
+        root.addWidget(self._scroll, 1)
+
+        # ---- input ----
+        row = QHBoxLayout()
+        self._input = QLineEdit()
+        self._input.setPlaceholderText("Scrivi qualcosa…")
+        self._input.returnPressed.connect(self._send)
+        row.addWidget(self._input, 1)
+        self._send_btn = QPushButton("Invia")
+        self._send_btn.setObjectName("SendBtn")
+        self._send_btn.clicked.connect(self._send)
+        row.addWidget(self._send_btn)
+        root.addLayout(row)
+
+        self._thinking_bubble = None
+
+    # ------------------------------------------------------------------ API
+
+    def set_status(self, text: str):
+        self._status.setText(text)
+
+    def set_persona(self, name: str, emoji: str):
+        self._title.setText(f"{emoji}  {name} — amici del desktop")
+
+    def set_busy(self, busy: bool):
+        self._input.setEnabled(not busy)
+        self._send_btn.setEnabled(not busy)
+
+    def add_message(self, text: str, mine: bool):
+        if self._thinking_bubble is not None:
+            self._lay.removeWidget(self._thinking_bubble)
+            self._thinking_bubble.deleteLater()
+            self._thinking_bubble = None
+        bubble = MessageBubble(text, mine)
+        self._lay.insertWidget(self._lay.count() - 1, bubble)  # prima dello stretch finale
+        self._scroll_to_bottom()
+        return bubble
+
+    def show_thinking(self):
+        bubble = self.add_message("• • •", mine=False)
+        self._thinking_bubble = bubble
+
+    def select_model(self, model_id: str):
+        idx = self.model_box.findData(model_id)
+        if idx >= 0:
+            self.model_box.blockSignals(True)
+            self.model_box.setCurrentIndex(idx)
+            self.model_box.blockSignals(False)
+
+    # ------------------------------------------------------------ interni
+
+    def _send(self):
+        text = self._input.text().strip()
+        if not text:
+            return
+        self._input.clear()
+        self.add_message(text, mine=True)
+        self.submitted.emit(text)
+
+    def _scroll_to_bottom(self):
+        from PySide6.QtCore import QTimer
+
+        def go():
+            bar = self._scroll.verticalScrollBar()
+            bar.setValue(bar.maximum())
+        QTimer.singleShot(0, go)
+
+    def keyPressEvent(self, event: QKeyEvent):
+        if event.key() == Qt.Key.Key_Escape:
+            self.close()
+        super().keyPressEvent(event)
+
+    def closeEvent(self, event):
+        self.closed.emit()
+        super().closeEvent(event)
