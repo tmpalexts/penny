@@ -13,7 +13,6 @@ import os
 import random
 import socketserver
 import sys
-import tempfile
 import time
 import uuid
 
@@ -24,6 +23,8 @@ from penny import tips                                # noqa: E402
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                       "penny", "characters", "assets")
 SPRITES_OK = {f for f in os.listdir(ASSETS) if f.endswith(".png")}
+ASSETS_OK = {f for f in os.listdir(ASSETS) if f.endswith((".png", ".wav"))}
+MIME = {".png": "image/png", ".wav": "audio/wav"}
 KIND = {"nina": "cat", "buddy": "dog", "penny": "pen"}
 EMOJI = {"nina": "🐱", "buddy": "🐶", "penny": "🖊️"}
 BASE_NAME = {"nina": "Nina", "buddy": "Buddy", "penny": "Penny"}
@@ -144,14 +145,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
-        if path.startswith("/sprite/"):
-            name = os.path.basename(path[len("/sprite/"):])
-            if name in SPRITES_OK:
+        if path.startswith(("/sprite/", "/assets/")):
+            prefix = "/sprite/" if path.startswith("/sprite/") else "/assets/"
+            name = os.path.basename(path[len(prefix):])
+            if name in ASSETS_OK:
                 with open(os.path.join(ASSETS, name), "rb") as f:
                     data = f.read()
+                ext = os.path.splitext(name)[1].lower()
                 self.send_response(200)
-                self.send_header("Content-Type", "image/png")
+                self.send_header("Content-Type", MIME.get(ext, "application/octet-stream"))
                 self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "public, max-age=3600")
                 self.end_headers()
                 self.wfile.write(data)
                 return
@@ -228,7 +232,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     reaction = random.choice([
                         f"Ah, ti piace {topics[0].replace(chr(95), chr(32))}! Lo terrò a mente 🌟",
                         f"{topics[0].replace(chr(95), chr(32)).capitalize()}… mi hai fatto venire curiosità! 📝",
-                        f"Segnato! Da oggi sappiamo qualcosa in più su di te 😊",
+                        "Segnato! Da oggi sappiamo qualcosa in più su di te 😊",
                     ])
             prof.interact("chat")
             self._json({"reaction": reaction, "state": self._state(sess)})

@@ -1,10 +1,13 @@
 [Desktop Entry]
-Name=Penny
-Comment=Il tuo compagno del desktop — animali e penna che vivono sullo schermo
-Exec=python3 -m penny
-Path=.
+Name=Penny & Friends
+GenericName=Amici del desktop
+Comment=Penny, Nina e Buddy: tre amici che vivono sul tuo schermo
+Exec=penny
+TryExec=penny
 Icon=penny
 Terminal=false
 Type=Application
-Categories=Utility;Chat;
+Categories=Utility;Education;Game;
+Keywords=pet;compagnia;bambini;tamagotchi;penny;
 StartupNotify=false
+StartupWMClass=Penny

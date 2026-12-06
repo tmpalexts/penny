@@ -4,9 +4,13 @@ import argparse
 import logging
 import sys
 
+from . import __version__
+
 
 def main():
     parser = argparse.ArgumentParser(prog="penny", description="Penny & Friends — amici del desktop")
+    parser.add_argument("--version", action="version",
+                        version=f"Penny & Friends {__version__}")
     parser.add_argument("--model", help="id modello duck.ai (es. gpt-5.4-mini)")
     parser.add_argument("--character", choices=["penny", "nina", "buddy", "felix"],
                         help="personaggio principale (gli altri vivono comunque sullo schermo)")

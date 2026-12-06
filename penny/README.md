@@ -1,5 +1,11 @@
 # 🖊️ Penny & Friends — amici del desktop per tutti
 
+> 🌐 **Demo online, senza installazione:** <https://tmpalexts.github.io/penny/>
+> (versione tascabile: <https://tmpalexts.github.io/penny/pocket.html>)
+>
+> Il README principale del repository, con installazione, architettura e
+> istruzioni per contribuire, è in [`../README.md`](../README.md).
+
 Tre piccoli amici che vivono sul tuo schermo e ti tengono compagnia:
 
 | | |
@@ -109,7 +115,9 @@ La funzione "curiosità" è progettata per **non spiarti in alcun modo**:
    non viene mai inviato nulla di ciò che fai, scrivi o apri
 2. **Nessuna lettura** di schermo, tastiera, file, appunti o metadati
 3. Ogni ricerca parte da una **conversazione nuova**, senza contesto personale
-4. **Zero telemetria** e zero statistiche locali
+4. **Zero telemetria** e zero servizi di analisi: le sole statistiche
+   (coccole, giochi, interessi) sono locali e servono a personalizzare
+   la compagnia; puoi cancellare il file del profilo in qualsiasi momento
 5. Si può **disattivare** dal menu tasto destro → "🔍 Curiosità da duck.ai"
 
 **Sul mouse** 🖱️ — l'app legge la posizione del cursore, **solo in locale**,
@@ -178,6 +186,23 @@ penny/
   Nessun logo o testo di terzi è incluso.
 - duck.ai è un servizio pubblico di DuckDuckGo: questo client è non
   ufficiale e pensato per uso personale e moderato.
+- Codice e personaggi originali sono distribuiti con licenza
+  [MIT](../LICENSE).
+
+## 🌐 Demo web e manutenzione
+
+La cartella `docs/` contiene la versione statica pubblicata su GitHub Pages.
+Si ricostruisce dalla radice del repository:
+
+```bash
+python3 tools/build_site.py
+python3 -m unittest discover -s tests -v
+```
+
+La build separa immagini e audio dall'HTML, li ottimizza e attiva la
+modalità `data-static`: la demo non chiama `/api/*` né servizi esterni.
+I nomi e le risposte restano nel browser e si cancellano dal pulsante
+«Dimentica i dati».
 
 ## ❓ FAQ
 

@@ -16,7 +16,7 @@ import math
 import os
 import random
 
-from PySide6.QtCore import QPointF, QRectF
+from PySide6.QtCore import QPointF
 from PySide6.QtGui import QPainter, QPixmap, QTransform
 
 ASSETS = os.path.join(os.path.dirname(__file__), "characters", "assets")
@@ -499,7 +499,6 @@ class Rig:
             a0 = self.tail[0].theta + pitch * 0.4
             x, y = base.x(), base.y()
             seg1 = P.tail_len * 0.55
-            seg2 = P.tail_len * 0.5
             self._draw_part(p, "tail_base", x, y, a0, anchor=(0.06, 0.5))
             ex = x + math.cos(a0) * seg1
             ey = y + math.sin(a0) * seg1
@@ -542,7 +541,6 @@ class Rig:
                 if gw != ppix.width():
                     ppix = ppix.scaled(gw, gh, Qt.AspectRatioMode.KeepAspectRatio,
                                        Qt.TransformationMode.SmoothTransformation)
-                pp = p.device()
                 x0, y0 = ex + look - ppix.width() / 2, ey - ppix.height() / 2
                 p.drawPixmap(QPointF(x0, y0), ppix)
 

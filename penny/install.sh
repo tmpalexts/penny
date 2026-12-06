@@ -31,6 +31,8 @@ source .venv/bin/activate
 echo "→ Installo le dipendenze Python…"
 pip install --quiet --upgrade pip
 pip install --quiet -r requirements.txt
+# Installa anche il comando `penny` dentro l'ambiente virtuale.
+pip install --quiet --no-deps -e "$HERE/.."
 
 # solver opzionale per la sfida di duck.ai
 if command -v node >/dev/null 2>&1; then
@@ -104,21 +106,38 @@ APP_DIR="$HOME/.local/share/applications"
 mkdir -p "$APP_DIR"
 cat > "$APP_DIR/penny.desktop" <<EOF
 [Desktop Entry]
-Name=Penny
-Comment=Il tuo compagno del desktop — animali e penna che vivono sullo schermo
-Exec=$HERE/.venv/bin/python -m penny
+Name=Penny & Friends
+GenericName=Amici del desktop
+Comment=Penny, Nina e Buddy: tre amici che vivono sul tuo schermo
+Exec=$HERE/.venv/bin/penny
+TryExec=$HERE/.venv/bin/penny
 Path=$HERE
 Icon=$ICON
 Terminal=false
 Type=Application
-Categories=Utility;Chat;
+Categories=Utility;Education;Game;
+Keywords=pet;compagnia;bambini;tamagotchi;penny;
 StartupNotify=false
+StartupWMClass=Penny
 EOF
 update-desktop-database "$APP_DIR" 2>/dev/null || true
 
+# comando breve ~/.local/bin/penny
+BIN_DIR="$HOME/.local/bin"
+mkdir -p "$BIN_DIR"
+cat > "$BIN_DIR/penny" <<EOF
+#!/usr/bin/env bash
+exec "$HERE/.venv/bin/penny" "\$@"
+EOF
+chmod +x "$BIN_DIR/penny"
+
 echo
-echo "✅ Fatto! Trovi «Penny» nel menu applicazioni."
-echo "   Avvio rapido:  $HERE/.venv/bin/python -m penny"
+echo "✅ Fatto! Trovi «Penny & Friends» nel menu applicazioni."
+echo "   Avvio rapido:  penny"
+case ":$PATH:" in
+    *":$BIN_DIR:"*) ;;
+    *) echo "   (aggiungi $BIN_DIR al PATH se il comando non viene trovato)";;
+esac
 echo
 echo "📎 Consigli:"
 echo "   - Node.js per le chat AI:  sudo apt install nodejs"

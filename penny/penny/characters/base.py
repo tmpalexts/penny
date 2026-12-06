@@ -13,8 +13,6 @@ from PySide6.QtCore import Property, QEasingCurve, QPropertyAnimation, Qt, QTime
 from PySide6.QtGui import (
     QBrush,
     QColor,
-    QConicalGradient,
-    QLinearGradient,
     QPainter,
     QPainterPath,
     QPixmap,

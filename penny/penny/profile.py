@@ -232,6 +232,9 @@ class Profile:
         if not self.data.get("install_id"):
             self.data["install_id"] = uuid.uuid4().hex[:12]
             self.save()
+        elif not os.path.exists(self.path):
+            # una nuova installazione va salvata subito: non solo in RAM
+            self.save()
 
     # ─────────────────────────────────────────────────── persistenza
 
@@ -258,7 +261,9 @@ class Profile:
 
     def save(self):
         try:
-            os.makedirs(os.path.dirname(self.path), exist_ok=True)
+            # abspath gestisce anche un semplice "profilo.json" senza cartella
+            directory = os.path.dirname(os.path.abspath(self.path))
+            os.makedirs(directory, exist_ok=True)
             tmp = self.path + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(self.data, f, ensure_ascii=False, indent=1)
