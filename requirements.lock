@@ -66,6 +66,8 @@ shiboken6==6.12.1
     # via pyside6-essentials
 six==1.17.0
     # via html5lib
+tomli==2.5.0
+    # via penny-and-friends (pyproject.toml)
 virtualenv==21.16.0
     # via pre-commit
 webencodings==0.6.1

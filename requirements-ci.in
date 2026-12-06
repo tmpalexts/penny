@@ -6,3 +6,6 @@ html5lib>=1.1
 pytest>=8.0
 quickjs>=1.19
 ruff>=0.6
+# build usa tomli su Python 3.10: va incluso nel lock anche se generato
+# con una versione più recente, perché la CI installa con --require-hashes.
+tomli>=1.1.0
