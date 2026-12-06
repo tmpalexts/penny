@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from importlib import metadata
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -120,6 +121,10 @@ class PackagingTests(unittest.TestCase):
         json.dumps(sbom)
 
     def test_sbom_desktop_include_runtime_python(self):
+        try:
+            metadata.distribution("PySide6-Essentials")
+        except metadata.PackageNotFoundError:
+            self.skipTest("dipendenze runtime Qt non installate nel runner")
         from generate_sbom import build_sbom
 
         sbom = build_sbom(target="linux", arch="x86_64")
