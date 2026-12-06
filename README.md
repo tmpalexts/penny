@@ -344,8 +344,9 @@ python3 tools/build_site.py
 ```
 
 La build è autonoma: usa solo la libreria standard. Se trova
-ImageMagick (`convert`) ottimizza le immagini in WebP; in caso contrario
-copia i PNG/JPEG originali. Il sito non include audio: la melodia è
+ImageMagick (`convert`) ottimizza i ritratti opachi in WebP lossless; gli sprite
+con trasparenza restano PNG perché il WebP altera i bordi alfa nel browser.
+In caso contrario copia i PNG/JPEG originali. Il sito non include audio: la melodia è
 sintetizzata solo al passaggio del mouse, dopo un gesto di consenso.
 
 Per provarlo in locale:

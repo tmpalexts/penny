@@ -4,10 +4,12 @@
 Sorgenti:  penny/motion.html e penny/demo.html
 Uscita:    docs/ (pronta per GitHub Pages)
 
-La demo principale non contiene più immagini/audio in base64: gli asset
-vengono copiati in docs/assets, convertiti in WebP quando ImageMagick è
-disponibile e i WAV vengono ricampionati a 22 kHz. La pagina risultante
-non effettua alcuna richiesta a server o API esterne.
+La demo principale non contiene più immagini/audio in base64: gli sprite
+vengono copiati in docs/assets come PNG, i ritratti opachi in WebP lossless
+quando ImageMagick è disponibile e i WAV vengono ricampionati a 22 kHz.
+Gli sprite restano PNG perché il WebP, anche lossless, altera nel browser i
+colori dei bordi semitrasparenti della pixel-art. La pagina risultante non
+effettua alcuna richiesta a server o API esterne.
 
 Uso:
     python3 tools/build_site.py
@@ -133,19 +135,17 @@ def build_motion(optimize: bool) -> None:
     text = text.replace(marker, RIG3D.read_text(encoding="utf-8"), 1)
     sprite_names = asset_names(text, "SPRITE_DATA")
     audio_names = asset_names(text, "AUDIO_DATA")
-    use_webp = optimize and bool(shutil.which("convert"))
-    ext = ".webp" if use_webp else ".png"
-
+    # Niente WebP per gli sprite: Chrome/Skia ricampiona in modo diverso
+    # i colori premoltiplicati dei bordi alfa e rovina la pixel-art, anche
+    # quando il file VP8L è dichiarato lossless. Copiamo i PNG sorgente.
+    ext = ".png"
     for name in sprite_names:
         src = ASSET_SRC / f"{name}.png"
         if not src.exists():
             raise SystemExit(f"Asset mancante: {src}")
         dest = OUT / "assets" / "sprites" / f"{name}{ext}"
-        if use_webp:
-            optimize_image(src, dest, True)
-        else:
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(src, dest)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, dest)
     sounds_dir = OUT / "assets" / "sounds"
     sounds_dir.mkdir(parents=True, exist_ok=True)
     for name in audio_names:

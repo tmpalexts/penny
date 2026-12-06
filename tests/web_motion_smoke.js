@@ -219,7 +219,7 @@ assert(value("liftY") === 0, "dopo pointercancel il pet non torna a terra");
 
 // Se prima la posa e poi il riposo non caricano, compare la zampina locale.
 vm.runInContext('recoverSprites(); lastSpriteRequest = "nina_dangle"', sandbox);
-petImg.src = "assets/sprites/non-esiste.webp";
+petImg.src = "assets/sprites/non-esiste.png";
 petImg.dispatchEvent({ type: "error" });
 assert(petImg.src.includes("nina_idle"), "manca il tentativo con la posa di riposo");
 petImg.dispatchEvent({ type: "error" });

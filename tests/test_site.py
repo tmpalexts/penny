@@ -69,6 +69,31 @@ class SiteTests(unittest.TestCase):
         for name in sounds:
             self.assertTrue((DOCS / "assets" / "sounds" / f"{name}.wav").exists())
 
+    def test_sprite_png_fedeli_ai_file_sorgente(self):
+        """Il WebP rovina gli alfa nel browser: gli sprite restano PNG.
+
+        Il confronto byte per byte impedisce sia conversioni lossy sia
+        ricolorazioni/aloni introdotti da una nuova pipeline di build.
+        """
+        sprites = json.loads(
+            re.search(
+                r"const SPRITE_DATA = Object\.fromEntries\(\s*(\[.*?\])\.map",
+                self.index,
+                re.S,
+            ).group(1)
+        )
+        self.assertEqual(len(sprites), 77)
+        self.assertIn(".png", self.index)
+        self.assertNotIn("assets/sprites/${n}.webp", self.index)
+        source = ROOT / "penny" / "penny" / "characters" / "assets"
+        built = DOCS / "assets" / "sprites"
+        self.assertEqual(len(list(built.glob("*.webp"))), 0)
+        for name in sprites:
+            original = source / f"{name}.png"
+            published = built / f"{name}.png"
+            self.assertTrue(published.is_file(), published)
+            self.assertEqual(published.read_bytes(), original.read_bytes(), name)
+
     def test_javascript_senza_errori_di_sintassi(self):
         node = shutil.which("node")
         if not node:
