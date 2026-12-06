@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "penny"))
 
-from penny.profile import Profile, QUESTION_OPTIONS, QUESTIONS  # noqa: E402
+from penny.profile import QUESTION_OPTIONS, QUESTIONS, Profile  # noqa: E402
 from penny.rhythm import BehaviorRhythm  # noqa: E402
 from penny.tips import JOKES, TIPS, _Bag  # noqa: E402
 
@@ -99,8 +99,7 @@ class RhythmTests(unittest.TestCase):
         b = BehaviorRhythm("cat", "Nina")
         a.reseed(now)
         b.reseed(now)
-        self.assertEqual([a._rng.random() for _ in range(5)],
-                         [b._rng.random() for _ in range(5)])
+        self.assertEqual([a._rng.random() for _ in range(5)], [b._rng.random() for _ in range(5)])
 
     def test_energia_circadiana_sempre_nei_limiti(self):
         for kind in ("cat", "dog", "pen"):

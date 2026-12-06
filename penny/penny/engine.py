@@ -18,10 +18,10 @@ from . import tips
 from .duckai import (
     DEFAULT_MODEL,
     MODELS,
-    ChallengeError,
-    DuckAIError,
-    DuckAIClient,
     CancelledError,
+    ChallengeError,
+    DuckAIClient,
+    DuckAIError,
     ModelUnavailableError,
     RateLimitError,
     describe_error,
@@ -63,33 +63,51 @@ class OfflinePersonality:
             return f"{me} {random.choice(tips.SELF_DESCRIPTIONS) if hasattr(tips, 'SELF_DESCRIPTIONS') else 'Felice di conoscerti!'}"
         if any(k in t for k in ("barzelt", "scherz", "battut", "joke", "ridere", "divert", "umor")):
             return tips.random_joke()
-        if any(k in t for k in ("aiuto", "help", "come faccio", "non funziona", "problema", "consiglio")):
-            return ("Tranquillo, ci pensiamo insieme! Dimmi cosa succede e "
-                    f"troviamo una soluzione, un passo alla volta. {self.emoji}")
+        if any(
+            k in t
+            for k in ("aiuto", "help", "come faccio", "non funziona", "problema", "consiglio")
+        ):
+            return (
+                "Tranquillo, ci pensiamo insieme! Dimmi cosa succede e "
+                f"troviamo una soluzione, un passo alla volta. {self.emoji}"
+            )
         if any(k in t for k in ("triste", "solo", "stanco", "noia", "noios", "sigh", "ansia")):
-            return ("Ehi, sono qui con te. Anche i giorni così passano: vuoi "
-                    "una battuta, un consiglio o solo una bella chiacchierata?")
+            return (
+                "Ehi, sono qui con te. Anche i giorni così passano: vuoi "
+                "una battuta, un consiglio o solo una bella chiacchierata?"
+            )
         if any(k in t for k in ("grazie", "thanks", "thx", "gentile")):
             return f"Di nulla! È per questo che sono qui. {self.emoji}"
         if any(k in t for k in ("addio", "arrivederci", "ciao ciao", "bye", "esco", "notte")):
             return "A presto! Io resto qui, sullo schermo, come sempre. 💤"
         if any(k in t for k in ("scuola", "studio", "esame", "compiti", "voto")):
-            return ("Lo studio è un viaggio, non una gara! Organizzati con "
-                    "piccoli passi e ricorda di fare pause. Ce la farai! 📚")
+            return (
+                "Lo studio è un viaggio, non una gara! Organizzati con "
+                "piccoli passi e ricorda di fare pause. Ce la farai! 📚"
+            )
         if any(k in t for k in ("lavoro", "ufficio", "colleghi", "capo")):
-            return ("Il lavoro è importante, ma anche tu lo sei! Ricordati di "
-                    "staccare ogni tanto e di festeggiare i piccoli successi. 💪")
+            return (
+                "Il lavoro è importante, ma anche tu lo sei! Ricordati di "
+                "staccare ogni tanto e di festeggiare i piccoli successi. 💪"
+            )
         if any(k in t for k in ("cibo", "mangiare", "ricetta", "cucinare", "fame", "dolce")):
-            return ("Mmmh, parlar di cibo mi fa venire fame… anche se sono una "
-                    "pennina! Hai un piatto preferito? Raccontamelo! 🍝")
+            return (
+                "Mmmh, parlar di cibo mi fa venire fame… anche se sono una "
+                "pennina! Hai un piatto preferito? Raccontamelo! 🍝"
+            )
         return tips.random_fallback() if random.random() < 0.5 else tips.random_companion()
 
 
 class ChatEngine:
     """Interfaccia unica: duck.ai quando possibile, personalità locale sennò."""
 
-    def __init__(self, model: str = DEFAULT_MODEL, voice: Optional[str] = None,
-                 name: str = "Penny", emoji: str = "🖊️"):
+    def __init__(
+        self,
+        model: str = DEFAULT_MODEL,
+        voice: Optional[str] = None,
+        name: str = "Penny",
+        emoji: str = "🖊️",
+    ):
         self.model = model if model in MODELS.values() else DEFAULT_MODEL
         self.voice = voice or DEFAULT_VOICE
         self.name = name
@@ -101,7 +119,7 @@ class ChatEngine:
         self.last_was_cancelled = False
         self.last_error = ""
         self.family_mode = False
-        self.profile_extra = ""   # contesto dal profilo: coerenza nel tempo
+        self.profile_extra = ""  # contesto dal profilo: coerenza nel tempo
         self._active_cancel = None
         self._cancel_guard = threading.Lock()
 
@@ -120,7 +138,7 @@ class ChatEngine:
         if clean == self.profile_extra:
             return
         self.profile_extra = clean
-        self._client = None   # il prompt cambia → nuova conversazione coerente
+        self._client = None  # il prompt cambia → nuova conversazione coerente
 
     def _system_prompt(self) -> str:
         extra = f" {self.profile_extra}" if self.profile_extra else ""
@@ -156,8 +174,9 @@ class ChatEngine:
     def _consume(client, text, *, timeout, cancel_event, on_token, on_status) -> str:
         chunks = []
         try:
-            for event in client.stream(text, timeout=timeout, cancel_event=cancel_event,
-                                       on_status=on_status):
+            for event in client.stream(
+                text, timeout=timeout, cancel_event=cancel_event, on_status=on_status
+            ):
                 msg = event.get("message")
                 if isinstance(msg, str) and msg:
                     chunks.append(msg)
@@ -170,8 +189,9 @@ class ChatEngine:
             exc.partial_reply = "".join(chunks).strip()
             raise
 
-    def ask(self, text: str, *, timeout: float = 90.0, on_token=None,
-            on_status=None, cancel_event=None) -> str:
+    def ask(
+        self, text: str, *, timeout: float = 90.0, on_token=None, on_status=None, cancel_event=None
+    ) -> str:
         """Risponde alla domanda. Mai solleva eccezioni verso la GUI.
 
         on_token(testo) riceve i pezzi in streaming; on_status(stato,
@@ -190,9 +210,14 @@ class ChatEngine:
         with self._lock:
             try:
                 client = self._get_client()
-                reply = self._consume(client, text, timeout=timeout,
-                                      cancel_event=cancel_event, on_token=on_token,
-                                      on_status=on_status)
+                reply = self._consume(
+                    client,
+                    text,
+                    timeout=timeout,
+                    cancel_event=cancel_event,
+                    on_token=on_token,
+                    on_status=on_status,
+                )
                 if reply:
                     self.last_was_ai = True
                     return reply
@@ -221,9 +246,14 @@ class ChatEngine:
                     self._client = client
                     if on_status:
                         on_status("retry", "Cambio modello e riprovo…")
-                    reply = self._consume(client, text, timeout=timeout,
-                                          cancel_event=cancel_event, on_token=on_token,
-                                          on_status=on_status)
+                    reply = self._consume(
+                        client,
+                        text,
+                        timeout=timeout,
+                        cancel_event=cancel_event,
+                        on_token=on_token,
+                        on_status=on_status,
+                    )
                     if reply:
                         self.last_was_ai = True
                         return reply
@@ -259,17 +289,18 @@ class ChatEngine:
                 on_token(reply)
             return reply
 
-    def ask_background(self, text: str, callback, on_token=None,
-                       on_status=None) -> threading.Event:
+    def ask_background(self, text: str, callback, on_token=None, on_status=None) -> threading.Event:
         """ask() in un thread; restituisce l'evento per annullare la richiesta."""
         cancel = threading.Event()
         with self._cancel_guard:
             self._active_cancel = cancel
+
         def run():
             try:
                 try:
-                    reply = self.ask(text, on_token=on_token, on_status=on_status,
-                                     cancel_event=cancel)
+                    reply = self.ask(
+                        text, on_token=on_token, on_status=on_status, cancel_event=cancel
+                    )
                 except Exception as e:  # paranoia suprema
                     log.error("worker crash: %s", e)
                     self.last_was_ai = False
@@ -283,5 +314,6 @@ class ChatEngine:
                 with self._cancel_guard:
                     if self._active_cancel is cancel:
                         self._active_cancel = None
+
         threading.Thread(target=run, daemon=True).start()
         return cancel

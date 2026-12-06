@@ -5,6 +5,8 @@ Penny la pennina creativa, Nina la gattina coccolona e Buddy il cucciolo
 Golden: camminano, giocano, dormono, fanno versi e chiacchierano con te.
 Niente account, niente pubblicità, niente telemetria.
 
+[![CI](https://github.com/tmpalexts/penny/actions/workflows/ci.yml/badge.svg)](https://github.com/tmpalexts/penny/actions/workflows/ci.yml)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](pyproject.toml)
 [![Demo online](https://img.shields.io/badge/demo-online-5b6cff.svg)](https://tmpalexts.github.io/penny/)
 [![Licenza MIT](https://img.shields.io/badge/licenza-MIT-green.svg)](LICENSE)
 
@@ -198,7 +200,14 @@ servizi di analisi.
 ├── docs/                      # sito statico pubblicato su GitHub Pages
 ├── tools/build_site.py        # genera docs/ senza dipendenze obbligatorie
 ├── tests/                     # test di cuore, profilo, frasi e sito
-├── pyproject.toml             # pacchetto Python e comando `penny`
+├── .github/                   # CI, Dependabot e template della comunità
+├── pyproject.toml             # pacchetto, Ruff e comando `penny`
+├── requirements.lock          # ambiente di sviluppo completo e riproducibile
+├── requirements-ci.lock       # strumenti CI leggeri, con hash
+├── .pre-commit-config.yaml    # controlli automatici prima del commit
+├── CONTRIBUTING.md            # ambiente, test e regole per i contributi
+├── SECURITY.md                # segnalazione privata delle vulnerabilità
+├── CODE_OF_CONDUCT.md         # regole della comunità
 └── LICENSE
 ```
 
@@ -222,10 +231,29 @@ trascinamento. Non viene mai mostrata una sprite in piedi per errore.
 
 ## 🧪 Sviluppo e test
 
-I test del cuore non richiedono PySide6:
+Prepara un ambiente completo e installa i controlli pre-commit:
 
 ```bash
-python3 -m unittest discover -s tests -v
+python3 -m venv .venv
+source .venv/bin/activate
+python3 -m pip install -e '.[dev]'
+pre-commit install
+```
+
+I test del cuore non richiedono l'interfaccia grafica; la suite normale
+non contatta duck.ai:
+
+```bash
+python3 -m pytest
+python3 -m ruff check penny tests tools
+python3 -m ruff format --check penny tests tools
+```
+
+Su una copia appena clonata, ricostruisci il sito prima dei test che ne
+controllano gli asset:
+
+```bash
+python3 tools/build_site.py --no-optimize
 ```
 
 Verifica anche la sintassi di tutti i moduli:
@@ -234,6 +262,11 @@ Verifica anche la sintassi di tutti i moduli:
 python3 -m py_compile penny/penny/*.py penny/penny/characters/*.py
 (cd penny && python3 -m penny --version)
 ```
+
+Le dipendenze sono fissate in `requirements.lock` (sviluppo completo) e
+`requirements-ci.lock` (verifica leggera con hash). I contributori trovano
+il flusso completo in [CONTRIBUTING.md](CONTRIBUTING.md); le vulnerabilità
+si segnalano privatamente secondo [SECURITY.md](SECURITY.md).
 
 ### Ricostruire il sito
 
@@ -323,7 +356,11 @@ Segnalazioni e miglioramenti sono benvenuti. Prima di una proposta:
 1. apri una issue descrivendo comportamento atteso e osservato;
 2. mantieni testi e interfaccia adatti a un pubblico generale;
 3. non aggiungere tracciamento, dipendenze superflue o contenuti di terzi;
-4. esegui `python3 -m unittest discover -s tests -v`.
+4. segui [CONTRIBUTING.md](CONTRIBUTING.md) per ambiente, test e stile;
+5. rispetta il [Codice di condotta](CODE_OF_CONDUCT.md).
+
+Per una vulnerabilità non aprire una issue pubblica: usa il canale
+privato descritto in [SECURITY.md](SECURITY.md).
 
 ## ⚖️ Licenza
 

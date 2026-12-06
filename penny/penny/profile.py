@@ -7,6 +7,7 @@ rafforzano la personalità del pet (giocherellone, affettuoso, festoso).
 
 Solo libreria standard: usabile dall'app desktop e dalla demo.
 """
+
 from __future__ import annotations
 
 import json
@@ -20,138 +21,183 @@ import uuid
 
 # (id, testo, tags) — tags = argomenti da intercettare nelle risposte
 QUESTIONS = [
-    ("q_music",   "Che musica ti piace ascoltare mentre lavori o studi? 🎵", ["musica"]),
-    ("q_mare",    "Sei più mare o montagna? 🏖️⛰️", ["mare", "montagna", "natura", "viaggi"]),
-    ("q_food",    "Cosa hai mangiato di buono ultimamente? 🍝", ["cibo", "cucina"]),
-    ("q_color",   "Qual è il tuo colore preferito? 🎨", ["colori"]),
-    ("q_pet",     "Hai un animaletto a casa? Raccontami! 🐾", ["animali"]),
-    ("q_free",    "Cosa ami fare nel tempo libero? 🌟", ["tempo_libero"]),
+    ("q_music", "Che musica ti piace ascoltare mentre lavori o studi? 🎵", ["musica"]),
+    ("q_mare", "Sei più mare o montagna? 🏖️⛰️", ["mare", "montagna", "natura", "viaggi"]),
+    ("q_food", "Cosa hai mangiato di buono ultimamente? 🍝", ["cibo", "cucina"]),
+    ("q_color", "Qual è il tuo colore preferito? 🎨", ["colori"]),
+    ("q_pet", "Hai un animaletto a casa? Raccontami! 🐾", ["animali"]),
+    ("q_free", "Cosa ami fare nel tempo libero? 🌟", ["tempo_libero"]),
     ("q_morning", "Sei più mattiniero o nottambulo? 🌅🌙", ["routine"]),
-    ("q_book",    "Ultimo libro o film che ti è piaciuto? 📚🎬", ["libri", "film", "storie"]),
-    ("q_travel",  "Qual è il viaggio dei tuoi sogni? ✈️", ["viaggi"]),
-    ("q_laugh",   "Cosa ti fa ridere di più? 😂", ["umorismo"]),
-    ("q_sport",   "Fai qualche sport o attività fisica? ⚽", ["sport"]),
-    ("q_season",  "La tua stagione preferita dell'anno? 🍂☀️", ["stagioni", "natura"]),
-    ("q_game",    "Giochi a videogiochi, giochi da tavolo o carte? 🎲", ["giochi"]),
-    ("q_cook",    "Ti piace cucinare? Qual è la tua specialità? 👨‍🍳", ["cucina", "cibo"]),
-    ("q_dream",   "Da bambino cosa sognavi di fare da grande? 🚀", ["sogni"]),
-    ("q_friend",  "Cosa ami di più degli amici? 💛", ["amicizia"]),
+    ("q_book", "Ultimo libro o film che ti è piaciuto? 📚🎬", ["libri", "film", "storie"]),
+    ("q_travel", "Qual è il viaggio dei tuoi sogni? ✈️", ["viaggi"]),
+    ("q_laugh", "Cosa ti fa ridere di più? 😂", ["umorismo"]),
+    ("q_sport", "Fai qualche sport o attività fisica? ⚽", ["sport"]),
+    ("q_season", "La tua stagione preferita dell'anno? 🍂☀️", ["stagioni", "natura"]),
+    ("q_game", "Giochi a videogiochi, giochi da tavolo o carte? 🎲", ["giochi"]),
+    ("q_cook", "Ti piace cucinare? Qual è la tua specialità? 👨‍🍳", ["cucina", "cibo"]),
+    ("q_dream", "Da bambino cosa sognavi di fare da grande? 🚀", ["sogni"]),
+    ("q_friend", "Cosa ami di più degli amici? 💛", ["amicizia"]),
     ("q_weekend", "Il tuo weekend ideale com'è? 🛋️🌳", ["tempo_libero", "riposo"]),
-    ("q_tech",    "Che cosina tecnologica non potresti mai abbandonare? 📱", ["tecnologia"]),
-    ("q_sweet",   "Dolce o salato? 🍰🧂", ["cibo"]),
-    ("q_emoji",   "Qual è la tua emoji preferita? 😊", ["umorismo", "colori"]),
-    ("q_plant",   "Hai piante a casa? Le curi bene? 🌱", ["natura", "piante"]),
-    ("q_sound",   "Qual è il suono che ti rilassa di più? 🌊🔥", ["natura", "musica"]),
-    ("q_party",   "Sei più festa con gli amici o serata tranquilla? 🎉🕯️", ["feste", "amicizia"]),
-    ("q_learn",   "Cosa ti piacerebbe imparare questo anno? 📖", ["imparare", "crescita"]),
+    ("q_tech", "Che cosina tecnologica non potresti mai abbandonare? 📱", ["tecnologia"]),
+    ("q_sweet", "Dolce o salato? 🍰🧂", ["cibo"]),
+    ("q_emoji", "Qual è la tua emoji preferita? 😊", ["umorismo", "colori"]),
+    ("q_plant", "Hai piante a casa? Le curi bene? 🌱", ["natura", "piante"]),
+    ("q_sound", "Qual è il suono che ti rilassa di più? 🌊🔥", ["natura", "musica"]),
+    ("q_party", "Sei più festa con gli amici o serata tranquilla? 🎉🕯️", ["feste", "amicizia"]),
+    ("q_learn", "Cosa ti piacerebbe imparare questo anno? 📖", ["imparare", "crescita"]),
 ]
 
 
 QUESTION_OPTIONS = {
-    "q_music": [("🎵 Musica sempre, anche forte", ["musica"]),
-                ("Solo di sottofondo", ["musica"]),
-                ("Meglio il silenzio", []),
-                ("Dipende dal momento", [])],
-    "q_mare": [("🏖️ Mare!", ["mare", "natura"]),
-               ("⛰️ Montagna!", ["montagna", "natura"]),
-               ("🏕️ Entrambi, basta natura", ["natura"]),
-               ("🏙️ Città tutta la vita", ["citta"])],
-    "q_food": [("🍝 Pasta fatta in casa", ["cucina", "cibo"]),
-               ("🍕 Pizza o sushi da asporto", ["cibo", "ristoranti"]),
-               ("🥗 Qualcosa di leggero", ["sano", "cibo"]),
-               ("🍰 Un dolce buono", ["dolci", "cibo"])],
-    "q_color": [("🔴 Rosso o corallo", ["colori"]),
-                ("🔵 Blu o azzurro", ["colori"]),
-                ("🌿 Verde natura", ["colori", "natura"]),
-                ("🌈 Cambia sempre", ["colori"])],
-    "q_pet": [("🐶 Sì, un cane", ["animali", "cani"]),
-              ("🐱 Sì, un gatto", ["animali", "gatti"]),
-              ("🐢 Altri animali", ["animali"]),
-              ("No, per ora", [])],
-    "q_free": [("📚 Leggere", ["libri", "tempo_libero"]),
-               ("🎬 Film e serie", ["film", "tempo_libero"]),
-               ("🚶 Stare all'aria aperta", ["natura", "passeggiate", "tempo_libero"]),
-               ("🎮 Giochi e divertimento", ["giochi", "tempo_libero"])],
-    "q_morning": [("🌅 Mattiniero", ["mattina", "routine"]),
-                  ("🌙 Nottambulo", ["sera", "notte", "routine"]),
-                  ("🔄 Dipende dal giorno", []),
-                  ("😴 Amo dormire", ["sonno"])],
-    "q_book": [("📚 Un libro", ["libri"]),
-               ("🎬 Un film", ["film"]),
-               ("📺 Una serie TV", ["serie-tv"]),
-               ("Non ricordo… 😅", [])],
-    "q_travel": [("🏝️ Isole e mare", ["viaggi", "mare"]),
-                 ("🗾 Città d'arte", ["viaggi", "arte"]),
-                 ("🏔️ Montagna e natura", ["viaggi", "montagna", "natura"]),
-                 ("🚀 Viaggi lunghi nel mondo", ["viaggi"])],
-    "q_laugh": [("😂 Le battute", ["umorismo"]),
-                ("🐶 Gli animali buffi", ["umorismo", "animali"]),
-                ("🎬 Le commedie", ["umorismo", "film"]),
-                ("👥 Gli amici", ["umorismo", "amici"])],
-    "q_sport": [("🏃 Corsa o passeggiate", ["sport", "passeggiate"]),
-                ("🧘 Palestra o yoga", ["sport", "yoga"]),
-                ("⚽ Sport di squadra", ["sport"]),
-                ("😅 Niente per ora", [])],
-    "q_season": [("☀️ Estate", ["estate"]),
-                 ("❄️ Inverno", ["inverno"]),
-                 ("🌸 Primavera", ["primavera"]),
-                 ("🍂 Autunno", ["autunno"])],
-    "q_game": [("🎮 Videogiochi", ["giochi", "videogiochi"]),
-               ("🎲 Giochi da tavolo", ["giochi", "tavolo"]),
-               ("♠️ Carte", ["giochi", "carte"]),
-               ("Nessun gioco", [])],
-    "q_cook": [("👨‍🍳 Sì, è la mia passione", ["cucina"]),
-               ("🍕 Solo piatti semplici", ["cucina", "cibo"]),
-               ("🍣 Meglio ordinare", ["cibo", "ristoranti"]),
-               ("🍰 Solo i dolci", ["cucina", "dolci"])],
-    "q_dream": [("🚀 Astronauta", ["sogni"]),
-                ("🎨 Artista", ["sogni", "arte"]),
-                ("🏅 Sportivo", ["sogni", "sport"]),
-                ("📚 Non mi ricordo", [])],
-    "q_friend": [("💬 Le chiacchierate", ["amicizia"]),
-                 ("🎉 Le feste insieme", ["amicizia", "feste"]),
-                 ("🤝 La fiducia", ["amicizia"]),
-                 ("😂 Il divertimento", ["amicizia", "umorismo"])],
-    "q_weekend": [("🛋️ Relax totale", ["riposo", "tempo_libero"]),
-                  ("🌳 Natura e passeggiate", ["natura", "passeggiate", "tempo_libero"]),
-                  ("🎉 Divertimento", ["tempo_libero", "feste"]),
-                  ("👥 Amici", ["amici", "tempo_libero"])],
-    "q_tech": [("📱 Lo smartphone", ["tecnologia"]),
-               ("💻 Il computer", ["tecnologia", "computer"]),
-               ("🎧 Cuffie e musica", ["tecnologia", "musica"]),
-               ("Niente, vivo offline 😌", [])],
-    "q_sweet": [("🍰 Dolce", ["dolci"]),
-                ("🧂 Salato", ["salato"]),
-                ("😋 Entrambi", ["cibo"]),
-                ("🥗 Mangio sano", ["sano"])],
-    "q_emoji": [("😂", ["umorismo", "colori"]),
-                ("❤️", []),
-                ("🌟", ["colori"]),
-                ("🐱", ["animali"])],
-    "q_plant": [("🌱 Sì, tante!", ["natura", "piante"]),
-                ("🪴 Qualcuna", ["natura", "piante"]),
-                ("💀 Le faccio seccare…", []),
-                ("Nessuna", [])],
-    "q_sound": [("🌊 Il mare", ["natura", "mare"]),
-                ("🔥 Il camino", ["natura"]),
-                ("🌧️ La pioggia", ["natura"]),
-                ("🎵 La musica", ["musica"])],
-    "q_party": [("🎉 Festa con gli amici!", ["feste", "amici"]),
-                ("🕯️ Serata tranquilla", ["riposo"]),
-                ("🎬 Film e divano", ["film", "casa"]),
-                ("Dipende dal giorno", [])],
-    "q_learn": [("📖 Lingue", ["lingue"]),
-                ("💻 Tecnologia", ["tecnologia"]),
-                ("🎨 Arte o cucina", ["arte", "cucina"]),
-                ("🔧 Cose pratiche", [])],
+    "q_music": [
+        ("🎵 Musica sempre, anche forte", ["musica"]),
+        ("Solo di sottofondo", ["musica"]),
+        ("Meglio il silenzio", []),
+        ("Dipende dal momento", []),
+    ],
+    "q_mare": [
+        ("🏖️ Mare!", ["mare", "natura"]),
+        ("⛰️ Montagna!", ["montagna", "natura"]),
+        ("🏕️ Entrambi, basta natura", ["natura"]),
+        ("🏙️ Città tutta la vita", ["citta"]),
+    ],
+    "q_food": [
+        ("🍝 Pasta fatta in casa", ["cucina", "cibo"]),
+        ("🍕 Pizza o sushi da asporto", ["cibo", "ristoranti"]),
+        ("🥗 Qualcosa di leggero", ["sano", "cibo"]),
+        ("🍰 Un dolce buono", ["dolci", "cibo"]),
+    ],
+    "q_color": [
+        ("🔴 Rosso o corallo", ["colori"]),
+        ("🔵 Blu o azzurro", ["colori"]),
+        ("🌿 Verde natura", ["colori", "natura"]),
+        ("🌈 Cambia sempre", ["colori"]),
+    ],
+    "q_pet": [
+        ("🐶 Sì, un cane", ["animali", "cani"]),
+        ("🐱 Sì, un gatto", ["animali", "gatti"]),
+        ("🐢 Altri animali", ["animali"]),
+        ("No, per ora", []),
+    ],
+    "q_free": [
+        ("📚 Leggere", ["libri", "tempo_libero"]),
+        ("🎬 Film e serie", ["film", "tempo_libero"]),
+        ("🚶 Stare all'aria aperta", ["natura", "passeggiate", "tempo_libero"]),
+        ("🎮 Giochi e divertimento", ["giochi", "tempo_libero"]),
+    ],
+    "q_morning": [
+        ("🌅 Mattiniero", ["mattina", "routine"]),
+        ("🌙 Nottambulo", ["sera", "notte", "routine"]),
+        ("🔄 Dipende dal giorno", []),
+        ("😴 Amo dormire", ["sonno"]),
+    ],
+    "q_book": [
+        ("📚 Un libro", ["libri"]),
+        ("🎬 Un film", ["film"]),
+        ("📺 Una serie TV", ["serie-tv"]),
+        ("Non ricordo… 😅", []),
+    ],
+    "q_travel": [
+        ("🏝️ Isole e mare", ["viaggi", "mare"]),
+        ("🗾 Città d'arte", ["viaggi", "arte"]),
+        ("🏔️ Montagna e natura", ["viaggi", "montagna", "natura"]),
+        ("🚀 Viaggi lunghi nel mondo", ["viaggi"]),
+    ],
+    "q_laugh": [
+        ("😂 Le battute", ["umorismo"]),
+        ("🐶 Gli animali buffi", ["umorismo", "animali"]),
+        ("🎬 Le commedie", ["umorismo", "film"]),
+        ("👥 Gli amici", ["umorismo", "amici"]),
+    ],
+    "q_sport": [
+        ("🏃 Corsa o passeggiate", ["sport", "passeggiate"]),
+        ("🧘 Palestra o yoga", ["sport", "yoga"]),
+        ("⚽ Sport di squadra", ["sport"]),
+        ("😅 Niente per ora", []),
+    ],
+    "q_season": [
+        ("☀️ Estate", ["estate"]),
+        ("❄️ Inverno", ["inverno"]),
+        ("🌸 Primavera", ["primavera"]),
+        ("🍂 Autunno", ["autunno"]),
+    ],
+    "q_game": [
+        ("🎮 Videogiochi", ["giochi", "videogiochi"]),
+        ("🎲 Giochi da tavolo", ["giochi", "tavolo"]),
+        ("♠️ Carte", ["giochi", "carte"]),
+        ("Nessun gioco", []),
+    ],
+    "q_cook": [
+        ("👨‍🍳 Sì, è la mia passione", ["cucina"]),
+        ("🍕 Solo piatti semplici", ["cucina", "cibo"]),
+        ("🍣 Meglio ordinare", ["cibo", "ristoranti"]),
+        ("🍰 Solo i dolci", ["cucina", "dolci"]),
+    ],
+    "q_dream": [
+        ("🚀 Astronauta", ["sogni"]),
+        ("🎨 Artista", ["sogni", "arte"]),
+        ("🏅 Sportivo", ["sogni", "sport"]),
+        ("📚 Non mi ricordo", []),
+    ],
+    "q_friend": [
+        ("💬 Le chiacchierate", ["amicizia"]),
+        ("🎉 Le feste insieme", ["amicizia", "feste"]),
+        ("🤝 La fiducia", ["amicizia"]),
+        ("😂 Il divertimento", ["amicizia", "umorismo"]),
+    ],
+    "q_weekend": [
+        ("🛋️ Relax totale", ["riposo", "tempo_libero"]),
+        ("🌳 Natura e passeggiate", ["natura", "passeggiate", "tempo_libero"]),
+        ("🎉 Divertimento", ["tempo_libero", "feste"]),
+        ("👥 Amici", ["amici", "tempo_libero"]),
+    ],
+    "q_tech": [
+        ("📱 Lo smartphone", ["tecnologia"]),
+        ("💻 Il computer", ["tecnologia", "computer"]),
+        ("🎧 Cuffie e musica", ["tecnologia", "musica"]),
+        ("Niente, vivo offline 😌", []),
+    ],
+    "q_sweet": [
+        ("🍰 Dolce", ["dolci"]),
+        ("🧂 Salato", ["salato"]),
+        ("😋 Entrambi", ["cibo"]),
+        ("🥗 Mangio sano", ["sano"]),
+    ],
+    "q_emoji": [("😂", ["umorismo", "colori"]), ("❤️", []), ("🌟", ["colori"]), ("🐱", ["animali"])],
+    "q_plant": [
+        ("🌱 Sì, tante!", ["natura", "piante"]),
+        ("🪴 Qualcuna", ["natura", "piante"]),
+        ("💀 Le faccio seccare…", []),
+        ("Nessuna", []),
+    ],
+    "q_sound": [
+        ("🌊 Il mare", ["natura", "mare"]),
+        ("🔥 Il camino", ["natura"]),
+        ("🌧️ La pioggia", ["natura"]),
+        ("🎵 La musica", ["musica"]),
+    ],
+    "q_party": [
+        ("🎉 Festa con gli amici!", ["feste", "amici"]),
+        ("🕯️ Serata tranquilla", ["riposo"]),
+        ("🎬 Film e divano", ["film", "casa"]),
+        ("Dipende dal giorno", []),
+    ],
+    "q_learn": [
+        ("📖 Lingue", ["lingue"]),
+        ("💻 Tecnologia", ["tecnologia"]),
+        ("🎨 Arte o cucina", ["arte", "cucina"]),
+        ("🔧 Cose pratiche", []),
+    ],
 }
 _QUESTION_IDS = {q[0] for q in QUESTIONS}
 
 # stopwords per l'estrazione di interessi dalle risposte
-_STOP = set("""che chi cosa come quando dove perché per ma e o di del della dei delle
+_STOP = set(
+    """che chi cosa come quando dove perché per ma e o di del della dei delle
 della un una uno il lo la le i gli al allo alla ai agli dal dalla mi ti si noi voi
 loro sono è ha ho hai con senza più molto poco questo questa quello quelli cosa
-proprio anche solo già poi adesso sempre mai sì no di sì altra altro""".split())
+proprio anche solo già poi adesso sempre mai sì no di sì altra altro""".split()
+)
 
 
 def _extract_topics(text: str, tags):
@@ -186,34 +232,40 @@ _SUGGEST_GENERIC = [
 ]
 
 _SUGGEST_BY_TOPIC = {
-    "musica":   ["Ascolta un brano di {t}: è il momento giusto per una colonna sonora 🎵",
-                 "Crea una mini-playlist di 3 canzoni su {t}: la tua playlist del momento 🎧"],
-    "mare":     ["Sogna l'oceano: metti un video del mare e immagina la brezza 🌊"],
+    "musica": [
+        "Ascolta un brano di {t}: è il momento giusto per una colonna sonora 🎵",
+        "Crea una mini-playlist di 3 canzoni su {t}: la tua playlist del momento 🎧",
+    ],
+    "mare": ["Sogna l'oceano: metti un video del mare e immagina la brezza 🌊"],
     "montagna": ["Una camminata in salita, anche al parco, fa miracoli ⛰️"],
-    "natura":   ["Fermati a guardare un albero o un fiore per 30 secondi 🌳",
-                 "Porta la natura sulla scrivania: un rametto, un sasso, un fiore 🌼"],
-    "cibo":     ["Assaggia qualcosa di {t} che non hai mai provato: piccole avventure 🍜",
-                 "Cucina qualcosa di semplice su {t}: il profumo è metà del piacere 🍳"],
-    "cucina":   ["Prova una ricetta veloce stasera: anche solo un panino speciale 👨‍🍳"],
-    "viaggi":   ["Fai un viaggio virtuale su {t}: mappe, foto, un documentario 🗺️"],
-    "libri":    ["Leggi 5 pagine di un libro: solo 5, poi deciderai tu 📚"],
-    "film":     ["Rivedi una scena che ti ha emozionato: le emozioni non scadono 🎬"],
-    "storie":   ["Inventa una micro-storia di due righe: sei più creativo di quanto pensi ✨"],
-    "sport":    ["Dieci minuti di movimento su {t}: il tuo corpo ama muoversi ⚽"],
-    "giochi":   ["Un mini-gioco di logica: tiene la mente lucida e allegra 🧩"],
-    "animali":  ["Se ne hai uno, accarezzalo un minuto tutto tuo 🐾"],
+    "natura": [
+        "Fermati a guardare un albero o un fiore per 30 secondi 🌳",
+        "Porta la natura sulla scrivania: un rametto, un sasso, un fiore 🌼",
+    ],
+    "cibo": [
+        "Assaggia qualcosa di {t} che non hai mai provato: piccole avventure 🍜",
+        "Cucina qualcosa di semplice su {t}: il profumo è metà del piacere 🍳",
+    ],
+    "cucina": ["Prova una ricetta veloce stasera: anche solo un panino speciale 👨‍🍳"],
+    "viaggi": ["Fai un viaggio virtuale su {t}: mappe, foto, un documentario 🗺️"],
+    "libri": ["Leggi 5 pagine di un libro: solo 5, poi deciderai tu 📚"],
+    "film": ["Rivedi una scena che ti ha emozionato: le emozioni non scadono 🎬"],
+    "storie": ["Inventa una micro-storia di due righe: sei più creativo di quanto pensi ✨"],
+    "sport": ["Dieci minuti di movimento su {t}: il tuo corpo ama muoversi ⚽"],
+    "giochi": ["Un mini-gioco di logica: tiene la mente lucida e allegra 🧩"],
+    "animali": ["Se ne hai uno, accarezzalo un minuto tutto tuo 🐾"],
     "umorismo": ["Cerca una battuta su {t}: ridere è un superpotere 😂"],
-    "colori":   ["Circondati del colore {t} oggi: influenza l'umore più di quanto credi 🎨"],
-    "feste":    ["Metti musica allegra e fai una micro-festa anche da solo 🎉"],
+    "colori": ["Circondati del colore {t} oggi: influenza l'umore più di quanto credi 🎨"],
+    "feste": ["Metti musica allegra e fai una micro-festa anche da solo 🎉"],
     "amicizia": ["Pensa a un amico e sorridi: gli arriverà il buonumore 💛"],
-    "piante":   ["Annaffia una pianta con calma: è una piccola meditazione 🌱"],
+    "piante": ["Annaffia una pianta con calma: è una piccola meditazione 🌱"],
     "tecnologia": ["Stacca 20 minuti da una schermata: il mondo fisico ti aspetta 📵"],
     "stagioni": ["Goditi la stagione: {t} ha luci e profumi unici 🍂"],
-    "routine":  ["Cambia un dettaglio della tua routine: novità in miniatura ☀️"],
+    "routine": ["Cambia un dettaglio della tua routine: novità in miniatura ☀️"],
     "imparare": ["Dedica 10 minuti a imparare {t}: un mattone al giorno 🧱"],
     "crescita": ["Oggi impara una cosa minuscola: i piccoli passi sono giganti 🐢"],
-    "sogni":    ["Rileggi un sogno da bambino: chiediti se è ancora vivo 🚀"],
-    "riposo":   ["Concediti una pausa vera: nessuno schermo, solo respiro 🛋️"],
+    "sogni": ["Rileggi un sogno da bambino: chiediti se è ancora vivo 🚀"],
+    "riposo": ["Concediti una pausa vera: nessuno schermo, solo respiro 🛋️"],
     "tempo_libero": ["Regalati 15 minuti per {t}: te li sei meritati 🌟"],
 }
 
@@ -251,11 +303,14 @@ class Profile:
                 "created": now,
                 "pets": {},
                 "user": {
-                    "interests": {}, "answers": [], "questions_asked": [],
-                    "suggestions_given": [], "topics_seen": [],
+                    "interests": {},
+                    "answers": [],
+                    "questions_asked": [],
+                    "suggestions_given": [],
+                    "topics_seen": [],
                     "interactions": {"petting": 0, "play": 0, "dance": 0, "chat": 0},
                 },
-                "next_question_at": now + 75.0,      # prima domanda dopo ~75s
+                "next_question_at": now + 75.0,  # prima domanda dopo ~75s
                 "question_gap": 75.0,
             }
 
@@ -286,8 +341,12 @@ class Profile:
     def add_moment(self, kind: str, text: str = "", mood: str = "") -> dict:
         """Conserva un momento scelto dalla persona, solo in questo file."""
         user = self._wellbeing_data()
-        moment = {"kind": str(kind)[:24], "text": str(text).strip()[:160],
-                  "mood": str(mood).strip()[:30], "at": time.time()}
+        moment = {
+            "kind": str(kind)[:24],
+            "text": str(text).strip()[:160],
+            "mood": str(mood).strip()[:30],
+            "at": time.time(),
+        }
         user["moments"].append(moment)
         user["moments"] = user["moments"][-60:]
         self.save()
@@ -318,8 +377,11 @@ class Profile:
             "created": time.time(),
             "pets": {},
             "user": {
-                "interests": {}, "answers": [], "questions_asked": [],
-                "suggestions_given": [], "topics_seen": [],
+                "interests": {},
+                "answers": [],
+                "questions_asked": [],
+                "suggestions_given": [],
+                "topics_seen": [],
                 "interactions": {"petting": 0, "play": 0, "dance": 0, "chat": 0},
                 "moments": [],
                 "wellbeing_prefs": {"family": False, "reminders": False},
@@ -333,10 +395,16 @@ class Profile:
     # ─────────────────────────────────────────────────── nomi dei pet
 
     def _pet(self, key: str) -> dict:
-        return self.data["pets"].setdefault(key, {
-            "name": None, "name_history": [],
-            "playful": 0.5, "affectionate": 0.5, "festive": 0.5,
-        })
+        return self.data["pets"].setdefault(
+            key,
+            {
+                "name": None,
+                "name_history": [],
+                "playful": 0.5,
+                "affectionate": 0.5,
+                "festive": 0.5,
+            },
+        )
 
     def pet_name(self, key: str, default: str) -> str:
         return self._pet(key).get("name") or default
@@ -354,8 +422,7 @@ class Profile:
 
     def axes(self, key: str) -> dict:
         p = self._pet(key)
-        return {"playful": p["playful"], "affectionate": p["affectionate"],
-                "festive": p["festive"]}
+        return {"playful": p["playful"], "affectionate": p["affectionate"], "festive": p["festive"]}
 
     def reward(self, key: str, trait: str, amount: float = 0.02):
         """Premia un tratto: il carattere si rafforza con l'uso."""
@@ -365,8 +432,7 @@ class Profile:
             self.save()
 
     def interact(self, kind: str):
-        self.data["user"]["interactions"][kind] = \
-            self.data["user"]["interactions"].get(kind, 0) + 1
+        self.data["user"]["interactions"][kind] = self.data["user"]["interactions"].get(kind, 0) + 1
         self.save()
 
     # ─────────────────────────────────────────────────── interessi
@@ -382,8 +448,7 @@ class Profile:
         self.save()
 
     def top_interests(self, k: int = 6):
-        items = sorted(self.data["user"]["interests"].items(),
-                       key=lambda kv: -kv[1])
+        items = sorted(self.data["user"]["interests"].items(), key=lambda kv: -kv[1])
         return [t for t, _ in items[:k]]
 
     # ─────────────────────────────────────────── domande incrementali
@@ -420,10 +485,15 @@ class Profile:
         for t in extra_topics:
             if t and t not in topics:
                 topics.append(t)
-        self.data["user"]["answers"].append({
-            "q": q_id, "question": question, "answer": (answer or "")[:220],
-            "topics": topics, "ts": time.time(),
-        })
+        self.data["user"]["answers"].append(
+            {
+                "q": q_id,
+                "question": question,
+                "answer": (answer or "")[:220],
+                "topics": topics,
+                "ts": time.time(),
+            }
+        )
         for t in topics:
             self.add_interest(t, 1.0)
         self.save()
@@ -432,8 +502,7 @@ class Profile:
     # ── opzioni CLICCABILI per il menù Addestramento ──────────────────
     def question_options(self, q_id: str) -> list:
         """Ritorna [{"label":…, "topics":[…]}] per la domanda, se previste."""
-        return [{"label": lab, "topics": list(tps)}
-                for lab, tps in QUESTION_OPTIONS.get(q_id, [])]
+        return [{"label": lab, "topics": list(tps)} for lab, tps in QUESTION_OPTIONS.get(q_id, [])]
 
     def pending_question(self):
         return self.data.get("pending")
@@ -505,9 +574,17 @@ class Profile:
         if traits:
             parts.append("Sei " + ", ".join(traits) + ".")
         if interests:
-            parts.append("Interessi noti dell'utente: " + ", ".join(t.replace("_", " ") for t in interests) + ".")
+            parts.append(
+                "Interessi noti dell'utente: "
+                + ", ".join(t.replace("_", " ") for t in interests)
+                + "."
+            )
         if seen:
-            parts.append("Argomenti già discussi (NON ripeterli): " + ", ".join(t.replace("_", " ") for t in seen) + ".")
+            parts.append(
+                "Argomenti già discussi (NON ripeterli): "
+                + ", ".join(t.replace("_", " ") for t in seen)
+                + "."
+            )
         answers = self.data["user"]["answers"][-3:]
         if answers:
             last = "; ".join(f"{a['answer'][:60]}" for a in answers)
@@ -522,8 +599,14 @@ class Profile:
         return {
             "install_id": self.install_id,
             "created": self.data["created"],
-            "pets": {k: {"name": v.get("name"), "name_history": v.get("name_history", []),
-                         **self.axes(k)} for k, v in self.data["pets"].items()},
+            "pets": {
+                k: {
+                    "name": v.get("name"),
+                    "name_history": v.get("name_history", []),
+                    **self.axes(k),
+                }
+                for k, v in self.data["pets"].items()
+            },
             "interests": dict(sorted(u["interests"].items(), key=lambda kv: -kv[1])),
             "answers_count": len(u["answers"]),
             "questions_asked": list(u["questions_asked"]),

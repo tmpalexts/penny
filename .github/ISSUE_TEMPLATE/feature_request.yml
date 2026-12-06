@@ -1,0 +1,42 @@
+name: Proponi un miglioramento
+description: Un'idea per Penny & Friends, con attenzione a privacy e semplicità
+title: "[Idea]: "
+labels: [enhancement, needs-triage]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Quale esigenza risolve?
+      description: Descrivi il bisogno prima della soluzione tecnica.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposta
+      description: Spiega il comportamento desiderato e, se utile, un'alternativa.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area principale
+      options:
+        - Personaggi e animazioni
+        - Modello 3D e accessibilità visiva
+        - Chat e duck.ai
+        - Giochi o routine
+        - Demo web
+        - Documentazione o strumenti
+        - Altro
+    validations:
+      required: true
+  - type: checkboxes
+    id: principles
+    attributes:
+      label: Vincoli del progetto
+      options:
+        - label: La proposta non richiede telemetria, account o contenuti pubblicitari.
+          required: true
+        - label: Eventuali asset di terzi hanno una licenza compatibile e attribuzione chiara.
+          required: true

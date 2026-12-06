@@ -1,0 +1,8 @@
+# Dipendenze leggere per CI: test, lint e build del pacchetto.
+# La sorgente del lock è questo file; per aggiornarlo:
+#   pip-compile --generate-hashes --output-file=requirements-ci.lock requirements-ci.in
+build>=1.2
+html5lib>=1.1
+pytest>=8.0
+quickjs>=1.19
+ruff>=0.6

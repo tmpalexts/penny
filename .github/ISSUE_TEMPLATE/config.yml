@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Domanda sulla demo o sull'uso
+    url: https://github.com/tmpalexts/penny/discussions
+    about: Per domande generali preferisci una discussione, se disponibile.
+  - name: Vulnerabilità di sicurezza
+    url: https://github.com/tmpalexts/penny/security/policy
+    about: Non aprire una issue pubblica per una vulnerabilità.

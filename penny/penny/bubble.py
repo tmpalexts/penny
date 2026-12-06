@@ -69,6 +69,7 @@ class SpeechBubble(QWidget):
 
     def sizeHint(self):
         from PySide6.QtCore import QSize
+
         w, h = self._compute_size()
         return QSize(int(w), int(h))
 
@@ -83,8 +84,7 @@ class SpeechBubble(QWidget):
         natural = fm.horizontalAdvance(text.replace("\n", " "))
         width = min(max(natural + 52, 190), 350.0)
         # misura al largo di disegno (conservativo): niente tagli
-        rect = fm.boundingRect(QRectF(0, 0, width - 52, 100000),
-                               Qt.TextFlag.TextWordWrap, text)
+        rect = fm.boundingRect(QRectF(0, 0, width - 52, 100000), Qt.TextFlag.TextWordWrap, text)
         return int(width), int(rect.height() + 62)
 
     def paintEvent(self, event):
@@ -113,13 +113,20 @@ class SpeechBubble(QWidget):
             m = 8 - i * 2.4
             shadow_path = QPainterPath()
             shadow_path.addRoundedRect(
-                QRectF(body.x() + 1 + i * 0.8, body.y() + 4 + i * 1.6,
-                       body.width() - 2 + m, body.height() - 2 + m),
-                radius + 2, radius + 2)
+                QRectF(
+                    body.x() + 1 + i * 0.8,
+                    body.y() + 4 + i * 1.6,
+                    body.width() - 2 + m,
+                    body.height() - 2 + m,
+                ),
+                radius + 2,
+                radius + 2,
+            )
             p.drawPath(shadow_path)
 
         # corpo
         from PySide6.QtGui import QLinearGradient
+
         grad = QLinearGradient(body.x(), body.y(), body.x(), body.bottom())
         grad.setColorAt(0.0, QColor("#ffffff"))
         grad.setColorAt(1.0, QColor("#eef0f6"))
@@ -130,8 +137,7 @@ class SpeechBubble(QWidget):
         # testo
         p.setPen(QColor("#2b2e3a"))
         p.setFont(self._font())
-        text_rect = QRectF(body.x() + 14, body.y() + 12,
-                           body.width() - 28, body.height() - 22)
+        text_rect = QRectF(body.x() + 14, body.y() + 12, body.width() - 28, body.height() - 22)
         p.drawText(text_rect, Qt.TextFlag.TextWordWrap, self._shown)
 
         # cursore lampeggiante durante la scrittura

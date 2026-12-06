@@ -45,14 +45,20 @@ class SiteTests(unittest.TestCase):
                 self.assertTrue((DOCS / ref).exists(), ref)
 
     def test_elenchi_asset_js_validi(self):
-        sprites = json.loads(re.search(
-            r"const SPRITE_DATA = Object\.fromEntries\(\s*(\[.*?\])\.map",
-            self.index, re.S,
-        ).group(1))
-        sounds = json.loads(re.search(
-            r"const AUDIO_DATA = Object\.fromEntries\(\s*(\[.*?\])\.map",
-            self.index, re.S,
-        ).group(1))
+        sprites = json.loads(
+            re.search(
+                r"const SPRITE_DATA = Object\.fromEntries\(\s*(\[.*?\])\.map",
+                self.index,
+                re.S,
+            ).group(1)
+        )
+        sounds = json.loads(
+            re.search(
+                r"const AUDIO_DATA = Object\.fromEntries\(\s*(\[.*?\])\.map",
+                self.index,
+                re.S,
+            ).group(1)
+        )
         self.assertEqual(len(sprites), 77)
         self.assertEqual(len(sounds), 0)
         for name in sprites:
@@ -77,19 +83,39 @@ class SiteTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_pose_sollevamento_e_fallback_sicuro(self):
-        for name in ("nina_dangle", "buddy_dangle", "penny_dangle",
-                     "nina_sad", "buddy_sad", "penny_sad"):
+        for name in (
+            "nina_dangle",
+            "buddy_dangle",
+            "penny_dangle",
+            "nina_sad",
+            "buddy_sad",
+            "penny_sad",
+        ):
             self.assertIn(f'"{name}"', self.index)
             self.assertEqual(len(list((DOCS / "assets" / "sprites").glob(name + ".*"))), 1)
         for pet in ("nina", "buddy", "penny"):
-            for pose in ("grab", "lift", "lift_left", "lift_right",
-                         "rise", "rise_left", "rise_right", "dangle",
-                         "dangle_left", "dangle_right", "held", "held_left",
-                         "held_right", "fall", "fall_left", "fall_right"):
+            for pose in (
+                "grab",
+                "lift",
+                "lift_left",
+                "lift_right",
+                "rise",
+                "rise_left",
+                "rise_right",
+                "dangle",
+                "dangle_left",
+                "dangle_right",
+                "held",
+                "held_left",
+                "held_right",
+                "fall",
+                "fall_left",
+                "fall_right",
+            ):
                 self.assertIn(f'"{pet}_{pose}"', self.index)
                 self.assertEqual(
-                    len(list((DOCS / "assets" / "sprites").glob(
-                        f"{pet}_{pose}.*"))), 1)
+                    len(list((DOCS / "assets" / "sprites").glob(f"{pet}_{pose}.*"))), 1
+                )
         self.assertIn("currentLiftPose", self.index)
         self.assertIn("lift_pose", self.index)
         self.assertIn("dragTargetLift > liftY + 10", self.index)
@@ -111,15 +137,27 @@ class SiteTests(unittest.TestCase):
         self.assertNotIn("/*__RIG3D_MODEL__*/", self.index)
 
     def test_texture_originale_e_collottola(self):
-        for name in ("rig_buddy_body", "rig_buddy_head", "rig_buddy_ear",
-                     "rig_buddy_leg_fu", "rig_buddy_leg_fl",
-                     "rig_buddy_leg_hu", "rig_buddy_leg_hl",
-                     "rig_buddy_tail_base", "rig_buddy_tail_tip",
-                     "rig_nina_body", "rig_nina_head", "penny_idle",
-                     "buddy_idle", "buddy_dangle", "buddy_sad",
-                     "nina_idle", "nina_dangle", "nina_rear"):
-            self.assertTrue((DOCS / "assets" / "textures" / f"{name}.png").exists(),
-                            name)
+        for name in (
+            "rig_buddy_body",
+            "rig_buddy_head",
+            "rig_buddy_ear",
+            "rig_buddy_leg_fu",
+            "rig_buddy_leg_fl",
+            "rig_buddy_leg_hu",
+            "rig_buddy_leg_hl",
+            "rig_buddy_tail_base",
+            "rig_buddy_tail_tip",
+            "rig_nina_body",
+            "rig_nina_head",
+            "penny_idle",
+            "buddy_idle",
+            "buddy_dangle",
+            "buddy_sad",
+            "nina_idle",
+            "nina_dangle",
+            "nina_rear",
+        ):
+            self.assertTrue((DOCS / "assets" / "textures" / f"{name}.png").exists(), name)
         self.assertIn('const RIG_TEXTURE_BASE = "assets/textures";', self.index)
         self.assertIn("uUVRect", self.index)
         self.assertIn("uTexStrength", self.index)
@@ -134,10 +172,8 @@ class SiteTests(unittest.TestCase):
         self.assertIn('angry: "buddy_sad"', self.index)
         self.assertIn("scruff", self.index)
         self.assertIn(" Presa per la collottola", self.index)
-        build_poses = (ROOT / "tools" / "build_poses.py").read_text(
-            encoding="utf-8")
-        self.assertIn('originali = {("buddy", "dangle"), ("nina", "dangle")}',
-                      build_poses)
+        build_poses = (ROOT / "tools" / "build_poses.py").read_text(encoding="utf-8")
+        self.assertIn('originali = {("buddy", "dangle"), ("nina", "dangle")}', build_poses)
         self.assertIn('rot(model, "ear_l", 0, 0, 2.20)', self.index)
         self.assertIn('rot(model, "ear_r", 0, 0, -2.20)', self.index)
         self.assertIn('B(model, "head").p[1] = -0.55', self.index)
@@ -153,8 +189,9 @@ class SiteTests(unittest.TestCase):
 
     def test_renderer_3d_web_con_contesto_grafico_finto(self):
         script = ROOT / "tests" / "web_rig3d_smoke.js"
-        result = subprocess.run(["node", str(script)], cwd=ROOT,
-                                capture_output=True, text=True, timeout=30)
+        result = subprocess.run(
+            ["node", str(script)], cwd=ROOT, capture_output=True, text=True, timeout=30
+        )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("web rig3d ok", result.stdout)
 
@@ -163,15 +200,20 @@ class SiteTests(unittest.TestCase):
         if not node:
             self.skipTest("Node.js non disponibile")
         script = ROOT / "tests" / "web_motion_smoke.js"
-        result = subprocess.run(
-            [node, str(script)], capture_output=True, text=True, timeout=30
-        )
+        result = subprocess.run([node, str(script)], capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("web motion ok", result.stdout)
 
     def test_compagnia_gentile_senza_telemetria(self):
-        for element in ("wellPanel", "wellCheckin", "wellBreathe", "wellFocus",
-                        "wellGratitude", "wellMemories", "toggleFamily"):
+        for element in (
+            "wellPanel",
+            "wellCheckin",
+            "wellBreathe",
+            "wellFocus",
+            "wellGratitude",
+            "wellMemories",
+            "toggleFamily",
+        ):
             self.assertIn(element, self.index)
         self.assertIn("Niente obiettivi, classifiche o serie", self.index)
         self.assertNotIn("google-analytics", self.index.lower())

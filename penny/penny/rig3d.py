@@ -8,6 +8,7 @@ fianchi, muso, zampe e coda da ogni lato.
 Il modulo importa PySide6 solo all'avvio dell'app; la matematica verificabile
 sta in ``rig3d_core.py``.
 """
+
 from __future__ import annotations
 
 import math
@@ -16,34 +17,52 @@ import time
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import (QColor, QImage, QLinearGradient, QPainter,
-                           QPainterPath, QRadialGradient)
-from PySide6.QtGui import QBrush, QPen, QPolygonF
+from PySide6.QtGui import (
+    QBrush,
+    QColor,
+    QImage,
+    QLinearGradient,
+    QPainter,
+    QPainterPath,
+    QPen,
+    QPolygonF,
+    QRadialGradient,
+)
 
-from .rig3d_core import Model3D, look_at, multiply, transform_point
+from .rig3d_core import Model3D, look_at, transform_point
 
 Vec3 = Tuple[float, float, float]
 
 # Le pelli complete delle tavole originali: il modello resta 3D, ma conserva
 # espressione, occhi e disegno del personaggio invece di apparire "nudo".
 POSE_SKINS = {
-    "nina": {"base": "nina_idle", "dangle": "nina_dangle",
-             "angry": "nina_rear"},
-    "buddy": {"base": "buddy_idle", "dangle": "buddy_dangle",
-              "angry": "buddy_sad"},
-    "penny": {"base": "penny_idle", "dangle": "penny_dangle",
-              "angry": "penny_sad"},
+    "nina": {"base": "nina_idle", "dangle": "nina_dangle", "angry": "nina_rear"},
+    "buddy": {"base": "buddy_idle", "dangle": "buddy_dangle", "angry": "buddy_sad"},
+    "penny": {"base": "penny_idle", "dangle": "penny_dangle", "angry": "penny_sad"},
 }
 SKIN_REFERENCE_STATE = {
     "base": {"time": 0, "yaw": -0.25, "action": "idle"},
-    "dangle": {"time": 1050, "yaw": -0.25, "lifting": True,
-               "lift_pose": "dangle", "lift_progress": 1.0},
+    "dangle": {
+        "time": 1050,
+        "yaw": -0.25,
+        "lifting": True,
+        "lift_pose": "dangle",
+        "lift_progress": 1.0,
+    },
     "angry": {"time": 1200, "yaw": -0.25, "action": "think", "angry": True},
 }
-SKIN_DETAIL_BONES = frozenset({
-    "eye_l", "eye_r", "pupil_l", "pupil_r", "glint_l", "glint_r",
-    "nose", "mouth",
-})
+SKIN_DETAIL_BONES = frozenset(
+    {
+        "eye_l",
+        "eye_r",
+        "pupil_l",
+        "pupil_r",
+        "glint_l",
+        "glint_r",
+        "nose",
+        "mouth",
+    }
+)
 
 
 def _shade(color: Sequence[float], factor: float) -> QColor:
@@ -67,8 +86,7 @@ class Rig3DView:
         self._texture_surfaces: Dict[tuple, QImage] = {}
         self._skin_cache: Dict[str, dict] = {}
         self._active_skin = False
-        self._texture_root = os.path.join(
-            os.path.dirname(__file__), "characters", "assets")
+        self._texture_root = os.path.join(os.path.dirname(__file__), "characters", "assets")
 
     def _camera(self, w: int, h: int, state: Optional[dict] = None):
         eye = (3.3, 2.6, 6.4) if self.who == "penny" else (3.4, 2.5, 6.3)
@@ -104,9 +122,10 @@ class Rig3DView:
         for x, y in path_points[1:]:
             path.lineTo(x, y)
         path.closeSubpath()
-        grad = QRadialGradient(QPointF(left + (right - left) * 0.34,
-                                       top + (bottom - top) * 0.28),
-                               max(right - left, bottom - top) * 0.72)
+        grad = QRadialGradient(
+            QPointF(left + (right - left) * 0.34, top + (bottom - top) * 0.28),
+            max(right - left, bottom - top) * 0.72,
+        )
         grad.setColorAt(0.0, _shade(color, 1.24))
         grad.setColorAt(0.46, _shade(color, 1.0))
         grad.setColorAt(1.0, _shade(color, 0.52))
@@ -166,8 +185,7 @@ class Rig3DView:
             if not bone.shape or not bone.color:
                 continue
             matrix = model.mesh_matrix(bone, worlds[bone.name])
-            _center, points = self._mesh_points(
-                matrix, view, focal, cx, cy, bone.shape)
+            _center, points = self._mesh_points(matrix, view, focal, cx, cy, bone.shape)
             if not points:
                 continue
             xs = [p[0] for p in points]
@@ -234,8 +252,7 @@ class Rig3DView:
         self._texture_images[key] = None if image.isNull() else image
         return self._texture_images[key]
 
-    def _surface_image(self, desc: dict, color: Sequence[float],
-                       image: QImage, source: QRectF):
+    def _surface_image(self, desc: dict, color: Sequence[float], image: QImage, source: QRectF):
         """Prepara la pelle originale conservandone colori e trasparenza.
 
         Il colore anatomico resta solo sotto le parti trasparenti del
@@ -244,8 +261,11 @@ class Rig3DView:
         """
         if not desc.get("tint", 1):
             return image, source
-        key = (desc.get("source"), tuple(round(float(c), 4) for c in color),
-               tuple(round(float(v), 4) for v in desc.get("rect", ())))
+        key = (
+            desc.get("source"),
+            tuple(round(float(c), 4) for c in color),
+            tuple(round(float(v), 4) for v in desc.get("rect", ())),
+        )
         cached = self._texture_surfaces.get(key)
         if cached is not None:
             return cached, QRectF(0, 0, cached.width(), cached.height())
@@ -253,8 +273,7 @@ class Rig3DView:
         base = QImage(crop.size(), QImage.Format.Format_ARGB32)
         base.fill(_shade(color, 1.0))
         painter = QPainter(base)
-        painter.setCompositionMode(
-            QPainter.CompositionMode.CompositionMode_SourceOver)
+        painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
         painter.setOpacity(0.96)
         painter.drawImage(0, 0, crop)
         painter.end()
@@ -282,13 +301,12 @@ class Rig3DView:
                 continue
             wave = 0.5 + 0.5 * math.sin(seed + i * 2.17)
             reach = (0.8 + 1.7 * wave) * strength
-            pen = QPen(_shade(bone.color or (0.6, 0.5, 0.4),
-                              1.10 + wave * 0.12), 0.62)
+            pen = QPen(_shade(bone.color or (0.6, 0.5, 0.4), 1.10 + wave * 0.12), 0.62)
             pen.setCapStyle(Qt.PenCapStyle.RoundCap)
             painter.setPen(pen)
-            painter.drawLine(QPointF(x, y),
-                             QPointF(x + rx / length * reach,
-                                     y + ry / length * reach))
+            painter.drawLine(
+                QPointF(x, y), QPointF(x + rx / length * reach, y + ry / length * reach)
+            )
         painter.restore()
 
     def _paint_mesh(self, painter, bone, points) -> None:
@@ -321,22 +339,20 @@ class Rig3DView:
             max(1.0, (float(rect[3]) - float(rect[1])) * image.height()),
         )
         target = QRectF(left, top, right - left, bottom - top)
-        image, source = self._surface_image(desc, bone.color or (0.6, 0.5, 0.4),
-                                            image, source)
+        image, source = self._surface_image(desc, bone.color or (0.6, 0.5, 0.4), image, source)
         path = self._path(points)
         painter.save()
         painter.setClipPath(path)
-        painter.setOpacity(1.0 if using_skin else
-                           (0.96 if desc.get("tint", 1) else 0.90))
+        painter.setOpacity(1.0 if using_skin else (0.96 if desc.get("tint", 1) else 0.90))
         painter.drawImage(target, image, source)
         painter.setOpacity(1.0)
         # La stessa luce morbida della mesh, sopra la texture: il pelo non
         # sembra incollato e gli occhi restano lucidi e volumetrici.
         if bone.shape == "sphere":
             shade = QRadialGradient(
-                QPointF(left + (right - left) * 0.34,
-                        top + (bottom - top) * 0.28),
-                max(right - left, bottom - top) * 0.72)
+                QPointF(left + (right - left) * 0.34, top + (bottom - top) * 0.28),
+                max(right - left, bottom - top) * 0.72,
+            )
             shade.setColorAt(0.0, QColor(255, 255, 255, 28))
             shade.setColorAt(0.50, QColor(255, 255, 255, 0))
             shade.setColorAt(1.0, QColor(20, 14, 10, 92))
@@ -357,8 +373,9 @@ class Rig3DView:
         if shape == "sphere":
             # Ellissoide dalla proiezione dei tre assi: mantiene volume e
             # orientamento anche quando l'osso ruota verso la camera.
-            center = self._project(self._cam_point(view, transform_point(matrix, (0, 0, 0))),
-                                   focal, cx, cy)
+            center = self._project(
+                self._cam_point(view, transform_point(matrix, (0, 0, 0))), focal, cx, cy
+            )
             axes = []
             for axis in ((1, 0, 0), (0, 1, 0), (0, 0, 1)):
                 wp = transform_point(matrix, axis)
@@ -369,8 +386,12 @@ class Rig3DView:
             depth = max(0.08, -origin[2])
             for cp in axes:
                 vx, vy, vz = cp[0] - origin[0], cp[1] - origin[1], cp[2] - origin[2]
-                vectors.append((focal * (vx * depth - origin[0] * vz) / (depth * depth),
-                                -focal * (vy * depth - origin[1] * vz) / (depth * depth)))
+                vectors.append(
+                    (
+                        focal * (vx * depth - origin[0] * vz) / (depth * depth),
+                        -focal * (vy * depth - origin[1] * vz) / (depth * depth),
+                    )
+                )
             a = sum(v[0] * v[0] for v in vectors)
             b = sum(v[0] * v[1] for v in vectors)
             d = sum(v[1] * v[1] for v in vectors)
@@ -385,8 +406,7 @@ class Rig3DView:
             for i in range(40):
                 ang = i / 40 * math.tau
                 u, v = math.cos(ang), math.sin(ang)
-                points.append((center[0] + l00 * u,
-                               center[1] + l10 * u + l11 * v))
+                points.append((center[0] + l00 * u, center[1] + l10 * u + l11 * v))
             return center, points
 
         if shape == "cylinder":
@@ -405,8 +425,9 @@ class Rig3DView:
         for point in ring:
             cam = self._cam_point(view, transform_point(matrix, point))
             projected.append(self._project(cam, focal, cx, cy))
-        center = self._project(self._cam_point(view, transform_point(matrix, (0, 0, 0))),
-                               focal, cx, cy)
+        center = self._project(
+            self._cam_point(view, transform_point(matrix, (0, 0, 0))), focal, cx, cy
+        )
         return center, self._hull(projected)
 
     @staticmethod
@@ -460,8 +481,7 @@ class Rig3DView:
             if self._active_skin and bone.name in SKIN_DETAIL_BONES:
                 continue
             matrix = self.model.mesh_matrix(bone, worlds[bone.name])
-            center, points = self._mesh_points(matrix, view, focal, cx, cy,
-                                               bone.shape)
+            center, points = self._mesh_points(matrix, view, focal, cx, cy, bone.shape)
             if points:
                 draw_list.append((center[2], bone, points))
         # Centra il volume e, solo se serve, lo riduce: mai tagli a testa,
@@ -472,42 +492,50 @@ class Rig3DView:
             max_x = max(p[0] for p in all_points)
             min_y = min(p[1] for p in all_points)
             max_y = max(p[1] for p in all_points)
-            scale = min(1.0, (w - 18) / max(1.0, max_x - min_x),
-                        (h - 18) / max(1.0, max_y - min_y))
+            scale = min(1.0, (w - 18) / max(1.0, max_x - min_x), (h - 18) / max(1.0, max_y - min_y))
             if state.get("lifting") and "scruff" in worlds:
                 # Il mouse tiene la collottola: quel punto resta fermo in
                 # alto e il cucciolo pende da lì, con testa e zampe in basso.
                 grip_world = transform_point(worlds["scruff"], (0, 0, 0))
-                grip = self._project(self._cam_point(view, grip_world),
-                                     focal, cx, cy)
+                grip = self._project(self._cam_point(view, grip_world), focal, cx, cy)
                 half_span = max(1.0, grip[0] - min_x, max_x - grip[0])
                 below = max(1.0, max_y - grip[1])
                 above = max(1.0, grip[1] - min_y)
-                scale = min(scale, (w * 0.5 - 9) / half_span,
-                            (h - 20) / below, 10.0 / above)
+                scale = min(scale, (w * 0.5 - 9) / half_span, (h - 20) / below, 10.0 / above)
                 adjusted = []
                 for depth, bone, points in draw_list:
-                    moved = [(w * 0.5 + (x - grip[0]) * scale,
-                              12.0 + (y - grip[1]) * scale)
-                             for x, y in points]
+                    moved = [
+                        (w * 0.5 + (x - grip[0]) * scale, 12.0 + (y - grip[1]) * scale)
+                        for x, y in points
+                    ]
                     adjusted.append((depth, bone, moved))
             elif state.get("falling"):
                 # In caduta non c'è più una presa: il volume resta intero.
                 mid_x = (min_x + max_x) * 0.5
                 mid_y = (min_y + max_y) * 0.5
                 adjusted = [
-                    (depth, bone,
-                     [(w * 0.5 + (x - mid_x) * scale,
-                       h * 0.5 + (y - mid_y) * scale) for x, y in points])
-                    for depth, bone, points in draw_list]
+                    (
+                        depth,
+                        bone,
+                        [
+                            (w * 0.5 + (x - mid_x) * scale, h * 0.5 + (y - mid_y) * scale)
+                            for x, y in points
+                        ],
+                    )
+                    for depth, bone, points in draw_list
+                ]
             else:
                 dx = w * 0.5 - (min_x + max_x) * 0.5
                 adjusted = []
                 for depth, bone, points in draw_list:
                     moved = []
                     for x, y in points:
-                        moved.append((w * 0.5 + (x + dx - w * 0.5) * scale,
-                                      ground_y + (y - ground_y) * scale))
+                        moved.append(
+                            (
+                                w * 0.5 + (x + dx - w * 0.5) * scale,
+                                ground_y + (y - ground_y) * scale,
+                            )
+                        )
                     adjusted.append((depth, bone, moved))
             draw_list = adjusted
         painter.save()

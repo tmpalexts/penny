@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import random
 
-from PySide6.QtCore import QObject, QPoint, QPropertyAnimation, QEasingCurve, QTimer
+from PySide6.QtCore import QEasingCurve, QObject, QPoint, QPropertyAnimation, QTimer
 from PySide6.QtGui import QCursor
 
 from . import tips
@@ -18,7 +18,7 @@ from .characters.base import Mood
 from .curiosity import ANNOUNCE, THINKING
 from .rhythm import BehaviorRhythm
 
-NIGHT_START = 22   # ore 22:00 → 7:00: pisolone notturno
+NIGHT_START = 22  # ore 22:00 → 7:00: pisolone notturno
 NIGHT_END = 7
 
 
@@ -33,14 +33,14 @@ class PetBrain(QObject):
         self.info = win.info
         self.kind = self.info.get("kind", "pen")
         self.sleeping = False
-        self.night_sleep = False      # sonno notturno (diverso dal pisolino)
+        self.night_sleep = False  # sonno notturno (diverso dal pisolino)
         self.energy = random.randint(70, 100)
         self.happiness = random.randint(70, 100)
         self._last_action = None
         self._actions_done = 0
         self._anims = []
         self._turning = False
-        self.fact_of_the_day = None      # cosa ha imparato oggi da duck.ai
+        self.fact_of_the_day = None  # cosa ha imparato oggi da duck.ai
         # il ritmo vitale: comportamento MAI prevedibile
         self.rhythm = BehaviorRhythm(self.kind, self.key)
 
@@ -86,6 +86,7 @@ class PetBrain(QObject):
 
     def is_night_now(self) -> bool:
         from datetime import datetime
+
         h = datetime.now().hour
         return h >= NIGHT_START or h < NIGHT_END
 
@@ -130,8 +131,11 @@ class PetBrain(QObject):
         prof = self.win.world.profile
         if prof.question_due():
             prof.record_question(prof.next_question("menu")[0], gap_hint=45 * 60)
-            self.win.say("Ho una domanda pronta per te nel menù Addestramento! 🎓",
-                         mood=Mood.HAPPY, instant=True)
+            self.win.say(
+                "Ho una domanda pronta per te nel menù Addestramento! 🎓",
+                mood=Mood.HAPPY,
+                instant=True,
+            )
             self._timer.start(self.rhythm.next_pause_ms("gesture"))
             return
 
@@ -153,8 +157,7 @@ class PetBrain(QObject):
             return
 
         # l'algoritmo del ritmo decide: Markov + memoria + orologio biologico
-        action = self.rhythm.pick_action(self._last_action, self.energy,
-                                         self.happiness)
+        action = self.rhythm.pick_action(self._last_action, self.energy, self.happiness)
         # la PERSONALITÀ del profilo inclina le azioni: più giocherellone,
         # affettuoso e festoso — si rafforza nel tempo con le interazioni
         ax = self.win.world.profile.axes(self.win.character_key)
@@ -194,10 +197,9 @@ class PetBrain(QObject):
         self._turning = True
         self.win.pet.set_facing(dx)
         self.win.pet.set_tilt(4.5 if dx >= 0 else -4.5)  # si protende verso la meta
-        QTimer.singleShot(190, lambda: (
-            self.win.pet.release_swing(),
-            setattr(self, "_turning", False),
-            then()))
+        QTimer.singleShot(
+            190, lambda: (self.win.pet.release_swing(), setattr(self, "_turning", False), then())
+        )
 
     def walk_to(self, target: QPoint, done=None, speed=3.0):
         dx = target.x() - self.win.x()
@@ -226,6 +228,7 @@ class PetBrain(QObject):
                 self.win.save_position()
                 if done:
                     done()
+
             dur = int(max(1500, abs(dx) * speed * 1.4))
             # passi che accelerano e rallentano con la velocità REALE
             pet = self.win.pet
@@ -239,11 +242,12 @@ class PetBrain(QObject):
                 if hop is not None:
                     # la penna saltella più in fretta quando va veloce
                     hop.start(max(220, min(650, int(650 - v * 0.55))))
+
             cadence = QTimer(self)
             cadence.timeout.connect(pulse)
             cadence.start(33)
-            self._animate_pos(t, duration=dur,
-                              easing=QEasingCurve.Type.InOutSine, done=finish)
+            self._animate_pos(t, duration=dur, easing=QEasingCurve.Type.InOutSine, done=finish)
+
         self._turn_toward(dx, go)
 
     # ------------------------------------------------------------- azioni
@@ -255,10 +259,11 @@ class PetBrain(QObject):
         w, _h = self.win.width(), self.win.height()
         # la meta nasce dal ritmo: avanza lungo il pavimento, mai prevedibile
         tx, _ = self.rhythm.next_walk_target(
-            self.win.x(), self.win.y(),
-            (screen.left() + 6, screen.top() + 6,
-             screen.right() - w - 6, self.win.floor_y()))
-        target = QPoint(tx, self.win.floor_y())   # vive sulla barra!
+            self.win.x(),
+            self.win.y(),
+            (screen.left() + 6, screen.top() + 6, screen.right() - w - 6, self.win.floor_y()),
+        )
+        target = QPoint(tx, self.win.floor_y())  # vive sulla barra!
         if abs(tx - self.win.x()) + abs(target.y() - self.win.y()) < 80:
             return
         self.win.pet.set_mood(Mood.IDLE)
@@ -267,8 +272,10 @@ class PetBrain(QObject):
             # ogni tanto si ferma a guardare intorno
             if random.random() < 0.4:
                 self.win.pet.set_mood(Mood.THINKING)
-                QTimer.singleShot(random.randint(700, 1500),
-                                  lambda: self.win.pet.set_mood(Mood.IDLE))
+                QTimer.singleShot(
+                    random.randint(700, 1500), lambda: self.win.pet.set_mood(Mood.IDLE)
+                )
+
         self.walk_to(target, done=maybe_pause)
 
     # --------------------------------------------- oggetti: palla e biscotto
@@ -303,8 +310,11 @@ class PetBrain(QObject):
             prop._t.stop()
             prop.hide()
             self.win.pet.set_mood(Mood.HAPPY)
-            self.win.say(tips.random_groom() if self.kind == "cat" else "Gnam gnam! 🍪",
-                         mood=Mood.HAPPY, instant=True)
+            self.win.say(
+                tips.random_groom() if self.kind == "cat" else "Gnam gnam! 🍪",
+                mood=Mood.HAPPY,
+                instant=True,
+            )
             self.happiness = min(100, self.happiness + 14)
             self.energy = min(100, self.energy + 8)
             QTimer.singleShot(900, prop.close)
@@ -313,8 +323,9 @@ class PetBrain(QObject):
             prop.vx = random.choice([-1, 1]) * random.uniform(240, 460)
             prop.vy = -random.uniform(220, 420)
             self.win.pet.set_mood(Mood.HAPPY)
-            self.win.say(tips.random_play_reply(self.win.character_key),
-                         mood=Mood.HAPPY, instant=True)
+            self.win.say(
+                tips.random_play_reply(self.win.character_key), mood=Mood.HAPPY, instant=True
+            )
             QTimer.singleShot(1400, lambda: self.win.pet.set_mood(Mood.IDLE))
         self._chase = self._feed = None
         self._prop_timer.stop()
@@ -329,23 +340,25 @@ class PetBrain(QObject):
         pet = self.win.pet
         pet.set_mood(Mood.THINKING)
         if random.random() < 0.45:
-            pet.set_facing(-1 if pet._facing > 0 else 1)   # sbircia dietro
+            pet.set_facing(-1 if pet._facing > 0 else 1)  # sbircia dietro
         if random.random() < 0.35:
             QTimer.singleShot(420, lambda: pet.set_tilt(random.choice([-2.6, 2.6])))
             QTimer.singleShot(950, pet.release_swing)
         # ogni tanto ripensa a ciò che ha imparato oggi (duck.ai)
         if self.fact_of_the_day and random.random() < 0.16:
             gist = self.fact_of_the_day.split(".")[0][:70]
-            QTimer.singleShot(700, lambda: self.win.say(
-                f"Mmh… pensa che {gist}…", mood=Mood.THINKING, instant=True))
-        QTimer.singleShot(random.randint(1100, 2300),
-                          lambda: pet.set_mood(Mood.IDLE))
+            QTimer.singleShot(
+                700,
+                lambda: self.win.say(f"Mmh… pensa che {gist}…", mood=Mood.THINKING, instant=True),
+            )
+        QTimer.singleShot(random.randint(1100, 2300), lambda: pet.set_mood(Mood.IDLE))
 
     def do_zoomies(self):
         """LE ZOOMIE! Scatti improvvisi: nessuno se lo aspetta mai!"""
         self.win.pet.set_mood(Mood.HAPPY)
-        self.win.say(random.choice(["Viaaa~ 🐾", "Ti prendo! 🐾", "Urrà! 🐾"]),
-                     mood=Mood.HAPPY, instant=True)
+        self.win.say(
+            random.choice(["Viaaa~ 🐾", "Ti prendo! 🐾", "Urrà! 🐾"]), mood=Mood.HAPPY, instant=True
+        )
 
         def burst(i=0):
             if i >= 3:
@@ -353,11 +366,10 @@ class PetBrain(QObject):
                 return
             screen = self.win.screen().availableGeometry()
             t = QPoint(self.win.x() + random.randint(-200, 200), self.win.y())
-            t.setX(max(screen.left() + 4,
-                       min(t.x(), screen.right() - self.win.width() - 4)))
+            t.setX(max(screen.left() + 4, min(t.x(), screen.right() - self.win.width() - 4)))
             t.setY(min(t.y(), self.win.floor_y()))
-            self.walk_to(t, speed=2.6,
-                         done=lambda: QTimer.singleShot(200, lambda: burst(i + 1)))
+            self.walk_to(t, speed=2.6, done=lambda: QTimer.singleShot(200, lambda: burst(i + 1)))
+
         burst()
 
     def do_howl(self):
@@ -365,8 +377,9 @@ class PetBrain(QObject):
         pet = self.win.pet
         pet.set_sprite_override("rear")
         pet.set_mood(Mood.WAVE)
-        line = {"cat": "MiaoOo~ 🌕", "dog": "Auuu~ 🌕",
-                "pen": "Vibraaaz~ 🌕"}.get(self.kind, "Uuuu~ 🌕")
+        line = {"cat": "MiaoOo~ 🌕", "dog": "Auuu~ 🌕", "pen": "Vibraaaz~ 🌕"}.get(
+            self.kind, "Uuuu~ 🌕"
+        )
         self.win.say(line, mood=Mood.WAVE, instant=True)
         QTimer.singleShot(1800, lambda: pet.set_sprite_override(None))
 
@@ -376,32 +389,31 @@ class PetBrain(QObject):
         pet.set_mood(Mood.HAPPY)
         for i, v in enumerate([14, -14, 11, -11, 8, -8, 4, -4, 0]):
             QTimer.singleShot(i * 110, lambda vv=v: pet.set_tilt(vv))
-        self.win.say(random.choice(["Che giravolta! ✨", "Uhù~ ✨"]),
-                     mood=Mood.HAPPY, instant=True)
+        self.win.say(random.choice(["Che giravolta! ✨", "Uhù~ ✨"]), mood=Mood.HAPPY, instant=True)
 
     def do_jump(self):
         """Salto con fisica vera: accovacciata, spinta, volo, atterraggio.
         La barra inferiore è il pavimento: si parte da lì e lì si atterra."""
         pet = self.win.pet
         start = QPoint(self.win.pos())
-        start.setY(min(start.y(), self.win.floor_y()))   # mai sotto la barra
+        start.setY(min(start.y(), self.win.floor_y()))  # mai sotto la barra
         self.win.move(start)
-        pet.set_sprite_override("rear")   # ritto su due zampe, come si deve!
+        pet.set_sprite_override("rear")  # ritto su due zampe, come si deve!
         pet.set_mood(Mood.HAPPY)
-        jx = random.randint(-16, 16)      # deriva orizzontale coerente
+        jx = random.randint(-16, 16)  # deriva orizzontale coerente
         pet.set_facing(1 if jx >= 0 else -1)  # guarda dove salta!
         top = start + QPoint(jx, -52)
         land = QPoint(start.x() + jx, start.y())  # atterra sulla barra!
 
         def crouch():
-            pet.set_squash(0.17)          # si accovaccia per caricare…
+            pet.set_squash(0.17)  # si accovaccia per caricare…
             QTimer.singleShot(190, launch)
 
         def launch():
             pet.set_squash(-0.15)  # si stirava in avanti!
             up = QPropertyAnimation(self.win, b"pos", self)
             up.setDuration(300)
-            up.setEasingCurve(QEasingCurve.Type.OutQuad)   # spinta rapida
+            up.setEasingCurve(QEasingCurve.Type.OutQuad)  # spinta rapida
             up.setStartValue(start)
             up.setEndValue(top)
             up.finished.connect(hang)
@@ -409,11 +421,11 @@ class PetBrain(QObject):
             up.start()
 
         def hang():
-            pet.set_squash(0.0)           # un attimo sospeso in alto
+            pet.set_squash(0.0)  # un attimo sospeso in alto
             QTimer.singleShot(140, fall)
 
         def fall():
-            pet.set_squash(-0.10)         # si allunga cadendo
+            pet.set_squash(-0.10)  # si allunga cadendo
             down = QPropertyAnimation(self.win, b"pos", self)
             down.setDuration(240)
             down.setEasingCurve(QEasingCurve.Type.InQuad)  # caduta che accelera
@@ -424,12 +436,13 @@ class PetBrain(QObject):
             down.start()
 
         def landed():
-            pet.set_squash(0.20)          # si schiaccia all'atterraggio…
+            pet.set_squash(0.20)  # si schiaccia all'atterraggio…
             QTimer.singleShot(120, settle)
 
         def settle():
             pet.set_sprite_override(None)
             pet.landing_bounce()  # e rimbalza morbido
+
         crouch()
 
     def do_gesture(self):
@@ -445,13 +458,17 @@ class PetBrain(QObject):
         elif move == "stretch":
             pet.set_mood(Mood.HAPPY)
             pet.landing_bounce()
-            self.win.say(random.choice(["Mmh, mi stiracchio…", "Che bella sforbicata!"]), instant=True)
+            self.win.say(
+                random.choice(["Mmh, mi stiracchio…", "Che bella sforbicata!"]), instant=True
+            )
         else:
             pet.set_sprite_override("rear")  # balla ritto su due zampe
             pet.set_mood(Mood.HAPPY)
             for i, v in enumerate([11, -11, 9, -9, 7, -7, 4, -4, 0]):
                 QTimer.singleShot(i * 120, lambda vv=v: pet.set_tilt(vv))
-            self.win.say(random.choice(["Tralalà~ 🎵", "Balla con me!", "Che musica!"]), instant=True)
+            self.win.say(
+                random.choice(["Tralalà~ 🎵", "Balla con me!", "Che musica!"]), instant=True
+            )
             QTimer.singleShot(1600, lambda: pet.set_sprite_override(None))
 
     def do_signature(self):
@@ -464,8 +481,7 @@ class PetBrain(QObject):
         pet = self.win.pet
         pet.set_sprite_override(sprite)
         self.win.say(line, mood=Mood.HAPPY, instant=True)
-        QTimer.singleShot(random.randint(3200, 4200),
-                          lambda: pet.set_sprite_override(None))
+        QTimer.singleShot(random.randint(3200, 4200), lambda: pet.set_sprite_override(None))
 
     def do_play(self):
         others = [b for b in self.world.brains if b is not self and not b.sleeping]
@@ -473,22 +489,30 @@ class PetBrain(QObject):
             self.do_jump()
             return
         other = random.choice(others)
-        gap = (self.win.width() // 2 + other.win.width() // 2 + 16) * \
-              (1 if other.win.x() >= self.win.x() else -1)
+        gap = (self.win.width() // 2 + other.win.width() // 2 + 16) * (
+            1 if other.win.x() >= self.win.x() else -1
+        )
         target = other.win.pos() + QPoint(gap, 0)
         screen = self.win.screen().availableGeometry()
         target.setX(max(screen.left() + 4, min(target.x(), screen.right() - self.win.width() - 4)))
-        target.setY(self.win.floor_y())   # si incontrano sulla barra!
+        target.setY(self.win.floor_y())  # si incontrano sulla barra!
 
         def arrived():
             self.win.pet.set_mood(Mood.HAPPY)
-            self.win.say(tips.random_play(self.kind, other.info["name"]),
-                         mood=Mood.HAPPY, instant=True)
+            self.win.say(
+                tips.random_play(self.kind, other.info["name"]), mood=Mood.HAPPY, instant=True
+            )
             other.on_user_interaction()
-            QTimer.singleShot(1200, lambda: (
-                other.win.say(tips.random_play_reply(other.info["name"]),
-                              mood=Mood.HAPPY, instant=True),
-                other.win.pet.landing_bounce()))
+            QTimer.singleShot(
+                1200,
+                lambda: (
+                    other.win.say(
+                        tips.random_play_reply(other.info["name"]), mood=Mood.HAPPY, instant=True
+                    ),
+                    other.win.pet.landing_bounce(),
+                ),
+            )
+
         self.walk_to(target, done=arrived)
 
     def do_curiosity(self):
@@ -503,16 +527,17 @@ class PetBrain(QObject):
             if self.sleeping:
                 return
             if text:
-                self.fact_of_the_day = text   # l'ha imparata davvero!
-                self.win.say(f"{random.choice(ANNOUNCE)} {text}",
-                             mood=Mood.HAPPY, instant=True)
+                self.fact_of_the_day = text  # l'ha imparata davvero!
+                self.win.say(f"{random.choice(ANNOUNCE)} {text}", mood=Mood.HAPPY, instant=True)
                 if random.random() < 0.28:
                     # l'apprendimento la rende felice: reazione spontanea
                     QTimer.singleShot(2600, self.do_spin)
             else:
-                self.win.say("Mmh, non ho trovato nulla… ma ci riprovo!",
-                             mood=Mood.IDLE, instant=True)
+                self.win.say(
+                    "Mmh, non ho trovato nulla… ma ci riprovo!", mood=Mood.IDLE, instant=True
+                )
             QTimer.singleShot(3000, lambda: self.win.pet.set_mood(Mood.IDLE))
+
         self.world.curiosity.fetch(announce)
 
     def do_attention(self):
@@ -532,8 +557,9 @@ class PetBrain(QObject):
         self.win.pet.set_squash(0.14)
         QTimer.singleShot(320, lambda: self.win.pet.set_squash(0.0))
         self.win.pet.set_mood(Mood.SLEEP)
-        self.win.say(tips.random_night() if night else tips.random_sleep(),
-                     mood=Mood.SLEEP, instant=True)
+        self.win.say(
+            tips.random_night() if night else tips.random_sleep(), mood=Mood.SLEEP, instant=True
+        )
         if night:
             self._wake_timer.start(random.randint(600000, 2700000))
         else:

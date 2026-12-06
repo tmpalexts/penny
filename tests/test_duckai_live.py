@@ -7,6 +7,7 @@ non limitato dal servizio. Sul proprio computer:
 
 Il test non invia dati del profilo: solo due frasi di prova inventate.
 """
+
 from __future__ import annotations
 
 import os
@@ -20,8 +21,9 @@ sys.path.insert(0, str(ROOT / "penny"))
 from penny.duckai import DuckAIClient  # noqa: E402
 
 
-@unittest.skipUnless(os.environ.get("PENNY_DUCKAI_LIVE") == "1",
-                     "richiede PENNY_DUCKAI_LIVE=1 e accesso a duck.ai")
+@unittest.skipUnless(
+    os.environ.get("PENNY_DUCKAI_LIVE") == "1", "richiede PENNY_DUCKAI_LIVE=1 e accesso a duck.ai"
+)
 class DuckAILiveTests(unittest.TestCase):
     def test_due_turni_reali_e_storico(self):
         client = DuckAIClient(system="Rispondi in italiano, con una frase breve.")
@@ -29,12 +31,16 @@ class DuckAILiveTests(unittest.TestCase):
         self.assertTrue(first.strip(), "prima risposta vuota")
         second = client.ask(
             "Quale parola ti ho chiesto di ripetere nel messaggio precedente? "
-            "Rispondi con una sola parola.", timeout=90)
+            "Rispondi con una sola parola.",
+            timeout=90,
+        )
         self.assertTrue(second.strip(), "seconda risposta vuota")
-        self.assertEqual([m["role"] for m in client.messages],
-                         ["user", "assistant", "user", "assistant"])
-        self.assertEqual(client.messages[0]["content"],
-                         "Rispondi esattamente con: prima prova riuscita")
+        self.assertEqual(
+            [m["role"] for m in client.messages], ["user", "assistant", "user", "assistant"]
+        )
+        self.assertEqual(
+            client.messages[0]["content"], "Rispondi esattamente con: prima prova riuscita"
+        )
         print("\nDuck.ai reale:", first[:100], "/", second[:100])
 
 

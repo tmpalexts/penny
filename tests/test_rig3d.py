@@ -1,16 +1,16 @@
 import math
 import os
+import sys
 import tempfile
 import unittest
 import wave
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "penny"))
 
-from penny.hover_audio import NOTES, synthesize_melody
-from penny.rig3d_core import Model3D, look_at, transform_point
+from penny.hover_audio import NOTES, synthesize_melody  # noqa: E402
+from penny.rig3d_core import Model3D, look_at, transform_point  # noqa: E402
 
 
 class Rig3DModelTests(unittest.TestCase):
@@ -36,8 +36,10 @@ class Rig3DModelTests(unittest.TestCase):
             self.assertGreaterEqual(len(textured), minimum)
             for bone in textured:
                 desc = bone.texture
-                self.assertTrue((assets / (desc["source"] + ".png")).exists(),
-                                f"{who}/{bone.name}: {desc['source']}")
+                self.assertTrue(
+                    (assets / (desc["source"] + ".png")).exists(),
+                    f"{who}/{bone.name}: {desc['source']}",
+                )
                 self.assertEqual(len(desc["rect"]), 4)
                 self.assertLess(desc["rect"][0], desc["rect"][2])
                 self.assertLess(desc["rect"][1], desc["rect"][3])
@@ -50,12 +52,10 @@ class Rig3DModelTests(unittest.TestCase):
             model = Model3D.load(who)
             model.apply({"time": 0, "yaw": -0.25, "action": "idle"})
             idle = {n: (b.p, b.r) for n, b in model.bones.items()}
-            model.apply({"time": 800, "yaw": 1.1, "moving": True,
-                         "speed": 95, "action": "walk"})
+            model.apply({"time": 800, "yaw": 1.1, "moving": True, "speed": 95, "action": "walk"})
             walk = {n: (b.p, b.r) for n, b in model.bones.items()}
             self.assertNotEqual(idle, walk)
-            model.apply({"time": 1200, "yaw": 0.4, "lifting": True,
-                         "action": "held"})
+            model.apply({"time": 1200, "yaw": 0.4, "lifting": True, "action": "held"})
             self.assertTrue(model.last_pose["lift"])
             matrices = model.world_matrices()
             self.assertEqual(set(matrices), set(model.bones))
@@ -69,14 +69,22 @@ class Rig3DModelTests(unittest.TestCase):
     def test_penzolamento_verticale_e_pose_in_braccio_distinte(self):
         for who in ("nina", "buddy"):
             model = Model3D.load(who)
-            model.apply({"time": 1200, "yaw": -0.25, "lifting": True,
-                         "lift_pose": "dangle", "lift_progress": 1.0})
+            model.apply(
+                {
+                    "time": 1200,
+                    "yaw": -0.25,
+                    "lifting": True,
+                    "lift_pose": "dangle",
+                    "lift_progress": 1.0,
+                }
+            )
             worlds = model.world_matrices()
             head = transform_point(worlds["head"], (0, 0, 0))
             scruff = transform_point(worlds["scruff"], (0, 0, 0))
-            paws = [transform_point(worlds[name], (0, 0, 0))
-                    for name in ("front_l_paw", "front_r_paw",
-                                 "hind_l_paw", "hind_r_paw")]
+            paws = [
+                transform_point(worlds[name], (0, 0, 0))
+                for name in ("front_l_paw", "front_r_paw", "hind_l_paw", "hind_r_paw")
+            ]
             root = transform_point(worlds["root"], (0, 0, 0))
             self.assertGreater(head[1] - root[1], 0.9)
             self.assertGreater(model.root.r[2], 1.2)
@@ -88,24 +96,54 @@ class Rig3DModelTests(unittest.TestCase):
             self.assertLess(model.bones["ear_r"].p[1], 0.2)
             self.assertTrue(all(p[1] < scruff[1] for p in paws))
             dangle = {n: b.r for n, b in model.bones.items()}
-            model.apply({"time": 1200, "yaw": -0.25, "lifting": True,
-                         "lift_pose": "held", "lift_progress": 1.0,
-                         "happy": True, "reacting": True})
+            model.apply(
+                {
+                    "time": 1200,
+                    "yaw": -0.25,
+                    "lifting": True,
+                    "lift_pose": "held",
+                    "lift_progress": 1.0,
+                    "happy": True,
+                    "reacting": True,
+                }
+            )
             held = {n: b.r for n, b in model.bones.items()}
             self.assertNotEqual(dangle, held)
             self.assertLess(model.root.r[2], 1.0)
-            model.apply({"time": 1200, "yaw": -0.25, "lifting": True,
-                         "lift_pose": "fall", "falling": True})
+            model.apply(
+                {"time": 1200, "yaw": -0.25, "lifting": True, "lift_pose": "fall", "falling": True}
+            )
             self.assertLess(model.root.r[2], 0.3)
-            model.apply({"time": 1200, "yaw": -0.25, "lifting": True,
-                         "lift_pose": "rise", "lift_progress": 0.6})
+            model.apply(
+                {
+                    "time": 1200,
+                    "yaw": -0.25,
+                    "lifting": True,
+                    "lift_pose": "rise",
+                    "lift_progress": 0.6,
+                }
+            )
             self.assertGreater(model.root.r[2], 0.7)
             rise = {n: b.r for n, b in model.bones.items()}
-            model.apply({"time": 1200, "yaw": -0.25, "lifting": True,
-                         "lift_pose": "fall_left", "falling": True})
+            model.apply(
+                {
+                    "time": 1200,
+                    "yaw": -0.25,
+                    "lifting": True,
+                    "lift_pose": "fall_left",
+                    "falling": True,
+                }
+            )
             left = {n: b.r for n, b in model.bones.items()}
-            model.apply({"time": 1200, "yaw": -0.25, "lifting": True,
-                         "lift_pose": "fall_right", "falling": True})
+            model.apply(
+                {
+                    "time": 1200,
+                    "yaw": -0.25,
+                    "lifting": True,
+                    "lift_pose": "fall_right",
+                    "falling": True,
+                }
+            )
             right = {n: b.r for n, b in model.bones.items()}
             self.assertNotEqual(left, right)
             self.assertNotEqual(dangle, rise)
@@ -140,16 +178,14 @@ class HoverMelodyTests(unittest.TestCase):
 
     def test_app_non_usa_piu_campanelli_o_versi_automatici(self):
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        app = (Path(root) / "penny" / "penny" / "app.py").read_text(
-            encoding="utf-8")
+        app = (Path(root) / "penny" / "penny" / "app.py").read_text(encoding="utf-8")
         self.assertNotIn("_play_sfx", app)
         self.assertNotIn("chime", app.lower())
         self.assertNotIn("QSoundEffect", app)
         self.assertIn("Rig3DView", app)
         self.assertIn("def on_pet_hover", app)
         self.assertIn("self._drag_pos = QPoint(self.width() // 2, 12)", app)
-        chat = (Path(root) / "penny" / "penny" / "chatpanel.py").read_text(
-            encoding="utf-8")
+        chat = (Path(root) / "penny" / "penny" / "chatpanel.py").read_text(encoding="utf-8")
         self.assertIn("https://duck.ai/", chat)
 
 

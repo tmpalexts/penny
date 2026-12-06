@@ -11,8 +11,15 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPainterPath
-from PySide6.QtWidgets import (QGridLayout, QHBoxLayout, QLabel, QLineEdit,
-                               QPushButton, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 CARD = "background: rgba(30,35,52,242); border: 1px solid rgba(255,255,255,36);"
 BTN = """
@@ -37,19 +44,19 @@ INPUT = """
 class QuickMenu(QWidget):
     """Menù a comparsa: azioni offline + domande a duck.ai."""
 
-    offline = Signal(str)    # chiave azione offline ("tip", "joke", …)
-    asked = Signal(str)      # domanda per duck.ai
-    trained = Signal()       # apri il menù Addestramento (domande a risposta cliccabile)
+    offline = Signal(str)  # chiave azione offline ("tip", "joke", …)
+    asked = Signal(str)  # domanda per duck.ai
+    trained = Signal()  # apri il menù Addestramento (domande a risposta cliccabile)
     closed = Signal()
 
     ACTIONS = [
-        ("tip",   "💡\nSuggerimento"),
-        ("joke",  "😄\nBattuta"),
+        ("tip", "💡\nSuggerimento"),
+        ("joke", "😄\nBattuta"),
         ("greet", "👋\nCiao!"),
         ("sound", "🎵\nMelodia hover"),
         ("dance", "🎵\nBalla"),
-        ("nap",   "💤\nPisolino"),
-        ("ball",  "🎾\nPalla"),
+        ("nap", "💤\nPisolino"),
+        ("ball", "🎾\nPalla"),
         ("cookie", "🍪\nBiscotto"),
         ("follow", "🖱️\nSegui"),
         ("home", "🏠\nA casa"),
@@ -59,9 +66,11 @@ class QuickMenu(QWidget):
 
     def __init__(self, info: dict, parent=None):
         super().__init__(parent)
-        self.setWindowFlags(Qt.WindowType.Popup
-                            | Qt.WindowType.FramelessWindowHint
-                            | Qt.WindowType.NoDropShadowWindowHint)
+        self.setWindowFlags(
+            Qt.WindowType.Popup
+            | Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.NoDropShadowWindowHint
+        )
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setFixedWidth(318)
 
@@ -71,8 +80,10 @@ class QuickMenu(QWidget):
 
         # intestazione: chi è
         title = QLabel(f"{info.get('emoji', '✨')}  {info.get('name', 'Amico')}")
-        title.setStyleSheet("color: #f4f7ff; font-size: 14px; font-weight: 700;"
-                            " background: transparent; border: none;")
+        title.setStyleSheet(
+            "color: #f4f7ff; font-size: 14px; font-weight: 700;"
+            " background: transparent; border: none;"
+        )
         root.addWidget(title)
 
         # azioni OFFLINE (sempre disponibili, anche senza internet)
@@ -128,8 +139,7 @@ class QuickMenu(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         path = QPainterPath()
-        path.addRoundedRect(1.0, 1.0, self.width() - 2.0, self.height() - 2.0,
-                            16, 16)
+        path.addRoundedRect(1.0, 1.0, self.width() - 2.0, self.height() - 2.0, 16, 16)
         p.fillPath(path, QColor(30, 35, 52, 244))
         p.setPen(QColor(255, 255, 255, 36))
         p.drawPath(path)

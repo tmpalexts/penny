@@ -90,12 +90,14 @@ class MessageBubble(QWidget):
         lab.setProperty("role", "msg")
         if mine:
             lab.setStyleSheet(
-                "background:#5b6cff; color:#ffffff; border-radius:10px; padding:8px 11px; font-size:12px;")
+                "background:#5b6cff; color:#ffffff; border-radius:10px; padding:8px 11px; font-size:12px;"
+            )
             lay.addStretch(1)
             lay.addWidget(lab)
         else:
             lab.setStyleSheet(
-                "background:#343a52; color:#e8eaf2; border-radius:10px; padding:8px 11px; font-size:12px;")
+                "background:#343a52; color:#e8eaf2; border-radius:10px; padding:8px 11px; font-size:12px;"
+            )
             lay.addWidget(lab)
             lay.addStretch(1)
 
@@ -112,8 +114,12 @@ class ChatPanel(QWidget):
     closed = Signal()
 
     def __init__(self, parent=None):
-        super().__init__(parent, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint
-                         | Qt.WindowType.WindowStaysOnTopHint)
+        super().__init__(
+            parent,
+            Qt.WindowType.Tool
+            | Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.WindowStaysOnTopHint,
+        )
         self.setObjectName("ChatPanel")
         self.setStyleSheet(_STYLE)
         self.setMinimumSize(360, 470)
@@ -139,7 +145,8 @@ class ChatPanel(QWidget):
         for label, mid in MODELS.items():
             self.model_box.addItem(label, mid)
         self.model_box.currentIndexChanged.connect(
-            lambda i: self.model_changed.emit(self.model_box.itemData(i)))
+            lambda i: self.model_changed.emit(self.model_box.itemData(i))
+        )
         head.addWidget(self.model_box)
 
         web_btn = QPushButton("duck.ai ↗")
@@ -201,6 +208,7 @@ class ChatPanel(QWidget):
         """Alternativa sempre disponibile: il servizio ufficiale nel browser."""
         from PySide6.QtCore import QUrl
         from PySide6.QtGui import QDesktopServices
+
         QDesktopServices.openUrl(QUrl("https://duck.ai/"))
 
     def set_status(self, text: str, detail: str = ""):
@@ -296,6 +304,7 @@ class ChatPanel(QWidget):
         def go():
             bar = self._scroll.verticalScrollBar()
             bar.setValue(bar.maximum())
+
         QTimer.singleShot(0, go)
 
     def keyPressEvent(self, event: QKeyEvent):

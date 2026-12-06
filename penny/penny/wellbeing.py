@@ -48,8 +48,7 @@ class WellbeingPanel(QWidget):
     family_changed = Signal(bool)
     erased = Signal()
 
-    def __init__(self, profile, family: bool = False,
-                 reminders: bool = False, parent=None):
+    def __init__(self, profile, family: bool = False, reminders: bool = False, parent=None):
         super().__init__(parent)
         self.profile = profile
         self._family = bool(family)
@@ -180,7 +179,8 @@ class WellbeingPanel(QWidget):
         self._home()
         self.say.emit(
             "Modalità famiglia attiva: risposte locali e scelte guidate. 👨‍👩‍👧"
-            if self._family else "Modalità famiglia disattivata."
+            if self._family
+            else "Modalità famiglia disattivata."
         )
 
     # ------------------------------------------------------------- check-in
@@ -240,14 +240,17 @@ class WellbeingPanel(QWidget):
     def _focus(self):
         self._show_detail(
             "⏳ Concentrazione e pause",
-            "Un timer discreto mentre il pannello è aperto: niente notifiche "
-            "e niente obiettivi.",
+            "Un timer discreto mentre il pannello è aperto: niente notifiche e niente obiettivi.",
         )
         self._add_button("🎯 10 minuti per una cosa", lambda: self._start_focus(10, "Una cosa"))
-        self._add_button("🎯 25 minuti di concentrazione", lambda: self._start_focus(25, "Concentrazione"))
+        self._add_button(
+            "🎯 25 minuti di concentrazione", lambda: self._start_focus(25, "Concentrazione")
+        )
         self._add_button("☕ 5 minuti di pausa", lambda: self._start_focus(5, "Pausa"))
-        self._add_button("💧 Acqua e movimento adesso",
-                         lambda: self.say.emit("Un sorso d'acqua e due spalle morbide. 💧"))
+        self._add_button(
+            "💧 Acqua e movimento adesso",
+            lambda: self.say.emit("Un sorso d'acqua e due spalle morbide. 💧"),
+        )
         self.focus_status = QLabel("Nessun timer in corso.")
         self.focus_status.setObjectName("subtitle")
         self.focus_status.setWordWrap(True)
@@ -265,29 +268,34 @@ class WellbeingPanel(QWidget):
         if left <= 0:
             self._focus_timer.stop()
             self.focus_status.setText(f"{self._focus_label}: finito. Fai come preferisci. 🌿")
-            self.say.emit(f"{self._focus_label}: è passato il tempo. Puoi continuare o fare una pausa.")
+            self.say.emit(
+                f"{self._focus_label}: è passato il tempo. Puoi continuare o fare una pausa."
+            )
             return
-        self.focus_status.setText(
-            f"{self._focus_label}: {left // 60}:{left % 60:02d} rimanenti"
-        )
+        self.focus_status.setText(f"{self._focus_label}: {left // 60}:{left % 60:02d} rimanenti")
 
     # ------------------------------------------------------------- routine
     def _routine(self):
-        self._show_detail("🌤️ Una routine gentile",
-                          "Non devi completare nulla: è solo un promemoria leggero.")
+        self._show_detail(
+            "🌤️ Una routine gentile", "Non devi completare nulla: è solo un promemoria leggero."
+        )
         self._add_button("🌅 Mattino", lambda: self._show_routine("mattino"))
         self._add_button("🌙 Sera", lambda: self._show_routine("sera"))
 
     def _show_routine(self, kind: str):
-        steps = [
-            "Un respiro lento e un sorso d'acqua 💧",
-            "Guarda fuori e trova una cosa bella 🌤️",
-            "Scegli una sola priorità per oggi 🎯",
-        ] if kind == "mattino" else [
-            "Abbassa un po' le luci e rallenta 🌙",
-            "Pensa a una cosa buona di oggi 🌻",
-            "Prepara il necessario per domani, poi stacca 🧺",
-        ]
+        steps = (
+            [
+                "Un respiro lento e un sorso d'acqua 💧",
+                "Guarda fuori e trova una cosa bella 🌤️",
+                "Scegli una sola priorità per oggi 🎯",
+            ]
+            if kind == "mattino"
+            else [
+                "Abbassa un po' le luci e rallenta 🌙",
+                "Pensa a una cosa buona di oggi 🌻",
+                "Prepara il necessario per domani, poi stacca 🧺",
+            ]
+        )
         self._show_detail("🌅 Mattino leggero" if kind == "mattino" else "🌙 Sera tranquilla")
         for step in steps:
             button = self._add_button(step, lambda: None)
@@ -305,8 +313,12 @@ class WellbeingPanel(QWidget):
     def _gratitude(self):
         self._show_detail("🌻 Un ricordo bello", "Una cosa piccola e bella di oggi, solo per te.")
         if self._family:
-            for text in ("Un momento con qualcuno 💛", "Qualcosa di buono 🍓",
-                         "Un gioco o una risata 😄", "Un posto tranquillo 🌳"):
+            for text in (
+                "Un momento con qualcuno 💛",
+                "Qualcosa di buono 🍓",
+                "Un gioco o una risata 😄",
+                "Un posto tranquillo 🌳",
+            ):
                 self._add_button(text, lambda _=False, value=text: self._save_gratitude(value))
             return
         self.gratitude_input = QLineEdit()

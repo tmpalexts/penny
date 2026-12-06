@@ -7,9 +7,9 @@ quando WebGL non è disponibile e per l'app desktop.
 
 Uso: python3 tools/build_poses.py
 """
+
 from __future__ import annotations
 
-import math
 import os
 import sys
 from pathlib import Path
@@ -31,52 +31,151 @@ ASSETS = ROOT / "penny" / "penny" / "characters" / "assets"
 # Il set è volutamente più ricco: presa, distacco, risalita, varianti laterali,
 # penzolamento, braccio e caduta non condividono la stessa immagine.
 POSES = {
-    "grab": {"time": 80, "yaw": -0.10, "lifting": True,
-             "lift_pose": "grab", "lift_progress": 0.0, "camera_yaw": 0.0},
-    "lift": {"time": 220, "yaw": -0.25, "lifting": True,
-             "lift_pose": "lift", "lift_progress": 0.18, "camera_yaw": 0.0},
-    "lift_left": {"time": 220, "yaw": -0.36, "lifting": True,
-                  "lift_pose": "lift_left", "lift_progress": 0.20,
-                  "lean": -0.12, "camera_yaw": 0.0},
-    "lift_right": {"time": 220, "yaw": -0.12, "lifting": True,
-                   "lift_pose": "lift_right", "lift_progress": 0.20,
-                   "lean": 0.12, "camera_yaw": 0.0},
-    "rise": {"time": 520, "yaw": -0.25, "lifting": True,
-             "lift_pose": "rise", "lift_progress": 0.55, "camera_yaw": 0.0},
-    "rise_left": {"time": 520, "yaw": -0.38, "lifting": True,
-                  "lift_pose": "rise_left", "lift_progress": 0.60,
-                  "lean": -0.18, "camera_yaw": 0.0},
-    "rise_right": {"time": 520, "yaw": -0.10, "lifting": True,
-                   "lift_pose": "rise_right", "lift_progress": 0.60,
-                   "lean": 0.18, "camera_yaw": 0.0},
-    "dangle": {"time": 1050, "yaw": -0.25, "lifting": True,
-               "lift_pose": "dangle", "lift_progress": 1.0, "camera_yaw": 0.0},
-    "dangle_left": {"time": 1300, "yaw": -0.38, "lifting": True,
-                    "lift_pose": "dangle_left", "lift_progress": 1.0,
-                    "lean": -0.22, "camera_yaw": 0.0},
-    "dangle_right": {"time": 1300, "yaw": -0.12, "lifting": True,
-                     "lift_pose": "dangle_right", "lift_progress": 1.0,
-                     "lean": 0.22, "camera_yaw": 0.0},
-    "held": {"time": 1900, "yaw": -0.20, "lifting": True,
-             "lift_pose": "held", "lift_progress": 1.0, "happy": True,
-             "reacting": True, "camera_yaw": 0.0},
-    "held_left": {"time": 1900, "yaw": -0.36, "lifting": True,
-                  "lift_pose": "held_left", "lift_progress": 1.0,
-                  "lean": -0.20, "happy": True, "reacting": True,
-                  "camera_yaw": 0.0},
-    "held_right": {"time": 1900, "yaw": -0.04, "lifting": True,
-                   "lift_pose": "held_right", "lift_progress": 1.0,
-                   "lean": 0.20, "happy": True, "reacting": True,
-                   "camera_yaw": 0.0},
-    "fall": {"time": 850, "yaw": 0.05, "falling": True,
-             "lift_pose": "fall", "lift_progress": 1.0,
-             "lean": 0.16, "camera_yaw": 0.0},
-    "fall_left": {"time": 850, "yaw": 0.05, "falling": True,
-                  "lift_pose": "fall_left", "lift_progress": 1.0,
-                  "lean": -0.16, "camera_yaw": 0.0},
-    "fall_right": {"time": 850, "yaw": 0.05, "falling": True,
-                   "lift_pose": "fall_right", "lift_progress": 1.0,
-                   "lean": 0.16, "camera_yaw": 0.0},
+    "grab": {
+        "time": 80,
+        "yaw": -0.10,
+        "lifting": True,
+        "lift_pose": "grab",
+        "lift_progress": 0.0,
+        "camera_yaw": 0.0,
+    },
+    "lift": {
+        "time": 220,
+        "yaw": -0.25,
+        "lifting": True,
+        "lift_pose": "lift",
+        "lift_progress": 0.18,
+        "camera_yaw": 0.0,
+    },
+    "lift_left": {
+        "time": 220,
+        "yaw": -0.36,
+        "lifting": True,
+        "lift_pose": "lift_left",
+        "lift_progress": 0.20,
+        "lean": -0.12,
+        "camera_yaw": 0.0,
+    },
+    "lift_right": {
+        "time": 220,
+        "yaw": -0.12,
+        "lifting": True,
+        "lift_pose": "lift_right",
+        "lift_progress": 0.20,
+        "lean": 0.12,
+        "camera_yaw": 0.0,
+    },
+    "rise": {
+        "time": 520,
+        "yaw": -0.25,
+        "lifting": True,
+        "lift_pose": "rise",
+        "lift_progress": 0.55,
+        "camera_yaw": 0.0,
+    },
+    "rise_left": {
+        "time": 520,
+        "yaw": -0.38,
+        "lifting": True,
+        "lift_pose": "rise_left",
+        "lift_progress": 0.60,
+        "lean": -0.18,
+        "camera_yaw": 0.0,
+    },
+    "rise_right": {
+        "time": 520,
+        "yaw": -0.10,
+        "lifting": True,
+        "lift_pose": "rise_right",
+        "lift_progress": 0.60,
+        "lean": 0.18,
+        "camera_yaw": 0.0,
+    },
+    "dangle": {
+        "time": 1050,
+        "yaw": -0.25,
+        "lifting": True,
+        "lift_pose": "dangle",
+        "lift_progress": 1.0,
+        "camera_yaw": 0.0,
+    },
+    "dangle_left": {
+        "time": 1300,
+        "yaw": -0.38,
+        "lifting": True,
+        "lift_pose": "dangle_left",
+        "lift_progress": 1.0,
+        "lean": -0.22,
+        "camera_yaw": 0.0,
+    },
+    "dangle_right": {
+        "time": 1300,
+        "yaw": -0.12,
+        "lifting": True,
+        "lift_pose": "dangle_right",
+        "lift_progress": 1.0,
+        "lean": 0.22,
+        "camera_yaw": 0.0,
+    },
+    "held": {
+        "time": 1900,
+        "yaw": -0.20,
+        "lifting": True,
+        "lift_pose": "held",
+        "lift_progress": 1.0,
+        "happy": True,
+        "reacting": True,
+        "camera_yaw": 0.0,
+    },
+    "held_left": {
+        "time": 1900,
+        "yaw": -0.36,
+        "lifting": True,
+        "lift_pose": "held_left",
+        "lift_progress": 1.0,
+        "lean": -0.20,
+        "happy": True,
+        "reacting": True,
+        "camera_yaw": 0.0,
+    },
+    "held_right": {
+        "time": 1900,
+        "yaw": -0.04,
+        "lifting": True,
+        "lift_pose": "held_right",
+        "lift_progress": 1.0,
+        "lean": 0.20,
+        "happy": True,
+        "reacting": True,
+        "camera_yaw": 0.0,
+    },
+    "fall": {
+        "time": 850,
+        "yaw": 0.05,
+        "falling": True,
+        "lift_pose": "fall",
+        "lift_progress": 1.0,
+        "lean": 0.16,
+        "camera_yaw": 0.0,
+    },
+    "fall_left": {
+        "time": 850,
+        "yaw": 0.05,
+        "falling": True,
+        "lift_pose": "fall_left",
+        "lift_progress": 1.0,
+        "lean": -0.16,
+        "camera_yaw": 0.0,
+    },
+    "fall_right": {
+        "time": 850,
+        "yaw": 0.05,
+        "falling": True,
+        "lift_pose": "fall_right",
+        "lift_progress": 1.0,
+        "lean": 0.16,
+        "camera_yaw": 0.0,
+    },
 }
 
 
@@ -113,8 +212,9 @@ def render_pose(who: str, state: dict) -> QImage:
     scale = min(318.0 / max(1, crop.height()), 330.0 / max(1, crop.width()))
     tw = max(1, int(round(crop.width() * scale)))
     th = max(1, int(round(crop.height() * scale)))
-    crop = crop.scaled(tw, th, Qt.AspectRatioMode.IgnoreAspectRatio,
-                       Qt.TransformationMode.SmoothTransformation)
+    crop = crop.scaled(
+        tw, th, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation
+    )
     out = QImage(360, 360, QImage.Format.Format_ARGB32)
     out.fill(QColor(0, 0, 0, 0))
     target = QPainter(out)

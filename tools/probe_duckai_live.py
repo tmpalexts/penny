@@ -4,10 +4,10 @@
 Stampa solo informazioni tecniche e salva la sfida pubblica in ``artifacts/``
 così il solver può essere verificato senza indovinare il protocollo.
 """
+
 from __future__ import annotations
 
 import json
-import os
 import sys
 import traceback
 from pathlib import Path
@@ -36,7 +36,8 @@ def main() -> int:
         (OUT / "challenge.b64").write_text(challenge, encoding="ascii")
         print("challenge chars:", len(challenge))
         proof = duckai.solve_challenge(
-            challenge, stack=client.fe_stack, fe_version=client.fe_version)
+            challenge, stack=client.fe_stack, fe_version=client.fe_version
+        )
         decoded = json.loads(__import__("base64").b64decode(proof))
         report["solved"] = {
             "keys": sorted(decoded),
@@ -45,12 +46,14 @@ def main() -> int:
             "meta": decoded.get("meta"),
         }
         print("solved:", json.dumps(report["solved"], ensure_ascii=False)[:1600])
-        (OUT / "proof.json").write_text(
-            json.dumps(decoded, indent=2), encoding="utf-8")
+        (OUT / "proof.json").write_text(json.dumps(decoded, indent=2), encoding="utf-8")
         client._last_request = 0
-        body = client._build_payload(client.model, [
-            {"role": "user", "content": "Rispondi esattamente con: prova live riuscita"},
-        ])
+        body = client._build_payload(
+            client.model,
+            [
+                {"role": "user", "content": "Rispondi esattamente con: prova live riuscita"},
+            ],
+        )
         events = list(client._stream_once(body, timeout=90))
         text = "".join(e.get("message", "") for e in events)
         report["answer"] = text
@@ -63,7 +66,8 @@ def main() -> int:
         print(report["traceback"])
     finally:
         (OUT / "report.json").write_text(
-            json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+            json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
     return 0 if report.get("ok") else 1
 
 

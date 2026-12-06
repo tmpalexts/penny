@@ -34,8 +34,10 @@ class Mood(Enum):
 
 # --------------------------------------------------------------------- occhi
 
-def draw_eye(p: QPainter, cx, cy, rx, ry, pupil_r, gaze_scale=1.0,
-             iris: str = "#e8c34a", dizzy: bool = False):
+
+def draw_eye(
+    p: QPainter, cx, cy, rx, ry, pupil_r, gaze_scale=1.0, iris: str = "#e8c34a", dizzy: bool = False
+):
     """Occhio realistico: sclera, iride a gradiente radiale, pupilla,
     luci speculari, rima inferiore e ombra della palpebra."""
     # sclera
@@ -50,27 +52,22 @@ def draw_eye(p: QPainter, cx, cy, rx, ry, pupil_r, gaze_scale=1.0,
     g.setColorAt(0.55, base)
     g.setColorAt(1.0, base.darker(165))
     p.setBrush(QBrush(g))
-    p.drawEllipse(int(cx - rx * 0.94), int(cy - ry * 0.94),
-                  int(rx * 1.88), int(ry * 1.88))
+    p.drawEllipse(int(cx - rx * 0.94), int(cy - ry * 0.94), int(rx * 1.88), int(ry * 1.88))
 
     # pupilla (dilatata se spaventato/girato)
     pr = pupil_r * (1.5 if dizzy else 1.0)
     p.setBrush(QColor("#12100c"))
-    p.drawEllipse(int(cx - pr), int(cy - pr * 1.12),
-                  int(pr * 2), int(pr * 2.24))
+    p.drawEllipse(int(cx - pr), int(cy - pr * 1.12), int(pr * 2), int(pr * 2.24))
 
     # luci speculari
     p.setBrush(QColor(255, 255, 255, 235))
-    p.drawEllipse(int(cx - rx * 0.42), int(cy - ry * 0.5),
-                  int(rx * 0.38), int(ry * 0.42))
+    p.drawEllipse(int(cx - rx * 0.42), int(cy - ry * 0.5), int(rx * 0.38), int(ry * 0.42))
     p.setBrush(QColor(255, 255, 255, 120))
-    p.drawEllipse(int(cx + rx * 0.28), int(cy + ry * 0.22),
-                  int(rx * 0.2), int(ry * 0.22))
+    p.drawEllipse(int(cx + rx * 0.28), int(cy + ry * 0.22), int(rx * 0.2), int(ry * 0.22))
 
     # rima luce inferiore (riflesso caldo sotto l'iride)
     p.setBrush(QColor(255, 255, 255, 60))
-    p.drawEllipse(int(cx - rx * 0.55), int(cy + ry * 0.38),
-                  int(rx * 1.1), int(ry * 0.3))
+    p.drawEllipse(int(cx - rx * 0.55), int(cy + ry * 0.38), int(rx * 1.1), int(ry * 0.3))
 
     # contorno palpebra
     p.setBrush(Qt.BrushStyle.NoBrush)
@@ -178,14 +175,14 @@ class PetWidget(QWidget):
         self._tilt = 0.0
         self._squash = 0.0
         self._pupil_jitter = 0.0
-        self._facing = 1          # 1 = destra, -1 = sinistra
-        self._walking = False     # camminata: ciclo di zampe
-        self._override = None     # sprite forzata (es. "dangle" per la collottola)
-        self._walk_phase = 0.0    # fase continua del ciclo di camminata
+        self._facing = 1  # 1 = destra, -1 = sinistra
+        self._walking = False  # camminata: ciclo di zampe
+        self._override = None  # sprite forzata (es. "dangle" per la collottola)
+        self._walk_phase = 0.0  # fase continua del ciclo di camminata
         self._walk_cadence = 1.6  # "battiti" del passo al secondo
-        self._cat = None          # stato visivo corrente (per il crossfade)
-        self._fade_prev = None    # sprite precedente in dissolvenza
-        self._fade = 1.0          # 0→1 = quanto è già entrato il nuovo stato
+        self._cat = None  # stato visivo corrente (per il crossfade)
+        self._fade_prev = None  # sprite precedente in dissolvenza
+        self._fade = 1.0  # 0→1 = quanto è già entrato il nuovo stato
 
         self._anim_timer = QTimer(self)
         self._anim_timer.timeout.connect(self._tick)
@@ -455,10 +452,11 @@ class ImagePet(PetWidget):
 
     def __init__(self, parent=None):
         import os
+
         self._dir = os.path.join(os.path.dirname(__file__), "assets")
         self._pix = {}
-        self._resolved = {}   # sprite mancanti → nome reale usato (per la scala)
-        self._scaled_cache = {}   # cache dei ridimensionamenti: pittura fluida!
+        self._resolved = {}  # sprite mancanti → nome reale usato (per la scala)
+        self._scaled_cache = {}  # cache dei ridimensionamenti: pittura fluida!
         idle = self._load("idle")
         h = 290
         w = max(60, int(idle.width() * h / idle.height()))
@@ -517,15 +515,20 @@ class ImagePet(PetWidget):
     # il personaggio NON può aumentare né diminuire, mai.
     SCALE = 290.0 / 340.0
 
-    def _draw_sprite(self, p: QPainter, w: int, h: int, pix: QPixmap,
-                     alpha: float = 1.0, name: str = "idle"):
+    def _draw_sprite(
+        self, p: QPainter, w: int, h: int, pix: QPixmap, alpha: float = 1.0, name: str = "idle"
+    ):
         th = max(1, int(round(pix.height() * self.SCALE)))
         tw = max(1, int(round(pix.width() * self.SCALE)))
         key = (name, tw, th, self._facing)
         target = self._scaled_cache.get(key)
         if target is None:
-            target = pix.scaled(tw, th, Qt.AspectRatioMode.KeepAspectRatio,
-                                Qt.TransformationMode.SmoothTransformation)
+            target = pix.scaled(
+                tw,
+                th,
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            )
             if len(self._scaled_cache) > 32:
                 self._scaled_cache.clear()
             self._scaled_cache[key] = target
@@ -549,8 +552,7 @@ class ImagePet(PetWidget):
         if rig is not None:
             # le ESPRESSIONI restano le sprite frontali; movimenti e pose sono
             # pilotati dallo scheletro 2D (parti raster composte dal rig)
-            expr = self._mood in (Mood.HAPPY, Mood.THINKING, Mood.SAD,
-                                  Mood.DIZZY, Mood.TALKING)
+            expr = self._mood in (Mood.HAPPY, Mood.THINKING, Mood.SAD, Mood.DIZZY, Mood.TALKING)
             if not expr:
                 rig.paint(p, w, h, self._facing)
                 return
@@ -567,11 +569,14 @@ class ImagePet(PetWidget):
             frac = self._walk_phase - int(self._walk_phase)
             self._draw_sprite(p, w, h, self._walk_frames[beats[i0]], alpha=fade, name="walk1")
             if frac > 0.03:
-                self._draw_sprite(p, w, h, self._walk_frames[beats[i1]], alpha=fade * frac, name="walk1")
+                self._draw_sprite(
+                    p, w, h, self._walk_frames[beats[i1]], alpha=fade * frac, name="walk1"
+                )
             return
         name = self._override or self.MOOD_IMAGE.get(self._mood, "idle")
         if not self._override and self._mood != Mood.SLEEP and self._blink > 0.45:
             import os
+
             if os.path.exists(f"{self._dir}/{self.asset_key}_blink.png"):
                 name = "blink"
         self._draw_sprite(p, w, h, self._load(name), alpha=fade, name=name)

@@ -64,6 +64,7 @@ def optimize_wav(src: Path, dest: Path, enabled: bool) -> None:
         return
     try:
         import warnings
+
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", DeprecationWarning)
             import audioop  # rimosso in Python 3.13: fallback alla copia
@@ -92,9 +93,7 @@ def asset_names(text: str, name: str) -> list[str]:
         found = re.findall(r'["\']([a-z0-9_]+)["\']\s*:', embedded.group(1))
         if found:
             return found
-    listed = re.search(
-        rf"const {name} = Object\.fromEntries\(\s*(\[.*?\])\s*\.map", text, re.S
-    )
+    listed = re.search(rf"const {name} = Object\.fromEntries\(\s*(\[.*?\])\s*\.map", text, re.S)
     if listed:
         return json.loads(listed.group(1))
     raise SystemExit(f"Costante {name} non trovata")
@@ -173,16 +172,21 @@ def build_motion(optimize: bool) -> None:
     # Pelli complete per le pose: devono restare i disegni originali, non
     # la resa del modello 3D. Le tavole rig_* restano la riserva per osso.
     pose_skins = {
-        "nina_idle.png", "nina_dangle.png", "nina_rear.png",
-        "buddy_idle.png", "buddy_dangle.png", "buddy_sad.png",
-        "penny_idle.png", "penny_dangle.png", "penny_sad.png",
+        "nina_idle.png",
+        "nina_dangle.png",
+        "nina_rear.png",
+        "buddy_idle.png",
+        "buddy_dangle.png",
+        "buddy_sad.png",
+        "penny_idle.png",
+        "penny_dangle.png",
+        "penny_sad.png",
     }
-    texture_names = sorted({p.name for p in ASSET_SRC.glob("rig_*.png")}
-                           | pose_skins)
+    texture_names = sorted({p.name for p in ASSET_SRC.glob("rig_*.png")} | pose_skins)
     for name in texture_names:
         shutil.copyfile(ASSET_SRC / name, texture_dir / name)
     text = text.replace(
-        'const RIG_TEXTURE_BASE = window.PENNY_RIG3D_TEXTURE_BASE || ASSET_BASE;',
+        "const RIG_TEXTURE_BASE = window.PENNY_RIG3D_TEXTURE_BASE || ASSET_BASE;",
         'const RIG_TEXTURE_BASE = "assets/textures";',
         1,
     )
@@ -202,11 +206,11 @@ def build_motion(optimize: bool) -> None:
     if 'onclick="resetOffline()"' not in text:
         text = text.replace(
             "<button onclick=\"hide('trainPanel')\">Chiudi</button>",
-            "<button onclick=\"resetOffline()\">🗑 Dimentica i dati</button>\n"
+            '<button onclick="resetOffline()">🗑 Dimentica i dati</button>\n'
             "      <button onclick=\"hide('trainPanel')\">Chiudi</button>",
         )
     text = text.replace(
-        '<button class="task" onclick="window.open(\'/\',\'_blank\')">🧠 Profilo &amp; AI</button>',
+        "<button class=\"task\" onclick=\"window.open('/','_blank')\">🧠 Profilo &amp; AI</button>",
         '<button class="task" onclick="location.href=\'pocket.html\'">📱 Versione tascabile</button>',
     )
     text = text.replace(
@@ -341,7 +345,7 @@ def main() -> int:
         "<title>Penny &amp; Friends</title>"
         '<body style="font-family:system-ui;background:#1a1f30;color:#e8eaf2;'
         'display:grid;place-items:center;min-height:100vh;text-align:center">'
-        '<main><h1>Ops, qui non c\'è nessuno 🐾</h1>'
+        "<main><h1>Ops, qui non c'è nessuno 🐾</h1>"
         '<p><a style="color:#a9b4ff" href="/penny/">Torna da Penny &amp; Friends</a>'
         "</p></main></body></html>",
         encoding="utf-8",

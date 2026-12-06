@@ -8,14 +8,21 @@ from . import __version__
 
 
 def main():
-    parser = argparse.ArgumentParser(prog="penny", description="Penny & Friends — amici del desktop")
-    parser.add_argument("--version", action="version",
-                        version=f"Penny & Friends {__version__}")
+    parser = argparse.ArgumentParser(
+        prog="penny", description="Penny & Friends — amici del desktop"
+    )
+    parser.add_argument("--version", action="version", version=f"Penny & Friends {__version__}")
     parser.add_argument("--model", help="id modello duck.ai (es. gpt-5.4-mini)")
-    parser.add_argument("--character", choices=["penny", "nina", "buddy", "felix"],
-                        help="personaggio principale (gli altri vivono comunque sullo schermo)")
-    parser.add_argument("--reset-pos", action="store_true",
-                        help="riporta i personaggi nell'angolo in basso a destra")
+    parser.add_argument(
+        "--character",
+        choices=["penny", "nina", "buddy", "felix"],
+        help="personaggio principale (gli altri vivono comunque sullo schermo)",
+    )
+    parser.add_argument(
+        "--reset-pos",
+        action="store_true",
+        help="riporta i personaggi nell'angolo in basso a destra",
+    )
     parser.add_argument("--debug", action="store_true", help="log dettagliati")
     args = parser.parse_args()
 
@@ -46,6 +53,7 @@ def main():
             settings.remove(f"pos/{key}")
 
     from .app import run
+
     sys.exit(run([sys.argv[0]]))
 
 

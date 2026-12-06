@@ -8,6 +8,7 @@ disegno con Qt vive in ``rig3d.py``.
 La struttura iniziale arriva da ``rig3d_model.json`` (condivisa con la demo
 web). Le pose sono riscritte qui con tempi propri di Nina, Buddy e Penny.
 """
+
 from __future__ import annotations
 
 import json
@@ -37,8 +38,10 @@ def multiply(a: List[float], b: List[float]) -> List[float]:
     for c in range(4):
         for r in range(4):
             out[c * 4 + r] = (
-                a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1]
-                + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3]
+                a[r] * b[c * 4]
+                + a[4 + r] * b[c * 4 + 1]
+                + a[8 + r] * b[c * 4 + 2]
+                + a[12 + r] * b[c * 4 + 3]
             )
     return out
 
@@ -132,15 +135,19 @@ class Model3D:
         key = who if who in data else "nina"
         bones = []
         for row in data[key]["bones"]:
-            bones.append(Bone(
-                name=row["name"], parent=row["parent"],
-                p=tuple(row["p"]), r=tuple(row["r"]),
-                shape=row.get("shape"),
-                scale=tuple(row["scale"]) if row.get("scale") else None,
-                color=tuple(row["color"]) if row.get("color") else None,
-                offset=tuple(row.get("offset") or (0, 0, 0)),
-                texture=row.get("texture"),
-            ))
+            bones.append(
+                Bone(
+                    name=row["name"],
+                    parent=row["parent"],
+                    p=tuple(row["p"]),
+                    r=tuple(row["r"]),
+                    shape=row.get("shape"),
+                    scale=tuple(row["scale"]) if row.get("scale") else None,
+                    color=tuple(row["color"]) if row.get("color") else None,
+                    offset=tuple(row.get("offset") or (0, 0, 0)),
+                    texture=row.get("texture"),
+                )
+            )
         return cls(key, data[key]["kind"], bones)
 
     def b(self, name: str) -> Optional[Bone]:
@@ -185,8 +192,7 @@ class Model3D:
                 eye.ms = (eye.bind_scale[0], eye.bind_scale[1] * v, eye.bind_scale[2])
             pupil = self.b("pupil_" + side)
             if pupil and pupil.bind_scale:
-                pupil.ms = (pupil.bind_scale[0], pupil.bind_scale[1] * v,
-                            pupil.bind_scale[2])
+                pupil.ms = (pupil.bind_scale[0], pupil.bind_scale[1] * v, pupil.bind_scale[2])
 
     def apply(self, state: Optional[dict] = None) -> "Model3D":
         """Calcola una posa. Non tocca la grafica: è verificabile da sola."""
@@ -207,8 +213,9 @@ class Model3D:
         if self.kind == "pen":
             self._pen_pose(s, tt, moving, lift, action, gaze, base_yaw)
         else:
-            self._quadruped_pose(s, tt, moving, speed, lift, action, gaze,
-                                 base_yaw, self.who == "nina")
+            self._quadruped_pose(
+                s, tt, moving, speed, lift, action, gaze, base_yaw, self.who == "nina"
+            )
         if s.get("angry"):
             if self.kind == "pen":
                 self.add_rot("body", z=math.sin(tt * 18) * 0.10)
@@ -237,14 +244,12 @@ class Model3D:
         if not reduced and action != "sleep" and not s.get("sleeping"):
             self.do_blink(t, 0.7 if self.kind == "pen" else (0.3 if self.who == "nina" else 1.8))
         root.r = (root.r[0], root.r[1], root.r[2] + float(s.get("lean", 0.0)) * 0.35)
-        self.last_pose = {"rootY": root.p[1], "yaw": root.r[1],
-                          "action": action, "lift": lift}
+        self.last_pose = {"rootY": root.p[1], "yaw": root.r[1], "action": action, "lift": lift}
         return self
 
     def _pen_pose(self, s, t, moving, lift, action, gaze, base_yaw):
         root = self.root
-        bob = (abs(math.sin(t * 7.5)) * 0.13 if moving
-               else math.sin(t * 2.1) * 0.045)
+        bob = abs(math.sin(t * 7.5)) * 0.13 if moving else math.sin(t * 2.1) * 0.045
         root.p = (root.p[0], bob, root.p[2])
         self.rot("body", 0, 0, math.sin(t * 1.7) * 0.035)
         self.rot("head", 0, gaze * 0.18, gaze * 0.05)
@@ -262,37 +267,40 @@ class Model3D:
             is_grab = pose == "grab"
             is_lift = pose in ("lift", "lift_left", "lift_right")
             is_rise = pose in ("rise", "rise_left", "rise_right")
-            side = (-1 if pose.endswith("_left") else
-                    (1 if pose.endswith("_right") else 0))
-            root.r = (root.r[0], root.r[1] + math.sin(t * 1.55) *
-                      (0.10 if is_held else 0.22),
-                      root.r[2])
-            root.p = (root.p[0],
-                      root.p[1] + (0.16 if (is_grab or is_lift or is_rise) else 0.06),
-                      root.p[2])
-            body_angle = (-0.28 if is_fall else
-                          (-0.64 if is_grab else
-                           (-0.38 if is_lift else
-                            (-0.20 if is_rise else -0.10))))
+            side = -1 if pose.endswith("_left") else (1 if pose.endswith("_right") else 0)
+            root.r = (
+                root.r[0],
+                root.r[1] + math.sin(t * 1.55) * (0.10 if is_held else 0.22),
+                root.r[2],
+            )
+            root.p = (
+                root.p[0],
+                root.p[1] + (0.16 if (is_grab or is_lift or is_rise) else 0.06),
+                root.p[2],
+            )
+            body_angle = (
+                -0.28
+                if is_fall
+                else (-0.64 if is_grab else (-0.38 if is_lift else (-0.20 if is_rise else -0.10)))
+            )
             self.rot("body", 0, 0, body_angle - side * 0.10)
-            self.rot("head", 0, gaze * 0.15,
-                     0.30 if is_held else
-                     (-0.08 if is_fall else (0.38 if is_grab else 0.16)))
+            self.rot(
+                "head",
+                0,
+                gaze * 0.15,
+                0.30 if is_held else (-0.08 if is_fall else (0.38 if is_grab else 0.16)),
+            )
             if is_fall:
                 self.rot("arm_l", -1.0, 0, -1.15)
                 self.rot("arm_r", -1.0, 0, 1.15)
                 self.add_rot("star", 0.5, 0, 0.4)
             elif is_held:
-                root.p = (root.p[0], root.p[1] + abs(math.sin(t * 5.5)) * 0.045,
-                          root.p[2])
+                root.p = (root.p[0], root.p[1] + abs(math.sin(t * 5.5)) * 0.045, root.p[2])
                 self.rot("arm_l", -0.55, 0, -0.58 - side * 0.16)
                 self.rot("arm_r", -0.55, 0, 0.58 - side * 0.16)
             else:
-                reach = (-1.12 if is_grab else
-                         (-0.95 if is_lift else
-                          (-0.86 if is_rise else -0.68)))
-                opening = (0.92 if is_grab else
-                           (0.72 if (is_lift or is_rise) else 0.85))
+                reach = -1.12 if is_grab else (-0.95 if is_lift else (-0.86 if is_rise else -0.68))
+                opening = 0.92 if is_grab else (0.72 if (is_lift or is_rise) else 0.85)
                 self.rot("arm_l", reach, 0, -opening - side * 0.20)
                 self.rot("arm_r", reach, 0, opening - side * 0.20)
         elif action == "sleep" or s.get("sleeping"):
@@ -321,19 +329,25 @@ class Model3D:
             self.rot("arm_l", -0.6, 0, -0.70)
             self.rot("arm_r", -0.6, 0, 0.70)
 
-    def _quadruped_pose(self, s, t, moving, speed, lift, action, gaze,
-                        base_yaw, cat):
+    def _quadruped_pose(self, s, t, moving, speed, lift, action, gaze, base_yaw, cat):
         root = self.root
         gait_rate = 8.2 if cat else 9.4
         phase = t * gait_rate
         gait = clamp(speed / 85.0, 0.25, 1.0) if moving else 0.0
-        bob = (abs(math.sin(phase)) * (0.035 if cat else 0.065) if moving
-               else math.sin(t * (1.7 if cat else 2.0)) * 0.018)
+        bob = (
+            abs(math.sin(phase)) * (0.035 if cat else 0.065)
+            if moving
+            else math.sin(t * (1.7 if cat else 2.0)) * 0.018
+        )
         root.p = (root.p[0], bob, root.p[2])
         self.rot("spine", 0, 0, math.sin(phase) * 0.025 if moving else 0)
         self.rot("chest", 0, 0, math.sin(phase + 0.7) * 0.035 if moving else 0)
-        self.rot("head", 0, gaze * 0.20, gaze * 0.045 +
-                 math.sin(t * (0.83 if cat else 1.1)) * (0.025 if cat else 0.018))
+        self.rot(
+            "head",
+            0,
+            gaze * 0.20,
+            gaze * 0.045 + math.sin(t * (0.83 if cat else 1.1)) * (0.025 if cat else 0.018),
+        )
         self.rot("ear_l", 0, 0, 0.10 if cat else 0.46)
         self.rot("ear_r", 0, 0, -0.10 if cat else -0.46)
 
@@ -350,9 +364,12 @@ class Model3D:
             if not self.b(f"tail_{i}"):
                 continue
             sway = math.sin(t * (1.55 if cat else 4.2) + i * 0.62)
-            self.rot(f"tail_{i}", 0,
-                     sway * (0.10 if cat else (0.42 if s.get("happy") or s.get("reacting") else 0.23)),
-                     (-0.62 if cat else -0.85) + sway * (0.12 if cat else 0.08) - i * 0.04)
+            self.rot(
+                f"tail_{i}",
+                0,
+                sway * (0.10 if cat else (0.42 if s.get("happy") or s.get("reacting") else 0.23)),
+                (-0.62 if cat else -0.85) + sway * (0.12 if cat else 0.08) - i * 0.04,
+            )
         if not cat:
             self.add_rot("ear_l", x=math.sin(phase) * 0.11 * gait)
             self.add_rot("ear_r", x=-math.sin(phase) * 0.11 * gait)
@@ -364,8 +381,7 @@ class Model3D:
             is_grab = pose == "grab"
             is_lift = pose in ("lift", "lift_left", "lift_right")
             is_rise = pose in ("rise", "rise_left", "rise_right")
-            side = (-1 if pose.endswith("_left") else
-                    (1 if pose.endswith("_right") else 0))
+            side = -1 if pose.endswith("_left") else (1 if pose.endswith("_right") else 0)
             held = is_held
             progress = clamp(float(s.get("lift_progress", 1.0)), 0.0, 1.0)
             sway = math.sin(t * (4.2 if held else 1.7))
@@ -384,15 +400,22 @@ class Model3D:
                 body_angle = 0.78 + 0.48 * progress
             else:
                 body_angle = 1.50 + side * 0.14
-            root.r = (root.r[0],
-                      root.r[1] + sway * (0.035 if held else 0.075) + side * 0.16,
-                      body_angle)
-            root.p = (root.p[0],
-                      root.p[1] + (0.16 if (is_grab or is_lift or is_rise) else 0.08),
-                      root.p[2])
-            self.rot("spine", 0, 0,
-                     -0.08 if held else
-                     (-0.15 if (is_grab or is_lift or is_rise) else -0.05))
+            root.r = (
+                root.r[0],
+                root.r[1] + sway * (0.035 if held else 0.075) + side * 0.16,
+                body_angle,
+            )
+            root.p = (
+                root.p[0],
+                root.p[1] + (0.16 if (is_grab or is_lift or is_rise) else 0.08),
+                root.p[2],
+            )
+            self.rot(
+                "spine",
+                0,
+                0,
+                -0.08 if held else (-0.15 if (is_grab or is_lift or is_rise) else -0.05),
+            )
             scruff_hang = not (is_fall or held or is_grab or is_lift or is_rise)
             if scruff_hang:
                 # Il cucciolo è davvero sospeso per la collottola: il collo
@@ -407,9 +430,12 @@ class Model3D:
                     self.rot(name, 0, 0, angle)
             else:
                 self.rot("neck", 0, 0, 0)
-                self.rot("head", 0, gaze * 0.22,
-                         0.18 if held else
-                         (-0.10 if is_fall else (0.28 if is_grab else 0.12)))
+                self.rot(
+                    "head",
+                    0,
+                    gaze * 0.22,
+                    0.18 if held else (-0.10 if is_fall else (0.28 if is_grab else 0.12)),
+                )
             if is_grab:
                 # Presa appena accennata: il corpo è ancora quasi orizzontale.
                 self.rot("front_l", 0, 0, -0.42)
@@ -423,8 +449,7 @@ class Model3D:
             elif is_lift or is_rise:
                 # Appena staccato da terra: le zampe lasciano il pavimento,
                 # poi si raccolgono mentre il corpo si raddrizza.
-                reach = ((0.55 + 0.45 * progress) if is_lift
-                         else (0.82 + 0.35 * progress))
+                reach = (0.55 + 0.45 * progress) if is_lift else (0.82 + 0.35 * progress)
                 self.rot("front_l", 0, 0, -0.25 - reach * 0.75)
                 self.rot("front_r", 0, 0, -0.15 - reach * 0.75)
                 self.rot("fore_l", 0, 0, -0.55 - reach * 0.35)
@@ -455,8 +480,7 @@ class Model3D:
                 self.rot("hind_r", 0, 0, -1.02 + side * 0.08)
                 self.rot("shin_l", 0, 0, -0.50)
                 self.rot("shin_r", 0, 0, -0.42)
-                root.p = (root.p[0], root.p[1] + abs(math.sin(t * 5.2)) * 0.035,
-                          root.p[2])
+                root.p = (root.p[0], root.p[1] + abs(math.sin(t * 5.2)) * 0.035, root.p[2])
             else:
                 # Penzolamento dalla collottola: gli arti seguono la gravità
                 # lungo il dorso, non restano aperti come su un tavolo.
@@ -472,9 +496,10 @@ class Model3D:
                 if self.b(f"tail_{i}"):
                     self.add_rot(
                         f"tail_{i}",
-                        y=math.sin(t * (4.4 if held else 2.0) + i) *
-                          (0.30 if held and not cat else 0.10),
-                        z=(-0.10 if held else -0.20) - i * 0.045 + side * 0.06)
+                        y=math.sin(t * (4.4 if held else 2.0) + i)
+                        * (0.30 if held and not cat else 0.10),
+                        z=(-0.10 if held else -0.20) - i * 0.045 + side * 0.06,
+                    )
         elif action == "sleep" or s.get("sleeping"):
             root.p = (root.p[0], -0.43, root.p[2])
             self.rot("spine", 0, 0, 0.08)
@@ -512,8 +537,11 @@ class Model3D:
             self.add_rot("ear_l", z=0.18 if cat else 0.08)
             root.p = (root.p[0], -0.04, root.p[2])
         elif s.get("happy") or s.get("reacting"):
-            root.p = (root.p[0], root.p[1] +
-                      abs(math.sin(t * 6.0)) * (0.055 if cat else 0.085), root.p[2])
+            root.p = (
+                root.p[0],
+                root.p[1] + abs(math.sin(t * 6.0)) * (0.055 if cat else 0.085),
+                root.p[2],
+            )
             self.rot("head", 0, 0, 0.10)
 
     def world_matrices(self) -> Dict[str, List[float]]:
@@ -558,10 +586,20 @@ def look_at(eye: Vec3, center: Vec3, up: Vec3 = (0, 1, 0)) -> List[float]:
     yy = zz * xx - zx * xz
     yz = zx * xy - zy * xx
     return [
-        xx, yx, zx, 0,
-        xy, yy, zy, 0,
-        xz, yz, zz, 0,
+        xx,
+        yx,
+        zx,
+        0,
+        xy,
+        yy,
+        zy,
+        0,
+        xz,
+        yz,
+        zz,
+        0,
         -(xx * eye[0] + xy * eye[1] + xz * eye[2]),
         -(yx * eye[0] + yy * eye[1] + yz * eye[2]),
-        -(zx * eye[0] + zy * eye[1] + zz * eye[2]), 1,
+        -(zx * eye[0] + zy * eye[1] + zz * eye[2]),
+        1,
     ]

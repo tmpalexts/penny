@@ -12,8 +12,8 @@ import random
 import sys
 import time
 
-from PySide6.QtCore import QObject, QPoint, Qt, QTimer, QSettings, Signal
-from PySide6.QtGui import QCursor, QAction, QActionGroup, QColor, QIcon, QPainter, QPixmap
+from PySide6.QtCore import QObject, QPoint, QSettings, Qt, QTimer, Signal
+from PySide6.QtGui import QAction, QActionGroup, QColor, QCursor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QMenu,
@@ -24,12 +24,12 @@ from PySide6.QtWidgets import (
 from . import tips
 from .behavior import PetBrain
 from .bubble import SpeechBubble
-from .quickmenu import QuickMenu
 from .characters import CHARACTERS, DEFAULT_CHARACTER, Mood, create_pet, get_character
 from .chatpanel import ChatPanel
 from .curiosity import CuriosityFinder
 from .duckai import DEFAULT_MODEL, MODELS
 from .engine import ChatEngine
+from .quickmenu import QuickMenu
 from .wellbeing import WellbeingPanel
 
 log = logging.getLogger("penny.app")
@@ -53,8 +53,7 @@ def motion_is_reduced() -> bool:
             _MOTION_REDUCED = True
         else:
             try:
-                _MOTION_REDUCED = QSettings().value(
-                    "reduce_motion", False, type=bool)
+                _MOTION_REDUCED = QSettings().value("reduce_motion", False, type=bool)
             except Exception:
                 _MOTION_REDUCED = False
     return bool(_MOTION_REDUCED)
@@ -68,6 +67,7 @@ def set_motion_reduced(enabled: bool) -> None:
 def _chunk_bubbles(text: str, limit: int = 230) -> list:
     """Spezza la risposta in fumetti leggibili: frasi intere, max ~limit."""
     import re
+
     sents = re.split(r"(?<=[.!?…])\s+", text.strip())
     chunks, cur = [], ""
     for s in sents:
@@ -89,13 +89,16 @@ class EngineBridge(QObject):
     status = Signal(str, str)
 
 
-
 class Prop(QWidget):
     """Oggettino sul pavimento: la palla rimbalzante o il biscotto."""
 
     def __init__(self, world, kind: str, x: int, y: int, vx: float = 0.0, vy: float = 0.0):
-        super().__init__(None, Qt.WindowType.FramelessWindowHint
-                         | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.Tool)
+        super().__init__(
+            None,
+            Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.WindowStaysOnTopHint
+            | Qt.WindowType.Tool,
+        )
         self.world, self.kind = world, kind
         self.vx, self.vy = vx, vy
         self.eaten = False
@@ -115,7 +118,9 @@ class Prop(QWidget):
         y = self.y() + self.vy * 0.033
         win = self.world.wins[0]
         ground = win.floor_y() + win.height() - self.height()
-        screen = (QApplication.screenAt(QPoint(int(x), int(y))) or QApplication.primaryScreen()).availableGeometry()
+        screen = (
+            QApplication.screenAt(QPoint(int(x), int(y))) or QApplication.primaryScreen()
+        ).availableGeometry()
         if y >= ground:
             y = ground
             self.vy = -self.vy * 0.58
@@ -149,12 +154,12 @@ class TrainingPanel(QWidget):
     """🎓 Menù Addestramento: le domande del profilo con risposte CLICCABILI.
     Una domanda alla volta; la successiva arriva subito — nessuna attesa."""
 
-    reacted = Signal(str)     # messaggio di feedback per il fumetto
+    reacted = Signal(str)  # messaggio di feedback per il fumetto
 
     def __init__(self, prof, key: str, name: str, parent=None, family: bool = False):
         super().__init__(parent)
-        from PySide6.QtWidgets import (QVBoxLayout, QHBoxLayout, QLabel,
-                                       QPushButton, QLineEdit)
+        from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout
+
         self.prof, self.key, self.name = prof, key, name
         self.setWindowTitle(f"🎓 Addestramento — {name}")
         self.setFixedWidth(372)
@@ -212,6 +217,7 @@ class TrainingPanel(QWidget):
 
     def _load(self):
         from PySide6.QtWidgets import QPushButton
+
         self._qid, self._q = self.prof.next_question(self.name)
         self.prof.record_question(self._qid, gap_hint=45 * 60)  # solo contabilità
         self._q_label.setText(self._q)
@@ -222,21 +228,24 @@ class TrainingPanel(QWidget):
                 w.deleteLater()
         for opt in self.prof.question_options(self._qid):
             b = QPushButton(opt["label"])
-            b.clicked.connect(
-                lambda _=False, o=opt: self._pick(o["label"], o["topics"]))
+            b.clicked.connect(lambda _=False, o=opt: self._pick(o["label"], o["topics"]))
             self._opts_box.addWidget(b)
         self._input.clear()
 
     def _pick(self, label: str, topics):
         self.prof.record_answer(self._qid, self._q, label, extra_topics=topics)
-        self.prof.reward(self.key, random.choice(
-            ("playful", "affectionate", "festive")), 0.01)
-        self.reacted.emit(random.choice([
-            "Segnato! Cresciamo insieme 🌟",
-            "Bello saperlo! Lo metto nel tuo profilo 📝",
-            "Ecco fatto, un passo in più per conoscerci! 💛",
-            "Mi piace imparare cose su di te ✨"]))
-        self._load()   # subito la prossima domanda — nessuna attesa
+        self.prof.reward(self.key, random.choice(("playful", "affectionate", "festive")), 0.01)
+        self.reacted.emit(
+            random.choice(
+                [
+                    "Segnato! Cresciamo insieme 🌟",
+                    "Bello saperlo! Lo metto nel tuo profilo 📝",
+                    "Ecco fatto, un passo in più per conoscerci! 💛",
+                    "Mi piace imparare cose su di te ✨",
+                ]
+            )
+        )
+        self._load()  # subito la prossima domanda — nessuna attesa
 
     def _custom(self):
         t = self._input.text().strip()
@@ -247,7 +256,7 @@ class TrainingPanel(QWidget):
 class PetWindow(QWidget):
     """Finestra del personaggio: larga ESATTAMENTE quanto il pet."""
 
-    _answer_ready = Signal(str)   # risposta duck.ai → fumetto (thread-safe!)
+    _answer_ready = Signal(str)  # risposta duck.ai → fumetto (thread-safe!)
 
     def __init__(self, world, settings: QSettings, character_key: str):
         super().__init__(
@@ -315,6 +324,7 @@ class PetWindow(QWidget):
         self.rig3d = None
         try:
             from .rig3d import Rig3DView
+
             self.rig3d = Rig3DView({"felix": "nina"}.get(character_key, character_key))
         except Exception:
             log.exception("modello 3D non disponibile")
@@ -340,15 +350,14 @@ class PetWindow(QWidget):
 
     def _rename_pet(self):
         from PySide6.QtWidgets import QInputDialog
+
         text, ok = QInputDialog.getText(
-            self, "Cambia nome", f"Come vuoi chiamare {self.info['name']}?",
-            text=self.display_name)
+            self, "Cambia nome", f"Come vuoi chiamare {self.info['name']}?", text=self.display_name
+        )
         if ok and text.strip():
-            new = self.world.profile.rename_pet(
-                self.character_key, text.strip(), self.info["name"])
+            new = self.world.profile.rename_pet(self.character_key, text.strip(), self.info["name"])
             self.say(f"Da oggi mi chiamo {new}! 🥰", mood=Mood.HAPPY, instant=True)
-            self.world.engine.set_profile_extra(
-                self.world.profile.chat_persona(self.character_key))
+            self.world.engine.set_profile_extra(self.world.profile.chat_persona(self.character_key))
             if self.world.chat.isVisible():
                 self.world.chat.set_persona(new, self.info["emoji"])
 
@@ -357,6 +366,7 @@ class PetWindow(QWidget):
         if self.brain.kind != "cat":
             return
         import time as _time
+
         if _time.time() < getattr(self, "_purr_next", 0.0):
             return
         self._purr_next = _time.time() + 9.0
@@ -380,12 +390,11 @@ class PetWindow(QWidget):
             # fuori dalla scrivania visibile.
             geo = self._screen_for_rect(self.frameGeometry()).availableGeometry()
             x = max(geo.left(), min(self.x(), geo.right() - self.width() + 1))
-            self.move(x, self.floor_y())   # sempre sulla barra!
+            self.move(x, self.floor_y())  # sempre sulla barra!
             return
         screen = QApplication.primaryScreen().availableGeometry()
         # default: angolo in basso a destra, appoggiato alla barra inferiore
-        self.move(screen.right() - self.width() - 28 - index * (self.width() + 18),
-                  self.floor_y())
+        self.move(screen.right() - self.width() - 28 - index * (self.width() + 18), self.floor_y())
 
     def save_position(self):
         self.settings.setValue(self._pos_key(), self.pos())
@@ -471,8 +480,9 @@ class PetWindow(QWidget):
         bordo e non scende dietro la barra delle applicazioni. Fuori dal
         trascinamento si usa invece il monitor dove il pet si trova.
         """
-        screen = ((QApplication.screenAt(QCursor.pos()) if use_cursor else None)
-                  or self._screen_for_rect(self.frameGeometry()))
+        screen = (
+            QApplication.screenAt(QCursor.pos()) if use_cursor else None
+        ) or self._screen_for_rect(self.frameGeometry())
         geo = screen.availableGeometry()
         floor = geo.bottom() - self.height() + 1
         x = max(geo.left(), min(self.x(), geo.right() - self.width() + 1))
@@ -499,7 +509,8 @@ class PetWindow(QWidget):
             self.save_position()
             return
         self._fall = {
-            "x": float(self.x()), "y": float(self.y()),
+            "x": float(self.x()),
+            "y": float(self.y()),
             "vx": max(-1100.0, min(1100.0, float(vx))),
             "vy": max(-950.0, min(950.0, float(vy))),
             "bounces": 0,
@@ -519,12 +530,14 @@ class PetWindow(QWidget):
         state["vx"] *= math.pow(0.32, dt)
         bounds = self._desktop_bounds()
         if state["x"] < bounds.left():
-            state["x"] = bounds.left(); state["vx"] = abs(state["vx"]) * 0.48
+            state["x"] = bounds.left()
+            state["vx"] = abs(state["vx"]) * 0.48
         elif state["x"] > bounds.right() - self.width() + 1:
             state["x"] = bounds.right() - self.width() + 1
             state["vx"] = -abs(state["vx"]) * 0.48
         if state["y"] < bounds.top():
-            state["y"] = bounds.top(); state["vy"] = abs(state["vy"]) * 0.4
+            state["y"] = bounds.top()
+            state["vy"] = abs(state["vy"]) * 0.4
         self.move(int(state["x"]), int(state["y"]))
         floor = self.floor_y()
         if state["y"] < floor:
@@ -546,8 +559,11 @@ class PetWindow(QWidget):
         if not motion_is_reduced():
             self.pet.landing_bounce()
         if impact > 720:
-            line = (tips.random_landing() if hasattr(tips, "random_landing")
-                    else random.choice(["Oplà, sono arrivato!", "Atterraggio morbido!"]))
+            line = (
+                tips.random_landing()
+                if hasattr(tips, "random_landing")
+                else random.choice(["Oplà, sono arrivato!", "Atterraggio morbido!"])
+            )
             self.say(line, mood=Mood.HAPPY, instant=True)
         self.save_position()
 
@@ -610,7 +626,10 @@ class PetWindow(QWidget):
                 return "held_right"
             return "held"
         side = "left" if tilt < -7.0 else ("right" if tilt > 7.0 else "")
-        sided = lambda base: f"{base}_{side}" if side else base
+
+        def sided(base):
+            return f"{base}_{side}" if side else base
+
         # La velocità del mouse invecchia: tenendo fermo il dito non si deve
         # continuare a mostrare una risalita o una discesa inesistente.
         fresh = time.monotonic() - self._drag_v_at < 0.16
@@ -630,13 +649,24 @@ class PetWindow(QWidget):
         """Stato leggibile dal motore 3D, senza esporre dati personali."""
         mood = getattr(self.pet, "_mood", None)
         name = getattr(mood, "value", "idle")
-        action = {"happy": "happy", "wave": "happy", "talking": "happy",
-                  "thinking": "think", "sleep": "sleep", "sad": "think",
-                  "dizzy": "think"}.get(name, "idle")
+        action = {
+            "happy": "happy",
+            "wave": "happy",
+            "talking": "happy",
+            "thinking": "think",
+            "sleep": "sleep",
+            "sad": "think",
+            "dizzy": "think",
+        }.get(name, "idle")
         override = getattr(self.pet, "_override", None)
         if override:
-            action = {"rear": "jump", "jump": "jump", "groom": "groom",
-                      "dance": "dance", "dangle": "held"}.get(override, action)
+            action = {
+                "rear": "jump",
+                "jump": "jump",
+                "groom": "groom",
+                "dance": "dance",
+                "dangle": "held",
+            }.get(override, action)
         if self.brain.sleeping:
             action = "sleep"
         moving = bool(getattr(self.pet, "_walking", False))
@@ -703,7 +733,7 @@ class PetWindow(QWidget):
     def mousePressEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton:
             if self.brain.sleeping:
-                self.brain.wake()          # "lo svegli toccandolo"
+                self.brain.wake()  # "lo svegli toccandolo"
                 return
             g = event.globalPosition().toPoint()
             self._drag_pos = g - self.frameGeometry().topLeft()
@@ -719,7 +749,7 @@ class PetWindow(QWidget):
             self._petting_time = 0
             self._lp_fired = False
             self._lp_start = g
-            self._lp_timer.start(620)   # tieni premuto → menù rapido!
+            self._lp_timer.start(620)  # tieni premuto → menù rapido!
         elif event.button() == Qt.MouseButton.RightButton:
             self._context_menu(event.globalPosition().toPoint())
 
@@ -728,7 +758,7 @@ class PetWindow(QWidget):
             return
         g = event.globalPosition().toPoint()
         self.move(g - self._drag_pos)
-        self.clamp_to_floor()   # non si scende sotto la barra inferiore
+        self.clamp_to_floor()  # non si scende sotto la barra inferiore
         if self.bubble.isVisible():
             self._place_bubble()
         # troppo movimento → non è un "tieni premuto": niente menù
@@ -743,7 +773,7 @@ class PetWindow(QWidget):
             self._drag_vx = self._drag_vx * 0.62 + vx * 0.38
             self._drag_vy = self._drag_vy * 0.62 + vy * 0.38
             self._drag_v_at = time.monotonic()
-            self._drag_speed = (vx ** 2 + vy ** 2) ** 0.5
+            self._drag_speed = (vx**2 + vy**2) ** 0.5
 
             if self._drag_moved and not self._carrying:
                 # Preso per la collottola: il puntatore passa davvero sul
@@ -786,7 +816,7 @@ class PetWindow(QWidget):
                     self.brain.on_user_interaction()
                     self.world.profile.reward(self.character_key, "affectionate", 0.02)
                     self.world.profile.interact("petting")
-                    self._start_purr()   # solo il gatto, e solo come segnale visivo
+                    self._start_purr()  # solo il gatto, e solo come segnale visivo
                     self.say(tips.random_petting(), mood=Mood.HAPPY, instant=True)
 
         self._drag_moved = True
@@ -796,8 +826,11 @@ class PetWindow(QWidget):
         self.pet.set_mood(Mood.DIZZY)
         self.pet.shake_wobble()
         # Reazione visiva e testuale: nessun rumore improvviso.
-        self.say(random.choice(["Ehi! Piano! 😾", "Ssss! Non mi piace! 😾",
-                                "Basta così! 😾"]), mood=Mood.DIZZY, instant=True)
+        self.say(
+            random.choice(["Ehi! Piano! 😾", "Ssss! Non mi piace! 😾", "Basta così! 😾"]),
+            mood=Mood.DIZZY,
+            instant=True,
+        )
         QTimer.singleShot(2800, lambda: self.pet.set_mood(Mood.IDLE))
 
     def mouseReleaseEvent(self, event):
@@ -821,7 +854,7 @@ class PetWindow(QWidget):
             fresh = time.monotonic() - self._drag_v_at < 0.13
             vx = self._drag_vx if fresh else 0.0
             vy = self._drag_vy if fresh else 0.0
-            self._start_fall(vx, vy)            # rilascio/lancio credibile
+            self._start_fall(vx, vy)  # rilascio/lancio credibile
             if self._drag_speed > 950:
                 self.say(tips.random_landing(), mood=Mood.HAPPY, instant=True)
         elif self._drag_moved:
@@ -846,8 +879,8 @@ class PetWindow(QWidget):
         if self._menu is not None:
             return
         self._lp_fired = True
-        self._drag_pos = None            # niente trascinamento col menù aperto
-        self._carrying = True            # la metafora: lo stai tenendo in mano
+        self._drag_pos = None  # niente trascinamento col menù aperto
+        self._carrying = True  # la metafora: lo stai tenendo in mano
         self._lift_started_at = time.monotonic()
         self._held_until = time.monotonic() + 3600.0
         self._lift_pose_name = "held"
@@ -867,8 +900,7 @@ class PetWindow(QWidget):
         x = self.x() + self.width() // 2 - m.width() // 2
         y = self.y() - m.height() - 14
         if y < screen.top() + 8:
-            y = min(self.y() + self.height() + 10,
-                    screen.bottom() - m.height() - 8)
+            y = min(self.y() + self.height() + 10, screen.bottom() - m.height() - 8)
         x = max(screen.left() + 8, min(x, screen.right() - m.width() - 8))
         y = max(screen.top() + 8, min(y, screen.bottom() - m.height() - 8))
         m.move(x, y)
@@ -890,7 +922,7 @@ class PetWindow(QWidget):
     def _menu_offline(self, key: str):
         """Azioni OFFLINE: funzionano sempre, anche senza internet!"""
         if self._menu is not None:
-            self._menu.close()   # garantisce la chiusura e il riavvio del ritmo
+            self._menu.close()  # garantisce la chiusura e il riavvio del ritmo
         if key == "tip":
             self.say(tips.random_tip(), mood=Mood.HAPPY, instant=True)
         elif key == "joke":
@@ -901,8 +933,9 @@ class PetWindow(QWidget):
         elif key == "sound":
             self.world.hover_audio.set_enabled(True)
             self.world.settings.setValue("hover_sound", True)
-            self.say("La melodia parte solo quando passi su di me. 🎵",
-                     mood=Mood.TALKING, instant=True)
+            self.say(
+                "La melodia parte solo quando passi su di me. 🎵", mood=Mood.TALKING, instant=True
+            )
         elif key == "dance":
             self.world.profile.reward(self.character_key, "festive", 0.02)
             self.world.profile.interact("dance")
@@ -916,8 +949,11 @@ class PetWindow(QWidget):
         elif key == "follow":
             self.world.toggle_follow_cursor()
             on = bool(self.settings.value("follow_cursor", True, type=bool))
-            self.say("Ok! Ti seguo con lo sguardo! 🖱️" if on else "Va bene, resto dove sono!",
-                     mood=Mood.HAPPY, instant=True)
+            self.say(
+                "Ok! Ti seguo con lo sguardo! 🖱️" if on else "Va bene, resto dove sono!",
+                mood=Mood.HAPPY,
+                instant=True,
+            )
         elif key == "home":
             self.go_home()
         elif key == "well":
@@ -928,8 +964,9 @@ class PetWindow(QWidget):
         if self._menu is not None:
             self._menu.close()
         prof = self.world.profile
-        panel = TrainingPanel(prof, self.character_key, self.display_name(),
-                              family=self.world.family_mode)
+        panel = TrainingPanel(
+            prof, self.character_key, self.display_name(), family=self.world.family_mode
+        )
         panel.reacted.connect(self._train_reacted)
         panel.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         screen = (self.screen() or QApplication.primaryScreen()).availableGeometry()
@@ -948,22 +985,22 @@ class PetWindow(QWidget):
     def _menu_ask(self, text: str):
         """La domanda parte su duck.ai — la risposta nel fumetto del pet!"""
         if self._menu is not None:
-            self._menu.close()   # garantisce la chiusura e il riavvio del ritmo
+            self._menu.close()  # garantisce la chiusura e il riavvio del ritmo
         self.pet.set_mood(Mood.THINKING)
         self.bubble.thinking()
         self.bubble.show()
         self._place_bubble()
         info = self.info
         self.world.engine.set_persona(info["voice"], info["name"], info["emoji"])
-        self.world.engine.set_profile_extra(
-            self.world.profile.chat_persona(self.character_key))
+        self.world.engine.set_profile_extra(self.world.profile.chat_persona(self.character_key))
         self.world.engine.ask_background(text, self._answer_ready.emit)
 
     def _show_answer(self, reply: str):
         """La risposta si popola nel fumetto, un fumetto alla volta!"""
         if not reply:
-            self.say("Mmh, non riesco a rispondere… riprova tra poco! 🌐",
-                     mood=Mood.SAD, instant=True)
+            self.say(
+                "Mmh, non riesco a rispondere… riprova tra poco! 🌐", mood=Mood.SAD, instant=True
+            )
             return
         self.pet.set_mood(Mood.TALKING)
         chunks = _chunk_bubbles(reply)
@@ -971,11 +1008,8 @@ class PetWindow(QWidget):
         if not self.world.engine.last_was_ai and self.world.engine.last_error:
             chunks[0] = f"(risposta locale) {chunks[0]}"
         for i, ch in enumerate(chunks):
-            QTimer.singleShot(i * 3800,
-                              lambda c=ch: self.say(c, mood=Mood.TALKING,
-                                                    instant=True))
-        QTimer.singleShot(len(chunks) * 3800 + 3200,
-                          lambda: self.pet.set_mood(Mood.IDLE))
+            QTimer.singleShot(i * 3800, lambda c=ch: self.say(c, mood=Mood.TALKING, instant=True))
+        QTimer.singleShot(len(chunks) * 3800 + 3200, lambda: self.pet.set_mood(Mood.IDLE))
 
     def _context_menu(self, pos):
         menu = QMenu(self)
@@ -1046,8 +1080,7 @@ class PetWindow(QWidget):
         menu.addAction(family_action)
 
         proactive_action = QAction("💡 Suggerimenti ogni tanto", menu, checkable=True)
-        proactive_action.setChecked(
-            self.settings.value("proactive", False, type=bool))
+        proactive_action.setChecked(self.settings.value("proactive", False, type=bool))
         proactive_action.toggled.connect(self.world.toggle_proactive)
         menu.addAction(proactive_action)
 
@@ -1139,6 +1172,7 @@ class World(QObject):
         """Profilo LOCALE dell'installazione (unico, cresce nel tempo)."""
         if getattr(self, "_profile", None) is None:
             from .profile import Profile
+
             self._profile = Profile()
         return self._profile
 
@@ -1146,13 +1180,20 @@ class World(QObject):
         old = getattr(self, "_ball", None)
         if old is not None:
             try:
-                old._t.stop(); old.close()
+                old._t.stop()
+                old.close()
             except Exception:
                 pass
         ground = win.floor_y() + win.height()
         dirn = 1 if random.random() > 0.5 else -1
-        ball = Prop(self, "ball", win.x() + win.width() // 2, ground - 150,
-                    vx=dirn * random.uniform(300, 560), vy=-random.uniform(280, 560))
+        ball = Prop(
+            self,
+            "ball",
+            win.x() + win.width() // 2,
+            ground - 150,
+            vx=dirn * random.uniform(300, 560),
+            vy=-random.uniform(280, 560),
+        )
         ball.show()
         self._ball = ball
         win.pet.set_mood(Mood.HAPPY)
@@ -1166,7 +1207,8 @@ class World(QObject):
         old = getattr(self, "_cookie", None)
         if old is not None:
             try:
-                old._t.stop(); old.close()
+                old._t.stop()
+                old.close()
             except Exception:
                 pass
         ground = win.floor_y() + win.height()
@@ -1177,8 +1219,11 @@ class World(QObject):
         win.brain.feed_prop(cookie)
 
     def toggle_follow_cursor(self, checked=None):
-        val = not bool(self.settings.value("follow_cursor", True, type=bool)) \
-            if checked is None else bool(checked)
+        val = (
+            not bool(self.settings.value("follow_cursor", True, type=bool))
+            if checked is None
+            else bool(checked)
+        )
         self.settings.setValue("follow_cursor", val)
         for w in self.wins:
             w.follow_cursor = val
@@ -1189,8 +1234,8 @@ class World(QObject):
         super().__init__()
         self.settings = settings
         from .hover_audio import HoverMelody
-        self.hover_audio = HoverMelody(
-            enabled=settings.value("hover_sound", True, type=bool))
+
+        self.hover_audio = HoverMelody(enabled=settings.value("hover_sound", True, type=bool))
         self.engine = ChatEngine(model=settings.value("model", DEFAULT_MODEL, type=str))
         self.bridge = EngineBridge()
         self.bridge.answered.connect(self._on_answer)
@@ -1298,9 +1343,11 @@ class World(QObject):
         self.bridge.busy.emit(True)
         self.chat.show_thinking()
         self._active_cancel = self.engine.ask_background(
-            text, self.bridge.answered.emit,
+            text,
+            self.bridge.answered.emit,
             on_token=self.bridge.token.emit,
-            on_status=self.bridge.status.emit)
+            on_status=self.bridge.status.emit,
+        )
 
     def _retry_last(self):
         if self._last_prompt:
@@ -1424,13 +1471,15 @@ class World(QObject):
             self._wellbeing_panel.sync_family(self.family_mode)
         if self.chat.isVisible():
             self.chat.set_status(
-                "modalità famiglia · risposte locali" if self.family_mode
+                "modalità famiglia · risposte locali"
+                if self.family_mode
                 else f"duck.ai · {self.engine.model}"
             )
         if announce:
             self._wellbeing_say(
                 "Modalità famiglia: risposte locali e contenuti guidati. 👨‍👩‍👧"
-                if self.family_mode else "Modalità famiglia disattivata."
+                if self.family_mode
+                else "Modalità famiglia disattivata."
             )
 
     def toggle_proactive(self, enabled: bool):
@@ -1443,7 +1492,8 @@ class World(QObject):
             self._proactive.stop()
         self._wellbeing_say(
             "Ogni tanto ti lascerò un pensierino, senza esagerare. 💡"
-            if enabled else "Niente suggerimenti spontanei. Resto qui in silenzio. 🌿"
+            if enabled
+            else "Niente suggerimenti spontanei. Resto qui in silenzio. 🌿"
         )
 
     def toggle_gentle_reminders(self, enabled: bool, announce: bool = True):
@@ -1456,7 +1506,8 @@ class World(QObject):
         if announce:
             self._wellbeing_say(
                 "Un promemoria leggero ogni tanto, solo con Penny aperta. 💧"
-                if enabled else "Promemoria spenti. Nessun problema. 🌿"
+                if enabled
+                else "Promemoria spenti. Nessun problema. 🌿"
             )
 
     def _gentle_tick(self):
@@ -1464,11 +1515,16 @@ class World(QObject):
         if not awake:
             return
         win = random.choice(awake)
-        win.say(random.choice([
-            "Un sorso d'acqua? 💧",
-            "Due spalle morbide e un respiro: come va? 🌿",
-            "Se ti va, appoggia i piedi per terra un momento. 🦶",
-        ]), instant=True)
+        win.say(
+            random.choice(
+                [
+                    "Un sorso d'acqua? 💧",
+                    "Due spalle morbide e un respiro: come va? 🌿",
+                    "Se ti va, appoggia i piedi per terra un momento. 🦶",
+                ]
+            ),
+            instant=True,
+        )
 
     def toggle_curiosity(self, enabled: bool):
         if enabled and self.family_mode:
@@ -1484,9 +1540,13 @@ class World(QObject):
 
     def privacy_note(self):
         win = self._speaker or self.wins[0]
-        win.say("La tua privacy è al sicuro! 🔒 Cerco solo curiosità generiche "
-                "da un elenco fisso: non raccolgo, non leggo e non invio mai i "
-                "tuoi dati, schermate o digitazioni.", mood=Mood.HAPPY, instant=True)
+        win.say(
+            "La tua privacy è al sicuro! 🔒 Cerco solo curiosità generiche "
+            "da un elenco fisso: non raccolgo, non leggo e non invio mai i "
+            "tuoi dati, schermate o digitazioni.",
+            mood=Mood.HAPPY,
+            instant=True,
+        )
 
     def reset_chat(self):
         self.engine.reset()
@@ -1537,9 +1597,17 @@ def _tray_icon() -> QIcon:
     pix.fill(Qt.GlobalColor.transparent)
     p = QPainter(pix)
     p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-    from PySide6.QtGui import QPen, QPainterPath
-    p.setPen(QPen(QColor("#5fc9c9"), 10, Qt.PenStyle.SolidLine,
-                  Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+    from PySide6.QtGui import QPainterPath, QPen
+
+    p.setPen(
+        QPen(
+            QColor("#5fc9c9"),
+            10,
+            Qt.PenStyle.SolidLine,
+            Qt.PenCapStyle.RoundCap,
+            Qt.PenJoinStyle.RoundJoin,
+        )
+    )
     path = QPainterPath()
     path.moveTo(32, 10)
     path.lineTo(32, 46)
@@ -1599,7 +1667,9 @@ def run(argv=None):
         tray.setContextMenu(menu)
         tray.activated.connect(
             lambda reason: world.open_chat(world.wins[0])
-            if reason == QSystemTrayIcon.ActivationReason.Trigger else None)
+            if reason == QSystemTrayIcon.ActivationReason.Trigger
+            else None
+        )
         tray.show()
 
     return app.exec()

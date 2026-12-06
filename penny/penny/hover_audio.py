@@ -4,6 +4,7 @@ Niente campanelli, registrazioni o suoni automatici. Il file viene sintetizzato
 localmente con la libreria standard e riprodotto solo dopo un evento hover,
 con una pausa lunga fra una melodia e la successiva.
 """
+
 from __future__ import annotations
 
 import math
@@ -100,6 +101,7 @@ class HoverMelody:
         try:
             from PySide6.QtCore import QUrl
             from PySide6.QtMultimedia import QSoundEffect
+
             key = kind if kind in NOTES else "pen"
             effect = self._effects.get(key)
             if effect is None:

@@ -33,7 +33,12 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0"]
+dev = [
+  "pytest>=8.0",
+  "ruff>=0.6",
+  "build>=1.2",
+  "pre-commit>=3.7",
+]
 js = ["mini-racer>=0.12"]
 
 [project.scripts]
@@ -55,3 +60,21 @@ penny = ["stubs.js", "rig3d_model.json"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+extend-exclude = [".scratch", "research", "docs", "penny/.scratch"]
+
+[tool.ruff.lint]
+# La base esistente adotta prima regole deterministiche e a basso rumore.
+# La formattazione viene verificata sui file Python modificati (vedi CI).
+select = ["E4", "E7", "E9", "F", "I"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["penny"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+docstring-code-format = true

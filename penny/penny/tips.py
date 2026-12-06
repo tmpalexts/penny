@@ -278,45 +278,120 @@ EVENING_LINES = [
 ]
 
 SOUNDS = {
-    "cat": ["Miao~", "Miao!", "Ronrrr…", "Mrrp!", "Miao miao~",
-            "Miao? Miao!", "Ronron…", "Miao~ (con convinzione)", "Mrrrrp!", "Miao miaaao!"],
-    "dog": ["Bau!", "Bau bau~", "Wuff!", "Sniff sniff…", "Bau! Bau!",
-            "Baaaaau!", "Grrr… bau!", "Waf waf!", "Bau~ (felice)", "Sniff! Bau!"],
-    "pen": ["Clic!", "Scratch scratch…", "Pronta a disegnare!", "Ti disegno un cuore? ♡",
-            "Via con la fantasia!", "Scritch scratch…", "Clic clac!", "Scriiiisch…",
-            "Inchiostro al top!", "Pronta, partenza… via!"],
+    "cat": [
+        "Miao~",
+        "Miao!",
+        "Ronrrr…",
+        "Mrrp!",
+        "Miao miao~",
+        "Miao? Miao!",
+        "Ronron…",
+        "Miao~ (con convinzione)",
+        "Mrrrrp!",
+        "Miao miaaao!",
+    ],
+    "dog": [
+        "Bau!",
+        "Bau bau~",
+        "Wuff!",
+        "Sniff sniff…",
+        "Bau! Bau!",
+        "Baaaaau!",
+        "Grrr… bau!",
+        "Waf waf!",
+        "Bau~ (felice)",
+        "Sniff! Bau!",
+    ],
+    "pen": [
+        "Clic!",
+        "Scratch scratch…",
+        "Pronta a disegnare!",
+        "Ti disegno un cuore? ♡",
+        "Via con la fantasia!",
+        "Scritch scratch…",
+        "Clic clac!",
+        "Scriiiisch…",
+        "Inchiostro al top!",
+        "Pronta, partenza… via!",
+    ],
 }
 
 PLAY_TOGETHER = {
-    "cat": ["Miao, {name}!", "*fiuta delicatamente*", "Vuoi giocare con me?",
-            "Che carino/a che sei, {name}!", "Facciamo le fusa insieme, {name}?",
-            "Ti insegno a fare le fusa!", "Dammi la zampa, {name}!",
-            "Corriamo dietro a una farfalla, {name}?"],
-    "dog": ["Bau! Ciao {name}!", "*scodinzola felice*", "Giochiamo, {name}?",
-            "Sei il mio migliore amico, {name}!", "Facciamo il gioco della palla?",
-            "Urrà, c'è {name}! Che bel giorno!", "Ti porto il guinzaglio? Giochiamo!",
-            "{name}! {name}! Giochiamo dai!"],
-    "pen": ["Ciao {name}! Ti disegno qualcosa?", "Forza, inventiamo una storia!",
-            "Che bello stare insieme!", "Guarda, una stella! ★",
-            "Disegniamo un mondo tutto nostro, {name}!", "Che ispirazione oggi, {name}!",
-            "Facciamo un disegno a quattro mani?", "Ti scrivo una poesia, {name}!"],
+    "cat": [
+        "Miao, {name}!",
+        "*fiuta delicatamente*",
+        "Vuoi giocare con me?",
+        "Che carino/a che sei, {name}!",
+        "Facciamo le fusa insieme, {name}?",
+        "Ti insegno a fare le fusa!",
+        "Dammi la zampa, {name}!",
+        "Corriamo dietro a una farfalla, {name}?",
+    ],
+    "dog": [
+        "Bau! Ciao {name}!",
+        "*scodinzola felice*",
+        "Giochiamo, {name}?",
+        "Sei il mio migliore amico, {name}!",
+        "Facciamo il gioco della palla?",
+        "Urrà, c'è {name}! Che bel giorno!",
+        "Ti porto il guinzaglio? Giochiamo!",
+        "{name}! {name}! Giochiamo dai!",
+    ],
+    "pen": [
+        "Ciao {name}! Ti disegno qualcosa?",
+        "Forza, inventiamo una storia!",
+        "Che bello stare insieme!",
+        "Guarda, una stella! ★",
+        "Disegniamo un mondo tutto nostro, {name}!",
+        "Che ispirazione oggi, {name}!",
+        "Facciamo un disegno a quattro mani?",
+        "Ti scrivo una poesia, {name}!",
+    ],
 }
 
-PLAY_REPLY = ["Ciao {name}!", "Che carino!", "Sì, giochiamo!", "Ehi, mi solletichi!",
-              "Mi fa piacere vederti!", "Urrà, si gioca!", "Che bello, {name}!",
-              "Sono tutta felice!", "Evviva, finalmente!", "Dai, partiamo!"]
+PLAY_REPLY = [
+    "Ciao {name}!",
+    "Che carino!",
+    "Sì, giochiamo!",
+    "Ehi, mi solletichi!",
+    "Mi fa piacere vederti!",
+    "Urrà, si gioca!",
+    "Che bello, {name}!",
+    "Sono tutta felice!",
+    "Evviva, finalmente!",
+    "Dai, partiamo!",
+]
 
-NIGHT_LINES = ["Zzz…", "Zzzzz…", "*dorme profondamente*", "Zzz… che bel sogno…",
-               "Zzz… coccole nel sonno…", "Sogni d'oro… Zzz…", "Zzzz… (scodinzola nel sonno)",
-               "Zzz… notte serena…"]
-WAKE_LINES = ["Ah! Mi hai svegliato… bene!", "Oh! Buongiorno!", "Mmh… mi stiracchio!",
-              "Ehi! Ero nel migliore dei sogni!", "Oh! Eccomi, eccomi!",
-              "Mi stiracchio un po'… e sono pronta!", "Che bel pisolino!",
-              "Ehilà! Ho fatto un sogno bellissimo!"]
-SLEEP_LINES = ["Mmh… ho sonno… Zzz…", "Che sonnolenza… buonanotte!",
-               "Mi appoggio un po'… Zzz…", "Un pisolino e sono nuova!",
-               "La pelle… le palpebre pesano… Zzz…", "Nanna time… Zzz…",
-               "Mi ranniccio qui un attimo… Zzz…", "Occhi chiusi, cuore leggero… Zzz…"]
+NIGHT_LINES = [
+    "Zzz…",
+    "Zzzzz…",
+    "*dorme profondamente*",
+    "Zzz… che bel sogno…",
+    "Zzz… coccole nel sonno…",
+    "Sogni d'oro… Zzz…",
+    "Zzzz… (scodinzola nel sonno)",
+    "Zzz… notte serena…",
+]
+WAKE_LINES = [
+    "Ah! Mi hai svegliato… bene!",
+    "Oh! Buongiorno!",
+    "Mmh… mi stiracchio!",
+    "Ehi! Ero nel migliore dei sogni!",
+    "Oh! Eccomi, eccomi!",
+    "Mi stiracchio un po'… e sono pronta!",
+    "Che bel pisolino!",
+    "Ehilà! Ho fatto un sogno bellissimo!",
+]
+SLEEP_LINES = [
+    "Mmh… ho sonno… Zzz…",
+    "Che sonnolenza… buonanotte!",
+    "Mi appoggio un po'… Zzz…",
+    "Un pisolino e sono nuova!",
+    "La pelle… le palpebre pesano… Zzz…",
+    "Nanna time… Zzz…",
+    "Mi ranniccio qui un attimo… Zzz…",
+    "Occhi chiusi, cuore leggero… Zzz…",
+]
 
 
 class _Bag:
@@ -390,7 +465,9 @@ def random_sound(kind: str) -> str:
 
 
 def random_play(kind: str, other_name: str) -> str:
-    return _unique(f"play_{kind}", PLAY_TOGETHER.get(kind, PLAY_TOGETHER["pen"])).format(name=other_name)
+    return _unique(f"play_{kind}", PLAY_TOGETHER.get(kind, PLAY_TOGETHER["pen"])).format(
+        name=other_name
+    )
 
 
 def random_play_reply(my_name: str) -> str:
@@ -423,6 +500,7 @@ def random_doodle() -> str:
 
 def time_greeting() -> str:
     from datetime import datetime
+
     h = datetime.now().hour
     if 5 <= h < 13:
         return _unique("morning", MORNING_LINES)

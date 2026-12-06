@@ -66,9 +66,11 @@ class CuriosityFinder:
     def _get(self):
         if self._engine is None:
             from .engine import ChatEngine
+
             # voce = regola di privacy: rinforza il comportamento del modello
-            self._engine = ChatEngine(model=self.model, voice=PRIVACY_SYSTEM,
-                                      name="Curiosità", emoji="🔍")
+            self._engine = ChatEngine(
+                model=self.model, voice=PRIVACY_SYSTEM, name="Curiosità", emoji="🔍"
+            )
         return self._engine
 
     def fetch(self, callback):

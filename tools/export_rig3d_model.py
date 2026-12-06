@@ -6,6 +6,7 @@ Node.js. Va rigenerato solo quando cambia la struttura del modello.
 
 Uso: python3 tools/export_rig3d_model.py
 """
+
 from __future__ import annotations
 
 import json
@@ -43,16 +44,18 @@ for (const who of ['nina', 'buddy', 'penny']) {
 process.stdout.write(JSON.stringify(out, separators=(',', ':')));
 """
 
+
 def main() -> None:
     node = shutil.which("node")
     if not node:
         raise SystemExit("Node.js serve solo per rigenerare il modello")
-    result = subprocess.run([node, "-e", NODE_PROGRAM, str(JS)],
-                            check=True, capture_output=True, text=True)
+    result = subprocess.run(
+        [node, "-e", NODE_PROGRAM, str(JS)], check=True, capture_output=True, text=True
+    )
     data = json.loads(result.stdout)
-    OUT.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n",
-                   encoding="utf-8")
+    OUT.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"Modello 3D esportato in {OUT.relative_to(ROOT)}")
+
 
 if __name__ == "__main__":
     main()

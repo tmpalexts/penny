@@ -55,14 +55,16 @@ class DuckAIClientTests(unittest.TestCase):
         client._open = lambda *args, **kwargs: response
         return client, response
 
-
     def test_payload_rispetta_il_protocollo_reale_e_conserva_il_contesto(self):
         client = DuckAIClient(system="Sei Nina, rispondi in italiano.")
-        payload = client._build_payload(client.model, [
-            {"role": "user", "content": "Mi chiamo Alex"},
-            {"role": "assistant", "content": "Piacere Alex!"},
-            {"role": "user", "content": "Come mi chiamo?"},
-        ])
+        payload = client._build_payload(
+            client.model,
+            [
+                {"role": "user", "content": "Mi chiamo Alex"},
+                {"role": "assistant", "content": "Piacere Alex!"},
+                {"role": "user", "content": "Come mi chiamo?"},
+            ],
+        )
         self.assertNotIn("durableStream", payload)
         self.assertEqual(len(payload["messages"]), 1)
         message = payload["messages"][0]
@@ -77,17 +79,26 @@ class DuckAIClientTests(unittest.TestCase):
         self.assertFalse(payload["canUseTools"])
 
     def test_header_di_sfida_e_segnali_sono_completi(self):
-        import base64, json
+        import base64
+        import json
+
         client = DuckAIClient()
         client.fe_version = "versione-prova"
         captured = {}
+
         class Resp:
             headers = {"x-vqd-hash-1": "abc"}
-            def read(self): return b""
-            def close(self): pass
+
+            def read(self):
+                return b""
+
+            def close(self):
+                pass
+
         def fake_open(method, url, headers=None, body=None, timeout=0):
             captured["headers"] = headers or {}
             return Resp()
+
         client._open = fake_open
         client._fetch_challenge()
         self.assertEqual(captured["headers"].get("x-fe-version"), "versione-prova")
@@ -99,7 +110,6 @@ class DuckAIClientTests(unittest.TestCase):
         self.assertTrue(any(event.get("trusted") for event in signals["events"]))
         self.assertIn("user_submit", [event["name"] for event in signals["events"]])
         self.assertGreater(signals["end"], deltas[-1])
-
 
     @unittest.skipUnless(shutil.which("node"), "Node.js non disponibile")
     def test_solver_node_esegue_una_sfida_con_dom_minimale(self):
@@ -115,16 +125,18 @@ class DuckAIClientTests(unittest.TestCase):
         raw = base64.b64encode(challenge.encode()).decode().rstrip("=")
         solved = duckai.solve_challenge(raw)
         proof = json.loads(base64.b64decode(solved))
-        self.assertEqual(proof["client_hashes"], [
-            duckai._b64_sha256(duckai.USER_AGENT),
-            duckai._b64_sha256("true"),
-            duckai._b64_sha256("2"),
-        ])
+        self.assertEqual(
+            proof["client_hashes"],
+            [
+                duckai._b64_sha256(duckai.USER_AGENT),
+                duckai._b64_sha256("true"),
+                duckai._b64_sha256("2"),
+            ],
+        )
         self.assertEqual(proof["meta"]["origin"], "https://duck.ai")
         self.assertLessEqual(int(proof["meta"]["duration"]), 40)
 
-    @unittest.skipUnless(importlib.util.find_spec("quickjs"),
-                         "quickjs non installato")
+    @unittest.skipUnless(importlib.util.find_spec("quickjs"), "quickjs non installato")
     def test_solver_quickjs_senza_node_restituisce_un_oggetto(self):
         challenge = """(async function() {
           var d = document.createElement('div');
@@ -133,31 +145,38 @@ class DuckAIClientTests(unittest.TestCase):
                                   String(d.querySelectorAll('*').length)], meta: {}};
         })()"""
         raw = base64.b64encode(challenge.encode()).decode()
-        with patch.object(duckai, "_solve_with_node",
-                          side_effect=FileNotFoundError("node assente")):
+        with patch.object(
+            duckai, "_solve_with_node", side_effect=FileNotFoundError("node assente")
+        ):
             solved = duckai.solve_challenge(raw)
         proof = json.loads(base64.b64decode(solved))
-        self.assertEqual(proof["client_hashes"][1],
-                         duckai._b64_sha256("2"))
+        self.assertEqual(proof["client_hashes"][1], duckai._b64_sha256("2"))
 
     def test_streaming_arriva_un_pezzo_alla_volta_e_aggiorna_storico(self):
-        client, _response = self._client([
-            b'data: {"message":"Ciao "}\n\n',
-            b'data: {"message":"Nina!"}\n\n',
-            b'data: [DONE]\n\n',
-        ])
-        with patch.object(duckai, "solve_challenge", return_value="ok"), \
-             patch.object(duckai, "_MIN_INTERVAL", 0):
+        client, _response = self._client(
+            [
+                b'data: {"message":"Ciao "}\n\n',
+                b'data: {"message":"Nina!"}\n\n',
+                b"data: [DONE]\n\n",
+            ]
+        )
+        with (
+            patch.object(duckai, "solve_challenge", return_value="ok"),
+            patch.object(duckai, "_MIN_INTERVAL", 0),
+        ):
             events = client.stream("Come va?")
             first = next(events)
             self.assertEqual(first["message"], "Ciao ")
             second = next(events)
             self.assertEqual(second["message"], "Nina!")
             self.assertEqual(list(events), [])
-        self.assertEqual(client.messages, [
-            {"role": "user", "content": "Come va?"},
-            {"role": "assistant", "content": "Ciao Nina!"},
-        ])
+        self.assertEqual(
+            client.messages,
+            [
+                {"role": "user", "content": "Come va?"},
+                {"role": "assistant", "content": "Ciao Nina!"},
+            ],
+        )
         self.assertEqual(client._pending_hash, "prossima-sfida")
 
     def test_un_solo_retry_di_rete_senza_duplicare_il_messaggio(self):
@@ -176,10 +195,13 @@ class DuckAIClientTests(unittest.TestCase):
         events = list(client.stream("ciao"))
         self.assertEqual([e["message"] for e in events], ["Tutto bene"])
         self.assertEqual(len(calls), 2)
-        self.assertEqual(client.messages, [
-            {"role": "user", "content": "ciao"},
-            {"role": "assistant", "content": "Tutto bene"},
-        ])
+        self.assertEqual(
+            client.messages,
+            [
+                {"role": "user", "content": "ciao"},
+                {"role": "assistant", "content": "Tutto bene"},
+            ],
+        )
 
     def test_annullamento_chiude_la_risposta_attiva(self):
         client, response = self._client([])
@@ -246,8 +268,9 @@ class ChatEngineTests(unittest.TestCase):
         engine._client = FakeOnlineClient(engine.model)
         tokens = []
         states = []
-        reply = engine.ask("ciao", on_token=tokens.append,
-                           on_status=lambda state, msg: states.append(state))
+        reply = engine.ask(
+            "ciao", on_token=tokens.append, on_status=lambda state, msg: states.append(state)
+        )
         self.assertEqual(reply, "Ciao dal web")
         self.assertEqual(tokens, ["Ciao ", "dal web"])
         self.assertTrue(engine.last_was_ai)
@@ -258,8 +281,9 @@ class ChatEngineTests(unittest.TestCase):
         engine._client = FakeBrokenClient(engine.model)
         tokens = []
         states = []
-        reply = engine.ask("ciao", on_token=tokens.append,
-                           on_status=lambda state, msg: states.append(state))
+        reply = engine.ask(
+            "ciao", on_token=tokens.append, on_status=lambda state, msg: states.append(state)
+        )
         self.assertTrue(reply)
         self.assertEqual(tokens, [reply])
         self.assertFalse(engine.last_was_ai)

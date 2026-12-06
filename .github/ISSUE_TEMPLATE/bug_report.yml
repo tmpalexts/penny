@@ -1,0 +1,83 @@
+name: Segnala un problema
+description: Un comportamento riproducibile che non funziona come dovrebbe
+title: "[Bug]: "
+labels: [bug, needs-triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Grazie per la segnalazione. Non includere dati personali, profili locali,
+        token o contenuti privati delle conversazioni.
+  - type: textarea
+    id: description
+    attributes:
+      label: Che cosa succede?
+      description: Descrivi il problema in modo concreto.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Passi per riprodurlo
+      placeholder: |
+        1. Avvia ...
+        2. Seleziona ...
+        3. Osserva ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Comportamento atteso
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Comportamento osservato
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Dove si presenta?
+      options:
+        - Ubuntu / Debian
+        - Altra distribuzione Linux
+        - Demo web su computer
+        - Demo web su telefono o tablet
+        - Altro
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: Installazione
+      options:
+        - install.sh / comando penny
+        - pip
+        - Esecuzione dai sorgenti
+        - Sito statico
+        - Non applicabile
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versione o commit
+      placeholder: "penny --version oppure SHA del commit"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log o schermate pertinenti
+      description: Rimuovi percorsi, nomi e contenuti personali prima di allegarli.
+      render: shell
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Controlli
+      options:
+        - label: Ho cercato issue già aperte sullo stesso problema.
+          required: true
+        - label: Ho rimosso dati personali e contenuti privati dagli allegati.
+          required: true

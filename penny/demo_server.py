@@ -7,6 +7,7 @@ profilo (install_id unico) che cresce nel tempo.
 
 Solo libreria standard + i moduli veri del prodotto (profile, tips).
 """
+
 import http.server
 import json
 import os
@@ -17,18 +18,17 @@ import time
 import uuid
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from penny.profile import Profile                     # noqa: E402
-from penny import tips                                # noqa: E402
+from penny import tips  # noqa: E402
+from penny.profile import Profile  # noqa: E402
 
-ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                      "penny", "characters", "assets")
+ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "penny", "characters", "assets")
 SPRITES_OK = {f for f in os.listdir(ASSETS) if f.endswith(".png")}
 ASSETS_OK = {f for f in os.listdir(ASSETS) if f.endswith((".png", ".wav"))}
 MIME = {".png": "image/png", ".wav": "audio/wav"}
 KIND = {"nina": "cat", "buddy": "dog", "penny": "pen"}
 EMOJI = {"nina": "🐱", "buddy": "🐶", "penny": "🖊️"}
 BASE_NAME = {"nina": "Nina", "buddy": "Buddy", "penny": "Penny"}
-DEMO_GAP = 26.0          # secondi fra una domanda e l'altra in demo (accelerato)
+DEMO_GAP = 26.0  # secondi fra una domanda e l'altra in demo (accelerato)
 
 SESSIONS = {}
 DEMO_DIR = os.path.join(os.path.expanduser("~"), ".penny_demo_profiles")
@@ -58,7 +58,7 @@ def get_session(handler):
         fresh = True
     if sid not in SESSIONS:
         prof = Profile(path=os.path.join(DEMO_DIR, f"{sid}.json"))
-        prof.schedule_first_demo_question(12.0)   # prima domanda tra ~12s
+        prof.schedule_first_demo_question(12.0)  # prima domanda tra ~12s
         SESSIONS[sid] = {"profile": prof, "sid": sid}
         fresh = True
     handler._set_sid = sid if fresh else None
@@ -74,7 +74,7 @@ def pet_state(sess, pet):
         "kind": KIND[pet],
         "name_history": prof.data["pets"].get(pet, {}).get("name_history", []),
     }
-    d.update(prof.axes(pet))          # playful/affectionate/festive in chiaro
+    d.update(prof.axes(pet))  # playful/affectionate/festive in chiaro
     return d
 
 
@@ -131,8 +131,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(body)))
             sess = get_session(self)
             if getattr(self, "_set_sid", None):
-                self.send_header("Set-Cookie",
-                                 f"sid={self._set_sid}; Path=/; Max-Age=86400")
+                self.send_header("Set-Cookie", f"sid={self._set_sid}; Path=/; Max-Age=86400")
             self.end_headers()
             self.wfile.write(body)
             return
@@ -143,14 +142,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(body)))
             sess = get_session(self)
             if getattr(self, "_set_sid", None):
-                self.send_header("Set-Cookie",
-                                 f"sid={self._set_sid}; Path=/; Max-Age=86400")
+                self.send_header("Set-Cookie", f"sid={self._set_sid}; Path=/; Max-Age=86400")
             self.end_headers()
             self.wfile.write(body)
             return
         if path.startswith(("/sprite/", "/assets/")):
             prefix = "/sprite/" if path.startswith("/sprite/") else "/assets/"
-            name = os.path.basename(path[len(prefix):])
+            name = os.path.basename(path[len(prefix) :])
             if name in ASSETS_OK:
                 with open(os.path.join(ASSETS, name), "rb") as f:
                     data = f.read()
@@ -188,9 +186,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
         qid, qtext = prof.next_question("menu")
         prof.record_question(qid, gap_hint=DEMO_GAP)
         prof.set_pending(qid, qtext, "nina")
-        return {"qid": qid, "question": qtext,
-                "options": [{"label": o["label"], "topics": o["topics"]}
-                            for o in prof.question_options(qid)]}
+        return {
+            "qid": qid,
+            "question": qtext,
+            "options": [
+                {"label": o["label"], "topics": o["topics"]} for o in prof.question_options(qid)
+            ],
+        }
 
     def do_POST(self):
         path = self.path.split("?")[0]
@@ -208,18 +210,27 @@ class Handler(http.server.BaseHTTPRequestHandler):
             qtext = pend["text"] if pend and pend.get("q") == qid else qid
             got = prof.record_answer(qid, qtext, text, extra_topics=topics)
             prof.clear_pending()
-            prof.reward("nina", random.choice(
-                ("playful", "affectionate", "festive")), 0.02)
+            prof.reward("nina", random.choice(("playful", "affectionate", "festive")), 0.02)
             prof.interact("train")
             pretty = [t.replace(chr(95), chr(32)) for t in got[:3]]
-            reaction = random.choice([
-                ("Segnato! " + ("Interessi nuovi: " + ", ".join(pretty) if pretty
-                 else "Lo terrò a mente") + " 🌟"),
-                "Bello saperlo! Lo metto nel tuo profilo 📝",
-                "Ecco fatto, un passo in più per conoscerci! 💛",
-            ])
-            self._json({"reaction": reaction, "state": self._state(sess),
-                        "next": self._draw_train(prof)})
+            reaction = random.choice(
+                [
+                    (
+                        "Segnato! "
+                        + (
+                            "Interessi nuovi: " + ", ".join(pretty)
+                            if pretty
+                            else "Lo terrò a mente"
+                        )
+                        + " 🌟"
+                    ),
+                    "Bello saperlo! Lo metto nel tuo profilo 📝",
+                    "Ecco fatto, un passo in più per conoscerci! 💛",
+                ]
+            )
+            self._json(
+                {"reaction": reaction, "state": self._state(sess), "next": self._draw_train(prof)}
+            )
         elif path == "/api/answer":
             text = (data.get("text") or "").strip()
             if not text:
@@ -232,19 +243,26 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 prof.clear_pending()
                 prof.reward(pend.get("key", "nina"), "affectionate", 0.02)
                 if topics:
-                    reaction = random.choice([
-                        f"Ah, ti piace {topics[0].replace(chr(95), chr(32))}! Lo terrò a mente 🌟",
-                        f"{topics[0].replace(chr(95), chr(32)).capitalize()}… mi hai fatto venire curiosità! 📝",
-                        "Segnato! Da oggi sappiamo qualcosa in più su di te 😊",
-                    ])
+                    reaction = random.choice(
+                        [
+                            f"Ah, ti piace {topics[0].replace(chr(95), chr(32))}! Lo terrò a mente 🌟",
+                            f"{topics[0].replace(chr(95), chr(32)).capitalize()}… mi hai fatto venire curiosità! 📝",
+                            "Segnato! Da oggi sappiamo qualcosa in più su di te 😊",
+                        ]
+                    )
             prof.interact("chat")
             self._json({"reaction": reaction, "state": self._state(sess)})
         elif path == "/api/rename":
             pet = data.get("pet", "nina")
             name = data.get("name", "")
             new = prof.rename_pet(pet, name, BASE_NAME.get(pet, "Pet"))
-            self._json({"name": new, "state": self._state(sess),
-                        "reaction": f"Da oggi mi chiamo {new}! 🥰"})
+            self._json(
+                {
+                    "name": new,
+                    "state": self._state(sess),
+                    "reaction": f"Da oggi mi chiamo {new}! 🥰",
+                }
+            )
         elif path == "/api/action":
             kind = data.get("kind", "pet")
             pet = data.get("pet", "nina")
@@ -260,8 +278,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
             prof.schedule_first_demo_question(12.0)
             SESSIONS[sid] = {"profile": prof, "sid": sid}
             self._set_sid = sid
-            self._json({"state": self._state(SESSIONS[sid]),
-                        "reaction": "Nuova installazione: profilo nuovo di zecca! 🆕"})
+            self._json(
+                {
+                    "state": self._state(SESSIONS[sid]),
+                    "reaction": "Nuova installazione: profilo nuovo di zecca! 🆕",
+                }
+            )
         else:
             self.send_error(404)
 
@@ -284,7 +306,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if kind == "dance":
             prof.reward(pet, "festive", 0.03)
             prof.interact("dance")
-            return f"{name}: {random.choice(['🎵 Tarantella!', '🎶 Muoviamo il bacino!', tips.random_joke()])}", False
+            return (
+                f"{name}: {random.choice(['🎵 Tarantella!', '🎶 Muoviamo il bacino!', tips.random_joke()])}",
+                False,
+            )
         if kind == "sleep":
             return f"{name}: {tips.random_sleep()}", False
         return f"{name}: {tips.random_wake()}", False
@@ -296,8 +321,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         # dell'utente non lasciano questo computer.
         extra = prof.chat_persona(pet)
         try:
+            from concurrent.futures import ThreadPoolExecutor
+            from concurrent.futures import TimeoutError as _T
+
             from penny.engine import ChatEngine
-            from concurrent.futures import ThreadPoolExecutor, TimeoutError as _T
+
             eng = getattr(self, "_eng", None)
             if eng is None:
                 eng = ChatEngine()
