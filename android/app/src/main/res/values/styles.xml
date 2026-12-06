@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Penny" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">@color/penny_accent</item>
+        <item name="android:navigationBarColor">@color/penny_background</item>
+        <item name="android:statusBarColor">@color/penny_background</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowBackground">@color/penny_background</item>
+    </style>
+</resources>

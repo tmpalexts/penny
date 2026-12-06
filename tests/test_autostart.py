@@ -7,11 +7,19 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "penny"))
 
-from penny.autostart import APP_ID, MAC_LABEL, WINDOWS_VALUE, AutoStart  # noqa: E402
+from penny.autostart import (  # noqa: E402
+    APP_ID,
+    MAC_LABEL,
+    WINDOWS_VALUE,
+    AutoStart,
+    default_command,
+    desktop_exec_line,
+)
 
 
 class FakeRegistry:
@@ -67,7 +75,7 @@ class AutoStartTests(unittest.TestCase):
             self.assertTrue(path.is_file())
             text = path.read_text(encoding="utf-8")
             self.assertIn("Type=Application", text)
-            self.assertIn("Exec='/opt/Penny & Friends/penny' --quiet", text)
+            self.assertIn('Exec="/opt/Penny & Friends/penny" --quiet', text)
             self.assertTrue(backend.is_enabled())
             self.assertTrue(backend.set_enabled(False))
             self.assertFalse(path.exists())
@@ -114,6 +122,23 @@ class AutoStartTests(unittest.TestCase):
         self.assertFalse(backend.supported)
         self.assertFalse(backend.set_enabled(True))
         self.assertFalse(backend.is_enabled())
+
+    def test_bundle_frozen_usa_leseguibile_senza_python_esterno(self):
+        with (
+            mock.patch("penny.autostart.sys.frozen", True, create=True),
+            mock.patch("penny.autostart.sys.executable", "/opt/Penny/Penny"),
+        ):
+            self.assertEqual(default_command(), ["/opt/Penny/Penny"])
+
+    def test_desktop_exec_quota_gli_spazi_secondo_specifica(self):
+        self.assertEqual(
+            desktop_exec_line(["/opt/Penny & Friends/penny", "--quiet"]),
+            '"/opt/Penny & Friends/penny" --quiet',
+        )
+        self.assertEqual(
+            desktop_exec_line(["/opt/penny", "--name=Penny $amico"]),
+            '/opt/penny "--name=Penny \$amico"',
+        )
 
 
 if __name__ == "__main__":

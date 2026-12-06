@@ -25,7 +25,11 @@ classifiers = [
   "Topic :: Games/Entertainment",
 ]
 dependencies = [
-  "PySide6>=6.5",
+  # Qt viene distribuito in due pacchetti: Essentials evita WebEngine,
+  # Addons contiene QtMultimedia per la melodia locale. PyInstaller include
+  # soltanto i moduli effettivamente usati.
+  "PySide6-Essentials>=6.5",
+  "PySide6-Addons>=6.5",
   "html5lib>=1.1",
   # Motore JavaScript leggero per la verifica anti-bot di duck.ai:
   # la chat funziona anche senza Node.js di sistema.
@@ -43,6 +47,10 @@ dev = [
   "typing-extensions>=4.6",
 ]
 js = ["mini-racer>=0.12"]
+packaging = [
+  "pyinstaller>=6.10",
+  "pillow>=10",
+]
 
 [project.scripts]
 penny = "penny.__main__:main"

@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import os
 import plistlib
-import shlex
 import shutil
 import sys
 from pathlib import Path
@@ -21,7 +20,13 @@ WINDOWS_VALUE = "PennyAndFriends"
 
 
 def default_command() -> list[str]:
-    """Comando per riaprire Penny dopo l'accesso dell'utente."""
+    """Comando per riaprire Penny dopo l'accesso dell'utente.
+
+    Nei bundle PyInstaller l'eseguibile contiene già l'applicazione: usare
+    ``-m penny`` farebbe invece cercare un interprete Python esterno.
+    """
+    if getattr(sys, "frozen", False):
+        return [sys.executable]
     launcher = shutil.which("penny")
     if launcher:
         return [launcher]
@@ -30,6 +35,30 @@ def default_command() -> list[str]:
         if pythonw.exists():
             return [str(pythonw), "-m", "penny"]
     return [sys.executable, "-m", "penny"]
+
+
+def desktop_exec_line(command: list[str]) -> str:
+    """Serializza Exec secondo la Desktop Entry Specification.
+
+    ``shlex.join`` usa apici singoli, comodi in shell ma non validi come
+    delimitatori per tutti i launcher desktop. Qui gli argomenti con spazi
+    o caratteri riservati sono racchiusi fra doppi apici.
+    """
+    reserved = set(" \t\n\"'\\><~|&;$*?#()`%")
+
+    def quote(argument: str) -> str:
+        if argument and not any(char in reserved for char in argument):
+            return argument
+        escaped = (
+            argument.replace("\\", "\\\\")
+            .replace('"', '\\"')
+            .replace("`", "\\`")
+            .replace("$", "\\$")
+            .replace("%", "%%")
+        )
+        return f'"{escaped}"'
+
+    return " ".join(quote(str(argument)) for argument in command)
 
 
 class AutoStart:
@@ -103,7 +132,7 @@ class AutoStart:
             path.unlink(missing_ok=True)
             return True
         path.parent.mkdir(parents=True, exist_ok=True)
-        exec_line = shlex.join(self.command)
+        exec_line = desktop_exec_line(self.command)
         path.write_text(
             "\n".join(
                 [

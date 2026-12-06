@@ -33,3 +33,14 @@ dist/
 # Ambienti e artefatti locali dell'agente
 .scratch/
 penny/.scratch/
+artifacts/
+research/current/
+
+# Android e credenziali di firma locali
+.gradle/
+android/local.properties
+android/.gradle/
+*.jks
+*.keystore
+*.p12
+*.pfx

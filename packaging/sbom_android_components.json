@@ -1,0 +1,51 @@
+[
+  {
+    "type": "library",
+    "bom-ref": "pkg:maven/androidx.webkit/webkit@1.12.1",
+    "name": "androidx.webkit:webkit",
+    "version": "1.12.1",
+    "purl": "pkg:maven/androidx.webkit/webkit@1.12.1",
+    "licenses": [
+      {
+        "license": {
+          "id": "Apache-2.0"
+        }
+      }
+    ]
+  },
+  {
+    "type": "library",
+    "bom-ref": "pkg:maven/androidx.core/core@1.15.0",
+    "name": "androidx.core:core",
+    "version": "1.15.0",
+    "purl": "pkg:maven/androidx.core/core@1.15.0",
+    "licenses": [
+      {
+        "license": {
+          "id": "Apache-2.0"
+        }
+      }
+    ]
+  },
+  {
+    "type": "framework",
+    "bom-ref": "pkg:generic/android-webview",
+    "name": "Android System WebView",
+    "version": "provided-by-device",
+    "description": "Componente di sistema Android, non incluso nell'APK"
+  },
+  {
+    "type": "data",
+    "bom-ref": "pkg:generic/penny-web-demo",
+    "name": "Penny & Friends web demo",
+    "version": "1.0.0",
+    "description": "HTML, JavaScript, sprite, texture e audio originali, copiati da docs/",
+    "licenses": [
+      {
+        "license": {
+          "id": "MIT"
+        }
+      }
+    ]
+  }
+]

@@ -336,11 +336,20 @@ def main() -> int:
 
     cname = OUT / "CNAME"
     saved_cname = cname.read_text(encoding="utf-8") if cname.exists() else None
+    # Documentazione di release e note manuali vivono accanto al sito
+    # generato: non vanno cancellate a ogni rebuild.
+    saved_markdown = (
+        {path.name: path.read_bytes() for path in OUT.glob("*.md") if path.is_file()}
+        if OUT.exists()
+        else {}
+    )
     if OUT.exists():
         shutil.rmtree(OUT)
     (OUT / "assets").mkdir(parents=True)
     if saved_cname:
         cname.write_text(saved_cname, encoding="utf-8")
+    for name, content in saved_markdown.items():
+        (OUT / name).write_bytes(content)
     (OUT / ".nojekyll").write_text("", encoding="utf-8")
 
     build_motion(not args.no_optimize)

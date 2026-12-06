@@ -1,0 +1,11 @@
+# Dipendenze bloccate per i bundle desktop di Penny & Friends.
+# Rigenerare con:
+#   pip-compile --allow-unsafe --generate-hashes --strip-extras \
+#     --output-file=packaging/requirements-desktop.lock \
+#     packaging/requirements-desktop.in
+PySide6-Essentials==6.12.1
+PySide6-Addons==6.12.1
+html5lib==1.1
+quickjs==1.19.4
+pyinstaller==6.22.3
+pillow==13.0.0

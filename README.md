@@ -55,8 +55,28 @@ o pubblicitari.
 
 ## 🚀 Installazione sul computer
 
-L'applicazione completa è per **Linux con ambiente grafico** (sviluppata e
-provata su Ubuntu/Debian). Serve Python 3.10 o successivo.
+Sono predisposti pacchetti per **Linux, Windows, macOS e Android**. Gli
+artefatti si trovano nella pagina delle release quando pubblicati; ogni
+release include checksum, SBOM e manifest di aggiornamento/rollback. Le
+firme del sistema operativo sono attive solo sulle build prodotte con i
+certificati del progetto: un archivio privo di firma va trattato come
+build di prova.
+
+| Sistema | Pacchetto | Note |
+|---|---|---|
+| Linux | `.tar.gz` con `install.sh` | installazione per utente, versioni affiancate e rollback |
+| Windows | installer `.exe` o `.zip` portabile | nessuna richiesta di amministratore |
+| macOS | `.dmg` per Intel o Apple Silicon | aprire solo build firmate/notarizzate |
+| Android | `.apk` o `.aab` | demo offline con WebView di sistema, Android 7+ |
+
+L'app Android è una versione tascabile della demo locale: non incorpora il
+client desktop e non offre la chat duck.ai. Non richiede il permesso
+Internet. Sul desktop la chat resta opzionale e separata dalla demo.
+
+### Installazione dai sorgenti su Linux
+
+L'applicazione completa da sorgente è per **Linux con ambiente grafico**
+(sviluppata e provata su Ubuntu/Debian). Serve Python 3.10 o successivo.
 
 ```bash
 git clone https://github.com/tmpalexts/penny.git
@@ -141,8 +161,9 @@ suoni, movimento ridotto e avvio automatico.
 
 L'avvio automatico è predisposto per **Linux** (XDG Autostart), **Windows**
 (chiave Run dell'utente) e **macOS** (LaunchAgent). È sempre facoltativo e
-non richiede privilegi di amministratore. Gli installer completi per i
-sistemi diversi da Linux sono ancora in lavorazione.
+non richiede privilegi di amministratore. Nei bundle PyInstaller viene
+registrato l'eseguibile dell'applicazione, senza dipendere da un Python
+esterno.
 
 ### 🌿 Compagnia gentile, non dipendenza
 
@@ -200,6 +221,8 @@ servizi di analisi.
 
 ```text
 .
+├── android/                   # contenitore Android offline della demo
+├── packaging/                 # spec PyInstaller, installer e licenze
 ├── penny/                     # applicazione desktop
 │   ├── penny/
 │   │   ├── app.py             # mondo multi-pet, chat, vassoio e menù
@@ -222,7 +245,10 @@ servizi di analisi.
 │   ├── install.sh             # installer Ubuntu/Debian
 │   └── requirements.txt
 ├── docs/                      # sito statico pubblicato su GitHub Pages
-├── tools/build_site.py        # genera docs/ senza dipendenze obbligatorie
+├── tools/                     # build sito, bundle desktop/Android e release
+│   ├── build_desktop.py       # PyInstaller, smoke test, SBOM e installer
+│   ├── build_android.py       # APK/AAB, firma e SBOM Android
+│   └── release_manifest.py    # checksum e metadati update/rollback
 ├── tests/                     # test di cuore, profilo, frasi e sito
 ├── .github/                   # CI, Dependabot e template della comunità
 ├── pyproject.toml             # pacchetto, Ruff e comando `penny`
@@ -293,10 +319,13 @@ python3 -m py_compile penny/penny/*.py penny/penny/characters/*.py
 (cd penny && python3 -m penny --version)
 ```
 
-Le dipendenze sono fissate in `requirements.lock` (sviluppo completo) e
-`requirements-ci.lock` (verifica leggera con hash). I contributori trovano
-il flusso completo in [CONTRIBUTING.md](CONTRIBUTING.md); le vulnerabilità
-si segnalano privatamente secondo [SECURITY.md](SECURITY.md).
+Le dipendenze sono fissate in `requirements.lock` (sviluppo completo),
+`requirements-ci.lock` (verifica leggera con hash) e
+`packaging/requirements-desktop.lock` (bundle con hash). La procedura di
+release, le firme e il rollback sono documentati in
+[docs/RELEASE.md](docs/RELEASE.md). I contributori trovano il flusso
+completo in [CONTRIBUTING.md](CONTRIBUTING.md); le vulnerabilità si
+segnalano privatamente secondo [SECURITY.md](SECURITY.md).
 
 ### Ricostruire il sito
 
@@ -332,9 +361,11 @@ Python è necessario o disponibile.
 ## ❓ Domande frequenti
 
 **Funziona su Windows o macOS?**
-La demo web sì. Il codice desktop ha avvio automatico e percorsi dedicati
-per Windows e macOS, ma gli installer e il collaudo su quei sistemi sono
-sono ancora in lavorazione: oggi l'installazione documentata resta quella Linux.
+La demo web sì. Il repository contiene bundle e installer per entrambi i
+sistemi e una pipeline di build nativa. Il collaudo su ambienti grafici
+reali resta un passaggio separato: finché non è completato, gli artefatti
+devono essere considerati build tecniche e non una certificazione di
+compatibilità con ogni computer.
 
 **Devo pagare o creare un account?**
 No. La demo è libera e l'app funziona offline. duck.ai è un servizio
@@ -346,9 +377,10 @@ personalità locale funzionano offline. Solo la chat AI e le curiosità
 online richiedono rete. La modalità famiglia forza le risposte locali.
 
 **La demo web usa duck.ai?**
-No. La pagina pubblica resta locale e offline: non invia messaggi a
-servizi esterni. La chat duck.ai è una funzione dell'app desktop, con
-Stop, retry e spiegazioni chiare in caso di rete assente o servizio pieno.
+No. La pagina pubblica e l'app Android restano locali e offline: non
+inviano messaggi a servizi esterni. La chat duck.ai è una funzione
+dell'app desktop, con Stop, retry e spiegazioni chiare in caso di rete
+assente o servizio pieno.
 
 **Come si verifica che la chat duck.ai funzioni davvero?**
 Ci sono due controlli distinti:
