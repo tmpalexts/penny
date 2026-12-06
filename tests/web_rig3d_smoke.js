@@ -5,6 +5,8 @@ const path = require("path");
 const vm = require("vm");
 const root = path.resolve(__dirname, "..");
 const context = { console, devicePixelRatio: 1 };
+context.window = context;
+context.atob = text => Buffer.from(text, "base64").toString("binary");
 // Finto caricatore: verifica che le pelli originali arrivino davvero al
 // renderer e non soltanto che il modello abbia una texture assegnata.
 context.Image = class {
@@ -16,6 +18,8 @@ context.Image = class {
   get src() { return this._src; }
 };
 vm.createContext(context);
+vm.runInContext(
+  fs.readFileSync(path.join(root, "penny", "rig3d_assets.js"), "utf8"), context);
 vm.runInContext(fs.readFileSync(path.join(root, "penny", "rig3d.js"), "utf8"), context);
 const gl = new Proxy({}, { get(target, key) {
   if (key === "getShaderParameter" || key === "getProgramParameter") return () => true;
@@ -72,24 +76,26 @@ for (const who of ["nina", "buddy", "penny"]) {
   // Le pelli complete degli originali coprono il modello nelle pose in cui
   // prima riappariva il solido "nudo": sollevamento e rabbia.
   const skinStates = [
-    [{ time: 1050, yaw: -0.25, lifting: true, lift_pose: "dangle",
+    ["dangle", { time: 1050, yaw: -0.25, lifting: true, lift_pose: "dangle",
        lift_progress: 1 }, `${who}_dangle`],
-    [{ time: 1200, yaw: -0.25, action: "think", angry: true },
+    ["angry", { time: 1200, yaw: -0.25, action: "think", angry: true },
      who === "buddy" ? "buddy_sad" :
        (who === "nina" ? "nina_rear" : "penny_sad")],
-    [{ time: 0, yaw: -0.25, action: "idle" }, `${who}_idle`]
+    ["base", { time: 0, yaw: -0.25, action: "idle" }, `${who}_idle`]
   ];
-  for (const [skinState, expected] of skinStates) {
+  for (const [stateName, skinState, expected] of skinStates) {
     if (!renderer.render(skinState)) throw new Error(`${who}: skin non resa`);
-    const carrier = renderer.model.bones.head && renderer.model.bones.head.mesh
-      ? renderer.model.bones.head : renderer.model.bones.body;
-    const skin = carrier.mesh.skin;
-    if (!skin || skin.source !== expected) {
-      throw new Error(`${who}: attesa pelle ${expected}, trovata ` +
-                      `${skin && skin.source}`);
+    const asset = context.PennyRig3D.getAsset(who, stateName);
+    if (!asset || asset.header.front_texture !== expected) {
+      throw new Error(`${who}/${stateName}: attesa pelle ${expected}, trovata ` +
+                      `${asset && asset.header.front_texture}`);
     }
-    if (who !== "penny" && renderer.model.bones.eye_l.visible !== false) {
-      throw new Error(`${who}: occhi procedurali sopra la pelle originale`);
+    if (!asset.header.back_texture || asset.header.vertices < 500 ||
+        !asset.frontIndices.length || !asset.backIndices.length) {
+      throw new Error(`${who}/${stateName}: mesh continua incompleta`);
+    }
+    if (!renderer.isReady(skinState)) {
+      throw new Error(`${who}/${stateName}: texture non pronte`);
     }
   }
   const loaded = Object.values(renderer.textureCache || {})

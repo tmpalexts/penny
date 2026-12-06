@@ -271,6 +271,7 @@
   </div>
 </div>
 
+<script src="rig3d_assets.js"></script>
 <script>
 // Gli asset restano file separati: la pagina pesa pochi KB e funziona
 // sia aprendo il file, sia con demo_server.py, sia su GitHub Pages.
@@ -572,8 +573,10 @@ function initRig3D() {
   if (!canvas) return;
   rig3d = window.PennyRig3D.create(canvas, pet,
     { textureBase: RIG_TEXTURE_BASE });
-  rig3dReady = !!rig3d;
-  petEl.classList.toggle("rig3d", rig3dReady);
+  // La sprite resta visibile finché mesh e texture dello stato non sono
+  // pronte: mai un modello nudo o una texture della posa sbagliata.
+  rig3dReady = false;
+  petEl.classList.remove("rig3d");
 }
 
 /* ── stato ───────────────────────────────────────────────────────── */
@@ -903,16 +906,22 @@ function tick(t) {
   if (!reduceMotion && !sleepMode && !lifting && !turning) {
     gaze = clampN((mouseX - (X + 75)) / 240, -1, 1) * 4.5;
   }
+  const rigState = {
+    time: t, who: pet, action, yaw: rigYaw, gaze: gaze / 4.5,
+    moving, speed: vel, lifting, falling, turning: !!turning,
+    lift_pose: (lifting || falling) ? currentLiftPose() : null,
+    lift_progress: Math.max(0, Math.min(1, liftY / 90)),
+    sleeping: sleepMode, happy: t < reactUntil,
+    reacting: t < reactUntil, angry: t < angryUntil,
+    lean: lean * Math.PI / 180, reduced: reduceMotion
+  };
+  if (rig3d && !rig3dReady && rig3d.isReady &&
+      rig3d.isReady(rigState)) {
+    rig3dReady = true;
+    petEl.classList.add("rig3d");
+  }
   if (rig3dReady) {
-    const ok = rig3d.render({
-      time: t, who: pet, action, yaw: rigYaw, gaze: gaze / 4.5,
-      moving, speed: vel, lifting, falling, turning: !!turning,
-      lift_pose: (lifting || falling) ? currentLiftPose() : null,
-      lift_progress: Math.max(0, Math.min(1, liftY / 90)),
-      sleeping: sleepMode, happy: t < reactUntil,
-      reacting: t < reactUntil, angry: t < angryUntil,
-      lean: lean * Math.PI / 180, reduced: reduceMotion
-    });
+    const ok = rig3d.render(rigState);
     if (!ok) {
       rig3dReady = false;
       petEl.classList.remove("rig3d");
@@ -1843,8 +1852,11 @@ function switchChar(p) {
   throwVX = 0; liftVelocity = 0; landingBounces = 0;
   petEl.classList.remove("lifted", "bounce");
   stopPurrReal();
-  if (rig3d) rig3d.setCharacter(p);
-  else initRig3D();
+  if (rig3d) {
+    rig3d.setCharacter(p);
+    rig3dReady = false;
+    petEl.classList.remove("rig3d");
+  } else initRig3D();
   say(`Sono ${CHARS[p].name}! ${p === "nina" ? "🐱" : p === "buddy" ? "🐶" : "✨"}`);
 }
 

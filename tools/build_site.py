@@ -185,6 +185,14 @@ def build_motion(optimize: bool) -> None:
     texture_names = sorted({p.name for p in ASSET_SRC.glob("rig_*.png")} | pose_skins)
     for name in texture_names:
         shutil.copyfile(ASSET_SRC / name, texture_dir / name)
+    # Modelli 3D continui: mesh/UV/pesi in un bundle binario e pelli
+    # posteriori/blink allineate generate dalla stessa pipeline.
+    models_dir = ASSET_SRC / "models3d"
+    if not (ROOT / "penny" / "rig3d_assets.js").exists():
+        raise SystemExit("Bundle 3D mancante: esegui tools/build_3d_assets.py")
+    for path in models_dir.glob("*.png"):
+        shutil.copyfile(path, texture_dir / path.name)
+    shutil.copyfile(ROOT / "penny" / "rig3d_assets.js", OUT / "rig3d_assets.js")
     text = text.replace(
         "const RIG_TEXTURE_BASE = window.PENNY_RIG3D_TEXTURE_BASE || ASSET_BASE;",
         'const RIG_TEXTURE_BASE = "assets/textures";',

@@ -1,11 +1,10 @@
 /*
  * Penny & Friends — modello 3D originale e scheletro gerarchico.
  *
- * Nessuna libreria o modello di terzi: i personaggi sono costruiti con
- * solidi volumetrici e animati osso per osso. La pelle arriva dalle tavole
- * originali (pelo, orecchie, zampe e coda), non da texture generiche.
- * Il renderer WebGL mostra volume reale quando si voltano: non è una carta
- * che ruota e non scompare di profilo.
+ * Nessuna libreria o modello di terzi: le tavole originali diventano mesh
+ * continue con UV, profondità e pesi scheletrici. Pelo, espressione, occhi
+ * e muso arrivano dal disegno originale, ma il risultato è un vero modello
+ * volumetrico che può voltarsi, penzolare e deformarsi senza effetto carta.
  *
  * API: PennyRig3D.buildModel(who), PennyRig3D.applyPose(model, stato),
  *      PennyRig3D.create(canvas, who) -> renderer oppure null.
@@ -350,119 +349,6 @@
   }
 
 
-  /* Pelli complete disegnate negli originali. Il modello resta volumetrico:
-     ogni osso ritaglia la propria parte dalla stessa tavola, così occhi,
-     espressione, pelo e colori non spariscono quando cambia la posa. */
-  const POSE_SKINS = {
-    nina: { base: "nina_idle", dangle: "nina_dangle", angry: "nina_rear" },
-    buddy: { base: "buddy_idle", dangle: "buddy_dangle", angry: "buddy_sad" },
-    penny: { base: "penny_idle", dangle: "penny_dangle", angry: "penny_sad" }
-  };
-  const SKIN_REFERENCE_STATE = {
-    base: { time: 0, yaw: -0.25, action: "idle" },
-    dangle: { time: 1050, yaw: -0.25, lifting: true,
-              lift_pose: "dangle", lift_progress: 1 },
-    angry: { time: 1200, yaw: -0.25, action: "think", angry: true }
-  };
-  const SKIN_DETAIL_BONES = new Set([
-    "eye_l", "eye_r", "pupil_l", "pupil_r", "glint_l", "glint_r",
-    "nose", "mouth"
-  ]);
-
-  function worldMatricesFor(model) {
-    const worlds = {};
-    (function walk(b, parent) {
-      const world = mMultiply(parent, mCompose(b.p, b.r, b.bs));
-      worlds[b.name] = world;
-      b.children.forEach(c => walk(c, world));
-    })(model.root, mIdentity());
-    return worlds;
-  }
-
-  function skinNameForState(state) {
-    const s = state || {};
-    if (s.angry) return "angry";
-    if (s.lifting || s.falling) return "dangle";
-    return "base";
-  }
-
-  function referenceSkin(renderer, name) {
-    const who = renderer.who;
-    const sources = POSE_SKINS[who] || POSE_SKINS.buddy;
-    const source = sources[name] || sources.base;
-    const refState = SKIN_REFERENCE_STATE[name] || SKIN_REFERENCE_STATE.base;
-    const model = buildModel(who);
-    applyPose(model, Object.assign({}, refState, { who }));
-    const worlds = worldMatricesFor(model);
-    const eye = who === "penny" ? [3.3, 2.6, 6.4] : [3.4, 2.5, 6.3];
-    const w = 360, h = 400;
-    const vp = mMultiply(
-      mPerspective(32 * Math.PI / 180, w / h, 0.1, 30),
-      mLookAt(eye, [0, 1.20, 0], [0, 1, 0]));
-    const bounds = {};
-    let minx = Infinity, maxx = -Infinity, miny = Infinity, maxy = -Infinity;
-    for (const b of Object.values(model.bones)) {
-      if (!b.mesh) continue;
-      let mm = mMultiply(worlds[b.name],
-        mTranslate(b.moff[0], b.moff[1], b.moff[2]));
-      mm = mMultiply(mm, mScale(b.ms[0], b.ms[1], b.ms[2]));
-      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-      for (const p of renderer._unitPoints(b.mesh.shape)) {
-        const clip = renderer._clip(vp, renderer._clip(mm, p));
-        if (clip[3] <= 0.02) continue;
-        const x = clip[0] / clip[3], y = clip[1] / clip[3];
-        x0 = Math.min(x0, x); x1 = Math.max(x1, x);
-        y0 = Math.min(y0, y); y1 = Math.max(y1, y);
-      }
-      if (!isFinite(x0)) continue;
-      bounds[b.name] = { x0, x1, y0, y1 };
-      minx = Math.min(minx, x0); maxx = Math.max(maxx, x1);
-      miny = Math.min(miny, y0); maxy = Math.max(maxy, y1);
-    }
-    const width = Math.max(0.0001, maxx - minx);
-    const height = Math.max(0.0001, maxy - miny);
-    const rects = {};
-    for (const [bone, b] of Object.entries(bounds)) {
-      const rw = (b.x1 - b.x0) / width;
-      const rh = (b.y1 - b.y0) / height;
-      const px = Math.max(0.002, rw * 0.025);
-      const py = Math.max(0.002, rh * 0.025);
-      rects[bone] = [
-        clamp((b.x0 - minx) / width - px, 0, 1),
-        clamp((maxy - b.y1) / height - py, 0, 1),
-        clamp((b.x1 - minx) / width + px, 0, 1),
-        clamp((maxy - b.y0) / height + py, 0, 1)
-      ];
-    }
-    return { source, rects,
-             fur: who === "penny" ? 0 : 1,
-             tint: 0, skin: true };
-  }
-
-  function skinFor(renderer, name) {
-    if (!renderer._skinCache) renderer._skinCache = {};
-    if (!renderer._skinCache[name]) {
-      renderer._skinCache[name] = referenceSkin(renderer, name);
-    }
-    return renderer._skinCache[name];
-  }
-
-  function applySkin(renderer, state) {
-    const name = skinNameForState(state);
-    const skin = skinFor(renderer, name);
-    const entry = renderer._texture({ source: skin.source });
-    const active = !!(entry && entry.ready);
-    for (const b of Object.values(renderer.model.bones)) {
-      if (!b.mesh) continue;
-      b.mesh.skin = active && skin.rects[b.name] ? {
-        source: skin.source, rect: skin.rects[b.name],
-        fur: skin.fur, tint: 0, skin: true
-      } : null;
-      if (active && SKIN_DETAIL_BONES.has(b.name)) b.visible = false;
-    }
-    return active;
-  }
-
   /* -------------------------------------------------- animazioni personali
      Ogni personaggio ha tempi, appoggi, coda e gesti propri. Lo stato
      ricevuto dalla pagina contiene soltanto ciò che serve al movimento. */
@@ -793,7 +679,706 @@
     return model;
   }
 
-  /* ---------------------------------------------------------------- WebGL */
+
+  /* ------------------------------------------------------- mesh 3D reali
+     Ogni personaggio è una superficie continua con UV e pesi scheletrici.
+     La geometria arriva dalle silhouette originali gonfiate in volume;
+     non ci sono tavole appoggiate a cubi/sfere né solidi senza pelle. */
+  const ASSET_DATA = global.PENNY_RIG3D_ASSET_DATA || {};
+  const ASSET_CACHE = {};
+  const CAMERA_EYE = [6.5, 2.4, 0.0];
+  const CAMERA_TARGET = [0, 1.2, 0];
+
+  function skinNameForState(state) {
+    const s = state || {};
+    if (s.lifting || s.falling) return "dangle";
+    if (s.angry) return "angry";
+    return "base";
+  }
+
+  function worldMatricesFor(model) {
+    const worlds = {};
+    (function walk(b, parent) {
+      const world = mMultiply(parent, mCompose(b.p, b.r, b.bs));
+      worlds[b.name] = world;
+      b.children.forEach(c => walk(c, world));
+    })(model.root, mIdentity());
+    return worlds;
+  }
+
+  function rigidInverse(m) {
+    // Le ossa non hanno scale non uniformi: inversa rigida stabile.
+    return [
+      m[0], m[4], m[8], 0,
+      m[1], m[5], m[9], 0,
+      m[2], m[6], m[10], 0,
+      -(m[0] * m[12] + m[1] * m[13] + m[2] * m[14]),
+      -(m[4] * m[12] + m[5] * m[13] + m[6] * m[14]),
+      -(m[8] * m[12] + m[9] * m[13] + m[10] * m[14]), 1
+    ];
+  }
+
+  function decodeBase64(text) {
+    if (typeof global.atob === "function") {
+      const binary = global.atob(text);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      return bytes.buffer;
+    }
+    if (typeof Buffer !== "undefined") {
+      const b = Buffer.from(text, "base64");
+      return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
+    }
+    return null;
+  }
+
+  function parseP3D(buffer) {
+    const bytes = new Uint8Array(buffer);
+    if (bytes.length < 12 || String.fromCharCode(bytes[0], bytes[1],
+        bytes[2], bytes[3]) !== "P3D1") return null;
+    const view = new DataView(buffer);
+    const headerLength = view.getUint32(4, true);
+    const decoder = typeof TextDecoder !== "undefined"
+      ? new TextDecoder("utf-8") : null;
+    let headerText;
+    if (decoder) {
+      headerText = decoder.decode(new Uint8Array(buffer, 8, headerLength));
+    } else {
+      headerText = decodeURIComponent(escape(String.fromCharCode.apply(
+        null, new Uint8Array(buffer, 8, headerLength))));
+    }
+    const header = JSON.parse(headerText);
+    let offset = 8 + headerLength;
+    const n = header.vertices;
+    const floatArray = count => {
+      const out = new Float32Array(buffer, offset, count);
+      offset += count * 4;
+      return out;
+    };
+    const byteArray = count => {
+      const out = new Uint8Array(buffer, offset, count);
+      offset += count;
+      return out;
+    };
+    const shortArray = count => {
+      const out = new Uint16Array(buffer, offset, count);
+      offset += count * 2;
+      return out;
+    };
+    const positions = floatArray(n * 3);
+    const normals = floatArray(n * 3);
+    const uvs = floatArray(n * 2);
+    const boneIndices = byteArray(n * 4);
+    const boneWeights = byteArray(n * 4);
+    const frontIndices = shortArray(header.front_triangles * 3);
+    const backIndices = shortArray(header.back_triangles * 3);
+    return { header, positions, normals, uvs, boneIndices, boneWeights,
+             frontIndices, backIndices };
+  }
+
+  function getAsset(who, state) {
+    const key = `${who}_${state}`;
+    if (ASSET_CACHE[key] !== undefined) return ASSET_CACHE[key];
+    const encoded = ASSET_DATA[key];
+    if (!encoded) {
+      ASSET_CACHE[key] = null;
+      return null;
+    }
+    const buffer = decodeBase64(encoded);
+    ASSET_CACHE[key] = buffer ? parseP3D(buffer) : null;
+    return ASSET_CACHE[key];
+  }
+
+  function assetBind(asset) {
+    if (asset._bind) return asset._bind;
+    const model = buildModel(asset.header.who);
+    applyPose(model, Object.assign({}, asset.header.reference));
+    const worlds = worldMatricesFor(model);
+    const inverse = {};
+    for (const name of asset.header.bones) {
+      if (worlds[name]) inverse[name] = rigidInverse(worlds[name]);
+    }
+    asset._bind = { worlds, inverse };
+    return asset._bind;
+  }
+
+  function skinAsset(renderer, asset, worlds) {
+    const bind = assetBind(asset);
+    const names = asset.header.bones;
+    const matrices = new Float32Array(names.length * 16);
+    for (let i = 0; i < names.length; i++) {
+      const current = worlds[names[i]];
+      const inv = bind.inverse[names[i]];
+      const m = current && inv ? mMultiply(current, inv) : mIdentity();
+      matrices.set(m, i * 16);
+    }
+    const count = asset.header.vertices;
+    const positions = !renderer._positions || renderer._positions.length !== count * 3
+      ? new Float32Array(count * 3) : renderer._positions;
+    const normals = !renderer._normals || renderer._normals.length !== count * 3
+      ? new Float32Array(count * 3) : renderer._normals;
+    const src = asset.positions, srcN = asset.normals;
+    const indices = asset.boneIndices, weights = asset.boneWeights;
+    for (let i = 0; i < count; i++) {
+      const p = i * 3, b = i * 4;
+      const x = src[p], y = src[p + 1], z = src[p + 2];
+      const nx = srcN[p], ny = srcN[p + 1], nz = srcN[p + 2];
+      let ox = 0, oy = 0, oz = 0, onx = 0, ony = 0, onz = 0;
+      for (let k = 0; k < 4; k++) {
+        const weight = weights[b + k] / 255;
+        if (weight <= 0) continue;
+        const m = matrices.subarray(indices[b + k] * 16,
+                                    indices[b + k] * 16 + 16);
+        ox += weight * (m[0] * x + m[4] * y + m[8] * z + m[12]);
+        oy += weight * (m[1] * x + m[5] * y + m[9] * z + m[13]);
+        oz += weight * (m[2] * x + m[6] * y + m[10] * z + m[14]);
+        onx += weight * (m[0] * nx + m[4] * ny + m[8] * nz);
+        ony += weight * (m[1] * nx + m[5] * ny + m[9] * nz);
+        onz += weight * (m[2] * nx + m[6] * ny + m[10] * nz);
+      }
+      positions[p] = ox; positions[p + 1] = oy; positions[p + 2] = oz;
+      const length = Math.hypot(onx, ony, onz) || 1;
+      normals[p] = onx / length; normals[p + 1] = ony / length;
+      normals[p + 2] = onz / length;
+    }
+    renderer._positions = positions;
+    renderer._normals = normals;
+    return positions;
+  }
+
+  function projectVertices(positions, vp, w, h) {
+    const count = positions.length / 3;
+    const projected = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      const p = i * 3;
+      const x = positions[p], y = positions[p + 1], z = positions[p + 2];
+      const cx = vp[0] * x + vp[4] * y + vp[8] * z + vp[12];
+      const cy = vp[1] * x + vp[5] * y + vp[9] * z + vp[13];
+      const cw = vp[3] * x + vp[7] * y + vp[11] * z + vp[15];
+      const d = Math.max(0.02, cw);
+      projected[p] = cx / d;
+      projected[p + 1] = cy / d;
+      projected[p + 2] = cw;
+    }
+    return projected;
+  }
+
+  function screenFrame(positions, worlds, vp, w, h, lifted, falling) {
+    let minx = Infinity, maxx = -Infinity, miny = Infinity, maxy = -Infinity;
+    for (let i = 0; i < positions.length; i += 3) {
+      const x = positions[i], y = positions[i + 1], z = positions[i + 2];
+      const cx = vp[0] * x + vp[4] * y + vp[8] * z + vp[12];
+      const cy = vp[1] * x + vp[5] * y + vp[9] * z + vp[13];
+      const cw = vp[3] * x + vp[7] * y + vp[11] * z + vp[15];
+      if (cw <= 0.02) continue;
+      const nx = cx / cw, ny = cy / cw;
+      minx = Math.min(minx, nx); maxx = Math.max(maxx, nx);
+      miny = Math.min(miny, ny); maxy = Math.max(maxy, ny);
+    }
+    const ground = [vp[12] / vp[15], vp[13] / vp[15]];
+    const desiredY = -1 + 2 * 12 / h;
+    if (!isFinite(minx)) {
+      return { center: [0, ground[1]], offset: [0, desiredY], scale: 1 };
+    }
+    const width = Math.max(0.001, maxx - minx);
+    const height = Math.max(0.001, maxy - miny);
+    let scale = Math.min(1, (2 * (w - 18) / w) / width,
+                            (2 * (h - 18) / h) / height);
+    if (lifted && worlds.scruff) {
+      const m = worlds.scruff;
+      const x = m[12], y = m[13], z = m[14];
+      const gx = (vp[0] * x + vp[4] * y + vp[8] * z + vp[12]) /
+                 (vp[3] * x + vp[7] * y + vp[11] * z + vp[15]);
+      const gy = (vp[1] * x + vp[5] * y + vp[9] * z + vp[13]) /
+                 (vp[3] * x + vp[7] * y + vp[11] * z + vp[15]);
+      const halfSpan = Math.max(0.001, gx - minx, maxx - gx);
+      const below = Math.max(0.001, gy - miny);
+      const above = Math.max(0.001, maxy - gy);
+      scale = Math.min(scale, (w - 18) / (w * halfSpan),
+        2 * (h - 20) / (h * below), 20 / (h * above));
+      return { center: [gx, gy], offset: [0, 1 - 2 * 12 / h], scale };
+    }
+    if (lifted || falling) {
+      return { center: [(minx + maxx) * 0.5, (miny + maxy) * 0.5],
+               offset: [0, 0], scale };
+    }
+    return { center: [(minx + maxx) * 0.5, ground[1]],
+             offset: [0, desiredY], scale };
+  }
+
+  const VERTEX_SHADER = [
+    "attribute vec3 aPosition; attribute vec3 aNormal; attribute vec2 aUV;",
+    "uniform mat4 uViewProj; uniform vec2 uCenter; uniform vec2 uOffset;",
+    "uniform float uScale; uniform vec4 uUVRect;",
+    "varying vec3 vNormal; varying vec3 vWorld; varying vec2 vUV;",
+    "void main(){",
+    " vec4 w = vec4(aPosition,1.0);",
+    " vWorld = aPosition; vNormal = aNormal;",
+    " vUV = vec2(uUVRect.x + aUV.x*uUVRect.z,",
+    "   1.0-uUVRect.y-uUVRect.w+aUV.y*uUVRect.w);",
+    " vec4 clip = uViewProj*w;",
+    " gl_Position = vec4((clip.xy-uCenter*clip.w)*uScale+",
+    "   uOffset*clip.w,clip.z,clip.w); }"
+  ].join("\n");
+  const FRAGMENT_SHADER = [
+    "precision mediump float; uniform sampler2D uTexture;",
+    "uniform vec3 uEye; uniform float uTexStrength;",
+    "uniform float uTint; uniform float uFur;",
+    "varying vec3 vNormal; varying vec3 vWorld; varying vec2 vUV;",
+    "void main(){",
+    " vec4 texel = texture2D(uTexture,vUV);",
+    " if(texel.a < 0.45) discard;",
+    " vec3 n = normalize(vNormal);",
+    " vec3 lightDir = normalize(vec3(0.35,0.78,0.52));",
+    " vec3 viewDir = normalize(uEye-vWorld);",
+    " float diff = max(dot(n,lightDir),0.0);",
+    " float hemi = 0.5+0.5*n.y;",
+    " float rim = pow(1.0-max(dot(n,viewDir),0.0),2.4);",
+    " float strand = sin(vWorld.x*173.0+sin(vWorld.y*91.0))*",
+    "   sin(vWorld.z*149.0+vWorld.y*37.0);",
+    " vec3 albedo = texel.rgb*uTexStrength;",
+    " vec3 col = albedo*(0.62+0.38*diff+0.10*hemi);",
+    " col *= 1.0+strand*0.035*uFur;",
+    " col += rim*0.10*vec3(1.0,0.92,0.82)*uFur;",
+    " float spec = pow(max(dot(reflect(-lightDir,n),viewDir),0.0),32.0);",
+    " col += spec*0.10;",
+    " gl_FragColor = vec4(col,1.0); }"
+  ].join("\n");
+
+  class Renderer {
+    constructor(canvas, who, options) {
+      this.canvas = canvas;
+      const opts = options || {};
+      this.textureBase = opts.textureBase || global.PENNY_RIG3D_TEXTURE_BASE || "";
+      this.textureCache = {};
+      const gl = canvas.getContext && (canvas.getContext("webgl", {
+        alpha: true, antialias: true, premultipliedAlpha: false,
+        preserveDrawingBuffer: false
+      }) || canvas.getContext("experimental-webgl"));
+      if (!gl) throw new Error("WebGL non disponibile");
+      this.gl = gl;
+      this.program = this._program();
+      this.model = buildModel(who);
+      this.who = who;
+      this._glMeshes = {};
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthFunc(gl.LEQUAL);
+      gl.disable(gl.CULL_FACE);
+      gl.clearColor(0, 0, 0, 0);
+      this._preloadTextures();
+    }
+    _preloadTextures() {
+      for (const state of ["base", "dangle", "angry"]) {
+        const asset = getAsset(this.who, state);
+        if (!asset) continue;
+        this._texture(asset.header.front_texture);
+        this._texture(asset.header.back_texture);
+        if (asset.header.blink_texture) this._texture(asset.header.blink_texture);
+      }
+    }
+    _texture(name) {
+      if (!name || !this.textureBase || typeof global.Image !== "function") return null;
+      if (this.textureCache[name]) return this.textureCache[name];
+      const gl = this.gl;
+      const entry = { ready: false, texture: gl.createTexture() };
+      this.textureCache[name] = entry;
+      const image = new global.Image();
+      image.onload = () => {
+        try {
+          gl.bindTexture(gl.TEXTURE_2D, entry.texture);
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA,
+                        gl.UNSIGNED_BYTE, image);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          entry.ready = true;
+        } catch (error) {
+          entry.failed = true;
+        }
+      };
+      image.onerror = () => { entry.failed = true; };
+      image.src = this.textureBase.replace(/\/$/, "") + "/" + name + ".png";
+      return entry;
+    }
+    _shader(type, source) {
+      const gl = this.gl;
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS))
+        throw new Error(gl.getShaderInfoLog(shader) || "shader non valido");
+      return shader;
+    }
+    _program() {
+      const gl = this.gl;
+      const program = gl.createProgram();
+      gl.attachShader(program, this._shader(gl.VERTEX_SHADER, VERTEX_SHADER));
+      gl.attachShader(program, this._shader(gl.FRAGMENT_SHADER, FRAGMENT_SHADER));
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS))
+        throw new Error(gl.getProgramInfoLog(program) || "programma non valido");
+      gl.useProgram(program);
+      this.loc = {
+        pos: gl.getAttribLocation(program, "aPosition"),
+        norm: gl.getAttribLocation(program, "aNormal"),
+        uv: gl.getAttribLocation(program, "aUV"),
+        vp: gl.getUniformLocation(program, "uViewProj"),
+        eye: gl.getUniformLocation(program, "uEye"),
+        center: gl.getUniformLocation(program, "uCenter"),
+        offset: gl.getUniformLocation(program, "uOffset"),
+        scale: gl.getUniformLocation(program, "uScale"),
+        uvRect: gl.getUniformLocation(program, "uUVRect"),
+        fur: gl.getUniformLocation(program, "uFur"),
+        texture: gl.getUniformLocation(program, "uTexture"),
+        texStrength: gl.getUniformLocation(program, "uTexStrength"),
+        tint: gl.getUniformLocation(program, "uTint")
+      };
+      gl.enableVertexAttribArray(this.loc.pos);
+      gl.enableVertexAttribArray(this.loc.norm);
+      gl.enableVertexAttribArray(this.loc.uv);
+      gl.uniform1i(this.loc.texture, 0);
+      return program;
+    }
+    setCharacter(who) {
+      if (who === this.who) return;
+      this.model = buildModel(who);
+      this.who = who;
+      this._glMeshes = {};
+      this._preloadTextures();
+    }
+    _worldMatrices() {
+      return worldMatricesFor(this.model);
+    }
+    _clip(m, p) {
+      const x = p[0], y = p[1], z = p[2];
+      return [
+        m[0] * x + m[4] * y + m[8] * z + m[12],
+        m[1] * x + m[5] * y + m[9] * z + m[13],
+        m[2] * x + m[6] * y + m[10] * z + m[14],
+        m[3] * x + m[7] * y + m[11] * z + m[15]
+      ];
+    }
+    _screenFrame(worlds, vp, w, h, lifted, falling) {
+      const name = lifted || falling ? "dangle" : "base";
+      const asset = getAsset(this.who, name);
+      if (!asset) return { center: [0, 0], offset: [0, 0], scale: 1 };
+      const positions = skinAsset(this, asset, worlds);
+      return screenFrame(positions, worlds, vp, w, h, lifted, falling);
+    }
+    _glMesh(asset, key) {
+      if (this._glMeshes[key]) return this._glMeshes[key];
+      const gl = this.gl;
+      const make = (data, type) => {
+        const buffer = gl.createBuffer();
+        gl.bindBuffer(type, buffer);
+        gl.bufferData(type, data, gl.STATIC_DRAW);
+        return buffer;
+      };
+      const mesh = {
+        pos: make(new Float32Array(asset.header.vertices * 3), gl.ARRAY_BUFFER),
+        norm: make(new Float32Array(asset.header.vertices * 3), gl.ARRAY_BUFFER),
+        uv: make(asset.uvs, gl.ARRAY_BUFFER),
+        front: make(asset.frontIndices, gl.ELEMENT_ARRAY_BUFFER),
+        back: make(asset.backIndices, gl.ELEMENT_ARRAY_BUFFER),
+        frontCount: asset.frontIndices.length,
+        backCount: asset.backIndices.length
+      };
+      this._glMeshes[key] = mesh;
+      return mesh;
+    }
+    isReady(state) {
+      const name = skinNameForState(state);
+      const asset = getAsset(this.who, name);
+      if (!asset) return false;
+      const front = this._texture(asset.header.front_texture);
+      const back = this._texture(asset.header.back_texture);
+      return !!(front && front.ready && back && back.ready);
+    }
+    _blinkTexture(asset, state) {
+      if (asset.header.state !== "base" || !asset.header.blink_texture) return null;
+      const s = state || {};
+      const t = (s.time || 0) / 1000;
+      const offset = this.who === "penny" ? 0.7 : (this.who === "nina" ? 0.3 : 1.8);
+      const closed = s.sleeping || s.action === "sleep" ||
+        (!s.reduced && blinkAmount(t, offset) < 0.985);
+      if (!closed) return null;
+      const entry = this._texture(asset.header.blink_texture);
+      return entry && entry.ready ? entry : null;
+    }
+    _draw(asset, key, positions, normals, front, back) {
+      const gl = this.gl;
+      const mesh = this._glMesh(asset, key);
+      gl.bindBuffer(gl.ARRAY_BUFFER, mesh.pos);
+      gl.bufferData(gl.ARRAY_BUFFER, positions, gl.DYNAMIC_DRAW);
+      gl.vertexAttribPointer(this.loc.pos, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, mesh.norm);
+      gl.bufferData(gl.ARRAY_BUFFER, normals, gl.DYNAMIC_DRAW);
+      gl.vertexAttribPointer(this.loc.norm, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, mesh.uv);
+      gl.vertexAttribPointer(this.loc.uv, 2, gl.FLOAT, false, 0, 0);
+      gl.uniform4fv(this.loc.uvRect, new Float32Array([0, 0, 1, 1]));
+      gl.uniform1f(this.loc.fur, this.who === "penny" ? 0.35 : 1.0);
+      gl.uniform1f(this.loc.tint, 0);
+      gl.uniform1f(this.loc.texStrength, 1);
+      for (const part of [
+        { indices: mesh.front, count: mesh.frontCount, entry: front },
+        { indices: mesh.back, count: mesh.backCount, entry: back }
+      ]) {
+        if (!part.count || !part.entry || !part.entry.ready) continue;
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, part.entry.texture);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, part.indices);
+        gl.drawElements(gl.TRIANGLES, part.count, gl.UNSIGNED_SHORT, 0);
+      }
+    }
+    render(state) {
+      const gl = this.gl;
+      if (gl.isContextLost && gl.isContextLost()) return false;
+      const stateName = skinNameForState(state);
+      const asset = getAsset(this.who, stateName);
+      if (!asset) return true;
+      const front = this._texture(asset.header.front_texture);
+      const back = this._texture(asset.header.back_texture);
+      if (!front || !front.ready || !back || !back.ready) return true;
+      const blink = this._blinkTexture(asset, state);
+      applyPose(this.model, state);
+      const worlds = this._worldMatrices();
+      const positions = skinAsset(this, asset, worlds);
+      const dpr = Math.min(2, global.devicePixelRatio || 1);
+      const w = Math.max(2, Math.round((this.canvas.clientWidth || 360) * dpr));
+      const h = Math.max(2, Math.round((this.canvas.clientHeight || 400) * dpr));
+      if (this.canvas.width !== w || this.canvas.height !== h) {
+        this.canvas.width = w; this.canvas.height = h;
+      }
+      gl.viewport(0, 0, w, h);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.useProgram(this.program);
+      const proj = mPerspective(32 * Math.PI / 180, w / h, 0.1, 30);
+      const view = mLookAt(CAMERA_EYE, CAMERA_TARGET, [0, 1, 0]);
+      const vp = mMultiply(proj, view);
+      gl.uniformMatrix4fv(this.loc.vp, false, new Float32Array(vp));
+      gl.uniform3fv(this.loc.eye, new Float32Array(CAMERA_EYE));
+      const frame = screenFrame(positions, worlds, vp, w, h,
+        !!state.lifting, !!state.falling);
+      gl.uniform2fv(this.loc.center, new Float32Array(frame.center));
+      gl.uniform2fv(this.loc.offset, new Float32Array(frame.offset));
+      gl.uniform1f(this.loc.scale, frame.scale);
+      this._draw(asset, `${this.who}_${stateName}`, positions,
+                 this._normals, blink || front, back);
+      return true;
+    }
+  }
+
+  /* ---------------------------------------- renderer software texturizzato
+     Se WebGL non c'è, la stessa mesh viene rasterizzata su canvas: non si
+     torna mai a una tavola 2D né a un modello procedurale senza texture. */
+  class SoftRenderer {
+    constructor(canvas, who, options) {
+      const ctx = canvas.getContext && canvas.getContext("2d", { alpha: true });
+      if (!ctx) throw new Error("canvas 2D non disponibile");
+      const opts = options || {};
+      this.canvas = canvas;
+      this.ctx = ctx;
+      this.who = who || "nina";
+      this.textureBase = opts.textureBase || global.PENNY_RIG3D_TEXTURE_BASE || "";
+      this.textureCache = {};
+      this.model = buildModel(this.who);
+      this.kind = "canvas2d";
+      this._preloadTextures();
+    }
+    _preloadTextures() {
+      for (const state of ["base", "dangle", "angry"]) {
+        const asset = getAsset(this.who, state);
+        if (!asset) continue;
+        this._texture(asset.header.front_texture);
+        this._texture(asset.header.back_texture);
+        if (asset.header.blink_texture) this._texture(asset.header.blink_texture);
+      }
+    }
+    _surface(width, height) {
+      if (global.OffscreenCanvas) return new global.OffscreenCanvas(width, height);
+      const doc = this.canvas.ownerDocument || global.document;
+      if (doc && doc.createElement) return doc.createElement("canvas");
+      return null;
+    }
+    _texture(name) {
+      if (!name || !this.textureBase || typeof global.Image !== "function") return null;
+      if (this.textureCache[name]) return this.textureCache[name];
+      const entry = { ready: false, image: new global.Image() };
+      entry.image.onload = () => {
+        try {
+          const img = entry.image;
+          const surface = this._surface(img.naturalWidth || img.width,
+                                         img.naturalHeight || img.height);
+          if (!surface) { entry.failed = true; return; }
+          surface.width = img.naturalWidth || img.width;
+          surface.height = img.naturalHeight || img.height;
+          const ctx = surface.getContext("2d");
+          ctx.drawImage(img, 0, 0);
+          entry.data = ctx.getImageData(0, 0, surface.width, surface.height).data;
+          entry.width = surface.width;
+          entry.height = surface.height;
+          entry.ready = true;
+        } catch (error) {
+          entry.failed = true;
+        }
+      };
+      entry.image.onerror = () => { entry.failed = true; };
+      this.textureCache[name] = entry;
+      entry.image.src = this.textureBase.replace(/\/$/, "") + "/" + name + ".png";
+      return entry;
+    }
+    setCharacter(who) {
+      if (who === this.who) return;
+      this.model = buildModel(who);
+      this.who = who;
+      this._preloadTextures();
+    }
+    _worldMatrices() {
+      return worldMatricesFor(this.model);
+    }
+    _clip(m, p) {
+      const x = p[0], y = p[1], z = p[2];
+      return [
+        m[0] * x + m[4] * y + m[8] * z + m[12],
+        m[1] * x + m[5] * y + m[9] * z + m[13],
+        m[2] * x + m[6] * y + m[10] * z + m[14],
+        m[3] * x + m[7] * y + m[11] * z + m[15]
+      ];
+    }
+    isReady(state) {
+      const name = skinNameForState(state);
+      const asset = getAsset(this.who, name);
+      if (!asset) return false;
+      const front = this._texture(asset.header.front_texture);
+      const back = this._texture(asset.header.back_texture);
+      return !!(front && front.ready && back && back.ready);
+    }
+    _screenFrame(worlds, vp, w, h, lifted, falling, asset, state) {
+      const use = asset || getAsset(this.who, skinNameForState(state));
+      if (!use) return { center: [0, 0], offset: [0, 0], scale: 1 };
+      const positions = skinAsset(this, use, worlds);
+      return screenFrame(positions, worlds, vp, w, h, lifted, falling);
+    }
+    _raster(image, positions, normals, uvs, faces, texture, frame, vp, w, h,
+            zbuffer, eye) {
+      const data = image.data;
+      const tw = texture.width, th = texture.height, tex = texture.data;
+      const focal = (h * 0.5) / Math.tan(32 * Math.PI / 180 / 2);
+      for (let i = 0; i < faces.length; i += 3) {
+        const ia = faces[i] * 3, ib = faces[i + 1] * 3, ic = faces[i + 2] * 3;
+        const project = p => {
+          const x = p[0], y = p[1], z = p[2];
+          const cx = vp[0] * x + vp[4] * y + vp[8] * z + vp[12];
+          const cy = vp[1] * x + vp[5] * y + vp[9] * z + vp[13];
+          const cw = vp[3] * x + vp[7] * y + vp[11] * z + vp[15];
+          const d = Math.max(0.02, cw);
+          const nx = (cx / d - frame.center[0]) * frame.scale + frame.offset[0];
+          const ny = (cy / d - frame.center[1]) * frame.scale + frame.offset[1];
+          return [(nx * 0.5 + 0.5) * w, (0.5 - ny * 0.5) * h, cw];
+        };
+        const a = project([positions[ia], positions[ia + 1], positions[ia + 2]]);
+        const b = project([positions[ib], positions[ib + 1], positions[ib + 2]]);
+        const c = project([positions[ic], positions[ic + 1], positions[ic + 2]]);
+        const area = (b[0] - a[0]) * (c[1] - a[1]) -
+                     (b[1] - a[1]) * (c[0] - a[0]);
+        if (area >= 0) continue;
+        const x0 = Math.max(0, Math.floor(Math.min(a[0], b[0], c[0])));
+        const x1 = Math.min(w - 1, Math.ceil(Math.max(a[0], b[0], c[0])));
+        const y0 = Math.max(0, Math.floor(Math.min(a[1], b[1], c[1])));
+        const y1 = Math.min(h - 1, Math.ceil(Math.max(a[1], b[1], c[1])));
+        if (x0 > x1 || y0 > y1) continue;
+        const den = (b[0] - a[0]) * (c[1] - a[1]) -
+                    (c[0] - a[0]) * (b[1] - a[1]);
+        if (Math.abs(den) < 1e-8) continue;
+        for (let y = y0; y <= y1; y++) {
+          for (let x = x0; x <= x1; x++) {
+            const wa = ((b[0] - x) * (c[1] - y) -
+                        (c[0] - x) * (b[1] - y)) / den;
+            const wb = ((c[0] - x) * (a[1] - y) -
+                        (a[0] - x) * (c[1] - y)) / den;
+            const wc = 1 - wa - wb;
+            if (wa < 0 || wb < 0 || wc < 0) continue;
+            const z = wa * a[2] + wb * b[2] + wc * c[2];
+            const zi = y * w + x;
+            if (z <= zbuffer[zi]) continue;
+            const u = wa * uvs[ia / 3 * 2] + wb * uvs[ib / 3 * 2] +
+                      wc * uvs[ic / 3 * 2];
+            const v = wa * uvs[ia / 3 * 2 + 1] + wb * uvs[ib / 3 * 2 + 1] +
+                      wc * uvs[ic / 3 * 2 + 1];
+            const tx = Math.max(0, Math.min(tw - 1, Math.floor(u * (tw - 1))));
+            const ty = Math.max(0, Math.min(th - 1,
+                                Math.floor((1 - v) * (th - 1))));
+            const ti = (ty * tw + tx) * 4;
+            if (tex[ti + 3] < 115) continue;
+            const nx = wa * normals[ia] + wb * normals[ib] + wc * normals[ic];
+            const ny = wa * normals[ia + 1] + wb * normals[ib + 1] +
+                       wc * normals[ic + 1];
+            const nz = wa * normals[ia + 2] + wb * normals[ib + 2] +
+                       wc * normals[ic + 2];
+            const nl = Math.hypot(nx, ny, nz) || 1;
+            const diffuse = Math.max(0, (nx * 0.35 + ny * 0.78 + nz * 0.52) / nl);
+            const shade = 0.70 + 0.30 * diffuse;
+            zbuffer[zi] = z;
+            const di = zi * 4;
+            data[di] = Math.min(255, tex[ti] * shade);
+            data[di + 1] = Math.min(255, tex[ti + 1] * shade);
+            data[di + 2] = Math.min(255, tex[ti + 2] * shade);
+            data[di + 3] = 255;
+          }
+        }
+      }
+    }
+    render(state) {
+      const stateName = skinNameForState(state);
+      const asset = getAsset(this.who, stateName);
+      if (!asset) return true;
+      const front = this._texture(asset.header.front_texture);
+      const back = this._texture(asset.header.back_texture);
+      if (!front || !front.ready || !back || !back.ready) return true;
+      applyPose(this.model, state);
+      const worlds = this._worldMatrices();
+      const positions = skinAsset(this, asset, worlds);
+      const dpr = Math.min(1.5, global.devicePixelRatio || 1);
+      const w = Math.max(2, Math.round((this.canvas.clientWidth || 360) * dpr));
+      const h = Math.max(2, Math.round((this.canvas.clientHeight || 400) * dpr));
+      if (this.canvas.width !== w || this.canvas.height !== h) {
+        this.canvas.width = w; this.canvas.height = h;
+      }
+      const proj = mPerspective(32 * Math.PI / 180, w / h, 0.1, 30);
+      const view = mLookAt(CAMERA_EYE, CAMERA_TARGET, [0, 1, 0]);
+      const vp = mMultiply(proj, view);
+      const frame = screenFrame(positions, worlds, vp, w, h,
+        !!state.lifting, !!state.falling);
+      const image = this.ctx.createImageData ? this.ctx.createImageData(w, h) :
+        { data: new Uint8ClampedArray(w * h * 4), width: w, height: h };
+      const zbuffer = new Float32Array(w * h);
+      zbuffer.fill(-1e9);
+      this._raster(image, positions, this._normals, asset.uvs,
+        asset.frontIndices, front, frame, vp, w, h, zbuffer, CAMERA_EYE);
+      this._raster(image, positions, this._normals, asset.uvs,
+        asset.backIndices, back, frame, vp, w, h, zbuffer, CAMERA_EYE);
+      if (this.ctx.putImageData) this.ctx.putImageData(image, 0, 0);
+      return true;
+    }
+  }
+
+  function create(canvas, who, options) {
+    try {
+      return new Renderer(canvas, who || "nina", options);
+    } catch (webglError) {
+      try {
+        return new SoftRenderer(canvas, who || "nina", options);
+      } catch (e) {
+        if (global.console && console.debug)
+          console.debug("Penny 3D:", (e && e.message) || webglError || e);
+        return null;
+      }
+    }
+  }
+
   function makeSphere(lat, lon) {
     const pos = [], norm = [], uv = [], idx = [];
     for (let y = 0; y <= lat; y++) {
@@ -851,696 +1436,37 @@
     return { pos, norm, uv, idx };
   }
 
-  const VERTEX_SHADER = [
-    "attribute vec3 aPosition;", "attribute vec3 aNormal;", "attribute vec2 aUV;",
-    "uniform mat4 uModel;", "uniform mat4 uViewProj;", "uniform mat3 uNormal;",
-    "uniform vec2 uCenter;", "uniform vec2 uOffset;", "uniform float uScale;",
-    "uniform vec4 uUVRect; uniform float uFur;",
-    "varying vec3 vNormal; varying vec3 vWorld; varying vec2 vUV;",
-    "void main(){ float strand = sin(aPosition.x*91.0+aPosition.y*47.0+",
-    "   aPosition.z*63.0)*0.5+0.5;",
-    " vec3 p = aPosition + aNormal*uFur*0.020*(0.35+0.65*strand);",
-    " vec4 w = uModel * vec4(p,1.0);",
-    " vWorld = w.xyz; vNormal = normalize(uNormal * aNormal);",
-    // Le tavole originali hanno y=0 in alto; WebGL, dopo il flip,
-    // usa y=1 in alto. Il ritaglio resta quindi dritto.
-    " vUV = vec2(uUVRect.x + aUV.x*uUVRect.z,",
-    "            1.0 - uUVRect.y - uUVRect.w + aUV.y*uUVRect.w);",
-    " vec4 clip = uViewProj * w;",
-    " gl_Position = vec4((clip.xy-uCenter*clip.w)*uScale+uOffset*clip.w,",
-    "                     clip.z, clip.w); }"
-  ].join("\n");
-  const FRAGMENT_SHADER = [
-    "precision mediump float;", "uniform vec3 uColor; uniform vec3 uEye;",
-    "uniform sampler2D uTexture; uniform float uTexStrength;",
-    "uniform float uTint; uniform float uFur;",
-    "varying vec3 vNormal; varying vec3 vWorld; varying vec2 vUV;",
-    "void main(){ vec3 n = normalize(vNormal);",
-    " vec3 lightDir = normalize(vec3(0.45,0.82,0.55));",
-    " float diff = max(dot(n,lightDir),0.0);",
-    " vec3 viewDir = normalize(uEye-vWorld);",
-    " float rim = pow(1.0-max(dot(n,viewDir),0.0),2.2)*0.20;",
-    " float spec = pow(max(dot(reflect(-lightDir,n),viewDir),0.0),24.0)*0.20;",
-    " vec4 texel = texture2D(uTexture, vUV);",
-    " vec3 tex = texel.rgb;",
-    " float lum = dot(tex, vec3(0.299,0.587,0.114));",
-    " vec3 fur = mix(uColor*(0.46+1.12*lum),",
-    "                tex*(0.62+0.38*uColor), 0.55);",
-    " fur += (tex-vec3(lum))*0.24;",
-    // Le parti ritagliate hanno angoli trasparenti: non devono diventare
-    " float texMask = uTexStrength*smoothstep(0.02,0.92,texel.a);",
-    // macchie nere né coprire il colore anatomico.
-    " vec3 bodyTex = mix(mix(uColor, tex, uTexStrength),",
-    "                    mix(uColor, fur, uTexStrength), uTint);",
-    " vec3 base = mix(uColor, bodyTex, texMask);",
-    " float strands = sin(vWorld.x*173.0+sin(vWorld.y*91.0))*",
-    "                  sin(vWorld.z*149.0+vWorld.y*37.0);",
-    " base *= 1.0 + strands*0.045*uFur;",
-    " float furShade = uFur>0.0 ? strands*0.024*uFur : 0.0;",
-    " vec3 col = base*(0.43+0.57*diff)+vec3(rim+spec+furShade);",
-    " gl_FragColor = vec4(col,1.0); }"
-  ].join("\n");
-
-  class Renderer {
-    constructor(canvas, who, options) {
-      this.canvas = canvas;
-      const opts = options || {};
-      this.textureBase = opts.textureBase || global.PENNY_RIG3D_TEXTURE_BASE || "";
-      this.textureCache = {};
-      this._skinCache = {};
-      const gl = canvas.getContext && (canvas.getContext("webgl", {
-        alpha: true, antialias: true, premultipliedAlpha: false,
-        preserveDrawingBuffer: false
-      }) || canvas.getContext("experimental-webgl"));
-      if (!gl) throw new Error("WebGL non disponibile");
-      this.gl = gl;
-      this.program = this._program();
-      this.meshes = {
-        sphere: this._mesh(makeSphere(11, 16)),
-        cylinder: this._mesh(makeCylinder(18, false)),
-        cone: this._mesh(makeCylinder(18, true))
-      };
-      this.model = buildModel(who);
-      this.who = who;
-      gl.enable(gl.DEPTH_TEST);
-      gl.depthFunc(gl.LEQUAL);
-      gl.disable(gl.CULL_FACE);
-      gl.clearColor(0, 0, 0, 0);
-      this._preloadTextures();
-    }
-    _preloadTextures() {
-      for (const b of Object.values(this.model.bones)) {
-        if (b.mesh && b.mesh.texture) this._texture(b.mesh.texture);
-      }
-      const skins = POSE_SKINS[this.who] || POSE_SKINS.buddy;
-      for (const source of Object.values(skins)) this._texture({ source });
-    }
-    _texture(desc) {
-      if (!desc || !this.textureBase || typeof global.Image !== "function") return null;
-      const key = desc.source;
-      if (this.textureCache[key]) return this.textureCache[key];
-      const gl = this.gl;
-      const entry = { ready: false, texture: gl.createTexture() };
-      this.textureCache[key] = entry;
-      const image = new global.Image();
-      image.onload = () => {
-        try {
-          gl.bindTexture(gl.TEXTURE_2D, entry.texture);
-          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA,
-                        gl.UNSIGNED_BYTE, image);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-          entry.ready = true;
-        } catch (error) {
-          // file:// può negare l'upload della texture: resta il volume 3D.
-          entry.failed = true;
-        }
-      };
-      image.onerror = () => { entry.failed = true; };
-      image.src = this.textureBase.replace(/\/$/, "") + "/" + key + ".png";
-      return entry;
-    }
-    _shader(type, source) {
-      const gl = this.gl;
-      const sh = gl.createShader(type);
-      gl.shaderSource(sh, source);
-      gl.compileShader(sh);
-      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS))
-        throw new Error(gl.getShaderInfoLog(sh) || "shader non valido");
-      return sh;
-    }
-    _program() {
-      const gl = this.gl;
-      const p = gl.createProgram();
-      gl.attachShader(p, this._shader(gl.VERTEX_SHADER, VERTEX_SHADER));
-      gl.attachShader(p, this._shader(gl.FRAGMENT_SHADER, FRAGMENT_SHADER));
-      gl.linkProgram(p);
-      if (!gl.getProgramParameter(p, gl.LINK_STATUS))
-        throw new Error(gl.getProgramInfoLog(p) || "programma non valido");
-      gl.useProgram(p);
-      this.loc = {
-        pos: gl.getAttribLocation(p, "aPosition"),
-        norm: gl.getAttribLocation(p, "aNormal"),
-        uv: gl.getAttribLocation(p, "aUV"),
-        model: gl.getUniformLocation(p, "uModel"),
-        vp: gl.getUniformLocation(p, "uViewProj"),
-        normal: gl.getUniformLocation(p, "uNormal"),
-        color: gl.getUniformLocation(p, "uColor"),
-        eye: gl.getUniformLocation(p, "uEye"),
-        center: gl.getUniformLocation(p, "uCenter"),
-        offset: gl.getUniformLocation(p, "uOffset"),
-        scale: gl.getUniformLocation(p, "uScale"),
-        uvRect: gl.getUniformLocation(p, "uUVRect"),
-        fur: gl.getUniformLocation(p, "uFur"),
-        texture: gl.getUniformLocation(p, "uTexture"),
-        texStrength: gl.getUniformLocation(p, "uTexStrength"),
-        tint: gl.getUniformLocation(p, "uTint")
-      };
-      gl.enableVertexAttribArray(this.loc.pos);
-      gl.enableVertexAttribArray(this.loc.norm);
-      gl.enableVertexAttribArray(this.loc.uv);
-      gl.uniform1i(this.loc.texture, 0);
-      return p;
-    }
-    _mesh(data) {
-      const gl = this.gl;
-      const out = { count: data.idx.length };
-      out.pos = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, out.pos);
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data.pos), gl.STATIC_DRAW);
-      out.norm = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, out.norm);
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data.norm), gl.STATIC_DRAW);
-      out.uv = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, out.uv);
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data.uv), gl.STATIC_DRAW);
-      out.idx = gl.createBuffer();
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, out.idx);
-      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,
-        new Uint16Array(data.idx), gl.STATIC_DRAW);
-      return out;
-    }
-    setCharacter(who) {
-      if (who !== this.who) {
-        this.model = buildModel(who);
-        this.who = who;
-        this._skinCache = {};
-        this._preloadTextures();
-      }
-    }
-    _worldMatrices() {
-      const worlds = {};
-      const walk = (b, parent) => {
-        const local = mCompose(b.p, b.r, b.bs);
-        const world = mMultiply(parent, local);
-        worlds[b.name] = world;
-        for (const child of b.children) walk(child, world);
-      };
-      walk(this.model.root, mIdentity());
-      return worlds;
-    }
-    _unitPoints(shape) {
-      if (!this._unitCache) this._unitCache = {};
-      if (this._unitCache[shape]) return this._unitCache[shape];
-      const pts = [];
-      if (shape === "sphere") {
-        for (const axis of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]])
-          pts.push(axis);
-        const q = 1 / Math.sqrt(3);
-        for (const x of [-q, q]) for (const y of [-q, q]) for (const z of [-q, q])
-          pts.push([x, y, z]);
-      } else if (shape === "cone") {
-        pts.push([0, 0.5, 0]);
-        for (let i = 0; i < 8; i++) {
-          const a = i / 8 * TAU;
-          pts.push([Math.cos(a), -0.5, Math.sin(a)]);
-        }
-      } else {
-        for (const y of [-0.5, 0.5]) for (let i = 0; i < 8; i++) {
-          const a = i / 8 * TAU;
-          pts.push([Math.cos(a), y, Math.sin(a)]);
-        }
-      }
-      this._unitCache[shape] = pts;
-      return pts;
-    }
-    _clip(m, p) {
-      const x = p[0], y = p[1], z = p[2];
-      return [
-        m[0] * x + m[4] * y + m[8] * z + m[12],
-        m[1] * x + m[5] * y + m[9] * z + m[13],
-        m[2] * x + m[6] * y + m[10] * z + m[14],
-        m[3] * x + m[7] * y + m[11] * z + m[15]
-      ];
-    }
-    _screenFrame(worlds, vp, w, h, lifted, falling) {
-      let minx = Infinity, maxx = -Infinity, miny = Infinity, maxy = -Infinity;
-      for (const b of Object.values(this.model.bones)) {
-        if (!b.mesh) continue;
-        let mm = mMultiply(worlds[b.name], mTranslate(b.moff[0], b.moff[1], b.moff[2]));
-        mm = mMultiply(mm, mScale(b.ms[0], b.ms[1], b.ms[2]));
-        const modelView = mMultiply(vp, mm);
-        for (const p of this._unitPoints(b.mesh.shape)) {
-          const clip = this._clip(modelView, p);
-          if (clip[3] <= 0.02) continue;
-          const x = clip[0] / clip[3], y = clip[1] / clip[3];
-          minx = Math.min(minx, x); maxx = Math.max(maxx, x);
-          miny = Math.min(miny, y); maxy = Math.max(maxy, y);
-        }
-      }
-      const ground = this._clip(vp, [0, 0, 0]);
-      const groundY = ground[1] / ground[3];
-      const desiredY = -1 + 2 * 12 / h;
-      if (!isFinite(minx)) return { center: [0, groundY], offset: [0, desiredY], scale: 1 };
-      const width = Math.max(0.001, maxx - minx);
-      const height = Math.max(0.001, maxy - miny);
-      const scale = Math.min(1, (2 * (w - 18) / w) / width,
-                                (2 * (h - 18) / h) / height);
-      if (lifted && worlds.scruff) {
-        // Presa per la collottola: il punto di presa resta in alto e tutto
-        // il corpo pende da lì. Non è una sprite centrata nella finestra.
-        const grip = this._clip(vp, [worlds.scruff[12], worlds.scruff[13],
-                                     worlds.scruff[14]]);
-        const gx = grip[0] / grip[3], gy = grip[1] / grip[3];
-        const halfSpan = Math.max(0.001, gx - minx, maxx - gx);
-        const below = Math.max(0.001, gy - miny);
-        const above = Math.max(0.001, maxy - gy);
-        const gripScale = Math.min(scale,
-          (w - 18) / (w * halfSpan),
-          2 * (h - 20) / (h * below),
-          20 / (h * above));
-        return {
-          center: [gx, gy],
-          offset: [0, 1 - 2 * 12 / h],
-          scale: gripScale
-        };
-      }
-      if (lifted || falling) {
-        // In caduta il volume resta intero; non è più appeso alla presa.
-        return {
-          center: [(minx + maxx) * 0.5, (miny + maxy) * 0.5],
-          offset: [0, 0],
-          scale
-        };
-      }
-      return {
-        center: [(minx + maxx) * 0.5, groundY],
-        offset: [0, desiredY],
-        scale
-      };
-    }
-    _drawBone(b, parentWorld, vp, eye) {
-      const local = mCompose(b.p, b.r, b.bs);
-      const world = mMultiply(parentWorld, local);
-      if (b.mesh && b.visible) {
-        let mm = mMultiply(world, mTranslate(b.moff[0], b.moff[1], b.moff[2]));
-        mm = mMultiply(mm, mScale(b.ms[0], b.ms[1], b.ms[2]));
-        const mesh = this.meshes[b.mesh.shape] || this.meshes.sphere;
-        const gl = this.gl;
-        let desc = b.mesh.texture;
-        let entry = this._texture(desc);
-        if (b.mesh.skin) {
-          const skinEntry = this._texture(b.mesh.skin);
-          if (skinEntry && skinEntry.ready) {
-            desc = b.mesh.skin;
-            entry = skinEntry;
-          }
-        }
-        const rect = desc && desc.rect ? desc.rect : [0, 0, 1, 1];
-        gl.uniformMatrix4fv(this.loc.model, false, new Float32Array(mm));
-        gl.uniformMatrix3fv(this.loc.normal, false,
-          new Float32Array(normalMatrix(mm)));
-        gl.uniform3fv(this.loc.color, new Float32Array(b.mesh.color));
-        gl.uniform4fv(this.loc.uvRect, new Float32Array([
-          rect[0], rect[1], rect[2] - rect[0], rect[3] - rect[1]
-        ]));
-        gl.uniform1f(this.loc.fur, desc ? (desc.fur || 0) : 0);
-        gl.uniform1f(this.loc.tint, desc ? (desc.tint || 0) : 0);
-        gl.uniform1f(this.loc.texStrength, entry && entry.ready ? 1 : 0);
-        if (entry && entry.ready) {
-          gl.activeTexture(gl.TEXTURE0);
-          gl.bindTexture(gl.TEXTURE_2D, entry.texture);
-        }
-        gl.bindBuffer(gl.ARRAY_BUFFER, mesh.pos);
-        gl.vertexAttribPointer(this.loc.pos, 3, gl.FLOAT, false, 0, 0);
-        gl.bindBuffer(gl.ARRAY_BUFFER, mesh.norm);
-        gl.vertexAttribPointer(this.loc.norm, 3, gl.FLOAT, false, 0, 0);
-        gl.bindBuffer(gl.ARRAY_BUFFER, mesh.uv);
-        gl.vertexAttribPointer(this.loc.uv, 2, gl.FLOAT, false, 0, 0);
-        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.idx);
-        gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
-      }
-      for (const child of b.children) this._drawBone(child, world, vp, eye);
-    }
-    render(state) {
-      const gl = this.gl;
-      if (gl.isContextLost && gl.isContextLost()) return false;
-      const dpr = Math.min(2, global.devicePixelRatio || 1);
-      const w = Math.max(2, Math.round((this.canvas.clientWidth || 360) * dpr));
-      const h = Math.max(2, Math.round((this.canvas.clientHeight || 400) * dpr));
-      if (this.canvas.width !== w || this.canvas.height !== h) {
-        this.canvas.width = w; this.canvas.height = h;
-      }
-      gl.viewport(0, 0, w, h);
-      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      gl.useProgram(this.program);
-      applyPose(this.model, state);
-      applySkin(this, state);
-      const eye = this.who === "penny" ? [3.3, 2.6, 6.4] : [3.4, 2.5, 6.3];
-      const target = [0, 1.20, 0];
-      const proj = mPerspective(32 * Math.PI / 180, w / h, 0.1, 30);
-      const vp = mMultiply(proj, mLookAt(eye, target, [0, 1, 0]));
-      gl.uniformMatrix4fv(this.loc.vp, false, new Float32Array(vp));
-      gl.uniform3fv(this.loc.eye, new Float32Array(eye));
-      const worlds = this._worldMatrices();
-      const frame = this._screenFrame(worlds, vp, w, h,
-        !!state.lifting, !!state.falling);
-      gl.uniform2fv(this.loc.center, new Float32Array(frame.center));
-      gl.uniform2fv(this.loc.offset, new Float32Array(frame.offset));
-      gl.uniform1f(this.loc.scale, frame.scale);
-      this._drawBone(this.model.root, mIdentity(), vp, eye);
-      return true;
-    }
-  }
-
-
-  /* ------------------------------------------------- renderer senza WebGL
-     Stesso scheletro, stessa camera e stesse mesh: cambia solo il pennello.
-     Così, anche dove WebGL è disattivato, il personaggio non torna a essere
-     una carta che ruota. */
-  function hull2(points) {
-    const pts = Array.from(new Set(points.map(p => `${p[0].toFixed(3)},${p[1].toFixed(3)}`)))
-      .map(s => s.split(",").map(Number)).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-    if (pts.length <= 2) return pts;
-    const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) -
-                               (a[1] - o[1]) * (b[0] - o[0]);
-    const lower = [];
-    for (const p of pts) {
-      while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0)
-        lower.pop();
-      lower.push(p);
-    }
-    const upper = [];
-    for (let i = pts.length - 1; i >= 0; i--) {
-      const p = pts[i];
-      while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0)
-        upper.pop();
-      upper.push(p);
-    }
-    return lower.slice(0, -1).concat(upper.slice(0, -1));
-  }
-  function cssColor(c, factor) {
-    const f = factor === undefined ? 1 : factor;
-    return `rgb(${Math.max(0, Math.min(255, Math.round(c[0] * 255 * f)))},` +
-           `${Math.max(0, Math.min(255, Math.round(c[1] * 255 * f)))},` +
-           `${Math.max(0, Math.min(255, Math.round(c[2] * 255 * f)))})`;
-  }
-
-  class SoftRenderer {
-    constructor(canvas, who, options) {
-      const ctx = canvas.getContext && canvas.getContext("2d", { alpha: true });
-      if (!ctx) throw new Error("canvas 2D non disponibile");
-      const opts = options || {};
-      this.canvas = canvas;
-      this.ctx = ctx;
-      this.who = who || "nina";
-      this.textureBase = opts.textureBase || global.PENNY_RIG3D_TEXTURE_BASE || "";
-      this.textureCache = {};
-      this._skinCache = {};
-      this.model = buildModel(this.who);
-      this.kind = "canvas2d";
-      this._preloadTextures();
-    }
-    _preloadTextures() {
-      for (const b of Object.values(this.model.bones)) {
-        if (b.mesh && b.mesh.texture) this._texture(b.mesh.texture);
-      }
-      const skins = POSE_SKINS[this.who] || POSE_SKINS.buddy;
-      for (const source of Object.values(skins)) this._texture({ source });
-    }
-    _texture(desc) {
-      if (!desc || !this.textureBase || typeof global.Image !== "function") return null;
-      const key = desc.source;
-      if (this.textureCache[key]) return this.textureCache[key];
-      const entry = { ready: false, image: new global.Image() };
-      entry.image.onload = () => { entry.ready = true; };
-      entry.image.onerror = () => { entry.failed = true; };
-      this.textureCache[key] = entry;
-      entry.image.src = this.textureBase.replace(/\/$/, "") + "/" + key + ".png";
-      return entry;
-    }
-    setCharacter(who) {
-      if (who !== this.who) {
-        this.model = buildModel(who);
-        this.who = who;
-        this._skinCache = {};
-        this._preloadTextures();
-      }
-    }
-    _worldMatrices() {
-      const worlds = {};
-      const walk = (b, parent) => {
-        const world = mMultiply(parent, mCompose(b.p, b.r, b.bs));
-        worlds[b.name] = world;
-        for (const child of b.children) walk(child, world);
-      };
-      walk(this.model.root, mIdentity());
-      return worlds;
-    }
-    _clip(m, p) {
-      const x = p[0], y = p[1], z = p[2];
-      return [
-        m[0] * x + m[4] * y + m[8] * z + m[12],
-        m[1] * x + m[5] * y + m[9] * z + m[13],
-        m[2] * x + m[6] * y + m[10] * z + m[14],
-        m[3] * x + m[7] * y + m[11] * z + m[15]
-      ];
-    }
-    _project(vp, frame, m, p, w, h) {
-      const clip = this._clip(mMultiply(vp, m), p);
-      if (clip[3] <= 0.02) return null;
-      const nx = (clip[0] / clip[3] - frame.center[0]) * frame.scale + frame.offset[0];
-      const ny = (clip[1] / clip[3] - frame.center[1]) * frame.scale + frame.offset[1];
-      return [(nx * 0.5 + 0.5) * w, (0.5 - ny * 0.5) * h, clip[3]];
-    }
-    _unitPoints(shape) {
-      const pts = [];
-      if (shape === "sphere") {
-        for (const a of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]) pts.push(a);
-        const q = 1 / Math.sqrt(3);
-        for (const x of [-q,q]) for (const y of [-q,q]) for (const z of [-q,q]) pts.push([x,y,z]);
-      } else if (shape === "cone") {
-        pts.push([0,0.5,0]);
-        for (let i = 0; i < 12; i++) {
-          const a = i / 12 * TAU;
-          pts.push([Math.cos(a), -0.5, Math.sin(a)]);
-        }
-      } else {
-        for (const y of [-0.5,0.5]) for (let i = 0; i < 12; i++) {
-          const a = i / 12 * TAU;
-          pts.push([Math.cos(a), y, Math.sin(a)]);
-        }
-      }
-      return pts;
-    }
-    _frame(worlds, vp, w, h, lifted, falling) {
-      let minx = Infinity, maxx = -Infinity, miny = Infinity, maxy = -Infinity;
-      for (const b of Object.values(this.model.bones)) {
-        if (!b.mesh) continue;
-        let mm = mMultiply(worlds[b.name], mTranslate(b.moff[0], b.moff[1], b.moff[2]));
-        mm = mMultiply(mm, mScale(b.ms[0], b.ms[1], b.ms[2]));
-        const modelView = mMultiply(vp, mm);
-        for (const p of this._unitPoints(b.mesh.shape)) {
-          const clip = this._clip(modelView, p);
-          if (clip[3] <= 0.02) continue;
-          const x = clip[0] / clip[3], y = clip[1] / clip[3];
-          minx = Math.min(minx, x); maxx = Math.max(maxx, x);
-          miny = Math.min(miny, y); maxy = Math.max(maxy, y);
-        }
-      }
-      const ground = this._clip(vp, [0,0,0]);
-      const groundY = ground[1] / ground[3];
-      const desiredY = -1 + 2 * 12 / h;
-      if (!isFinite(minx)) return { center: [0,groundY], offset: [0,desiredY], scale: 1 };
-      const width = Math.max(0.001, maxx - minx), height = Math.max(0.001, maxy - miny);
-      const scale = Math.min(1, (2 * (w - 18) / w) / width,
-                                (2 * (h - 18) / h) / height);
-      if (lifted && worlds.scruff) {
-        const grip = this._clip(vp, [worlds.scruff[12], worlds.scruff[13],
-                                     worlds.scruff[14]]);
-        const gx = grip[0] / grip[3], gy = grip[1] / grip[3];
-        const halfSpan = Math.max(0.001, gx - minx, maxx - gx);
-        const below = Math.max(0.001, gy - miny);
-        const above = Math.max(0.001, maxy - gy);
-        const gripScale = Math.min(scale,
-          (w - 18) / (w * halfSpan),
-          2 * (h - 20) / (h * below),
-          20 / (h * above));
-        return { center: [gx, gy], offset: [0, 1 - 2 * 12 / h],
-                 scale: gripScale };
-      }
-      if (lifted || falling) {
-        return { center: [(minx + maxx) * 0.5, (miny + maxy) * 0.5],
-                 offset: [0, 0], scale };
-      }
-      return { center: [(minx + maxx) * 0.5, groundY], offset: [0, desiredY], scale };
-    }
-    _meshShape(world, b, vp, frame, w, h) {
-      const mm = mMultiply(mMultiply(world,
-        mTranslate(b.moff[0], b.moff[1], b.moff[2])),
-        mScale(b.ms[0], b.ms[1], b.ms[2]));
-      const center = this._project(vp, frame, mm, [0,0,0], w, h);
-      if (!center) return null;
-      if (b.mesh.shape === "sphere") {
-        const vectors = [];
-        for (const axis of [[1,0,0],[0,1,0],[0,0,1]]) {
-          const p = this._project(vp, frame, mm, axis, w, h);
-          if (p) vectors.push([p[0] - center[0], p[1] - center[1]]);
-        }
-        if (vectors.length !== 3) return null;
-        const a = vectors.reduce((s,v) => s + v[0]*v[0], 0);
-        const bb = vectors.reduce((s,v) => s + v[0]*v[1], 0);
-        const d = vectors.reduce((s,v) => s + v[1]*v[1], 0);
-        const l00 = Math.sqrt(Math.max(1e-8, a));
-        const l10 = bb / l00;
-        const l11 = Math.sqrt(Math.max(1e-8, d - l10 * l10));
-        const points = [];
-        for (let i = 0; i < 32; i++) {
-          const angle = i / 32 * TAU, u = Math.cos(angle), v = Math.sin(angle);
-          points.push([center[0] + l00 * u, center[1] + l10 * u + l11 * v]);
-        }
-        return { center, points, sphere: true };
-      }
-      const points = [];
-      for (const p of this._unitPoints(b.mesh.shape)) {
-        const q = this._project(vp, frame, mm, p, w, h);
-        if (q) points.push([q[0], q[1]]);
-      }
-      if (points.length < 3) return null;
-      return { center, points: hull2(points), sphere: false };
-    }
-    _paint(item) {
-      const ctx = this.ctx, points = item.points, c = item.color;
-      if (points.length < 3) return;
-      const xs = points.map(p => p[0]), ys = points.map(p => p[1]);
-      const left = Math.min(...xs), right = Math.max(...xs);
-      const top = Math.min(...ys), bottom = Math.max(...ys);
-      ctx.beginPath();
-      ctx.moveTo(points[0][0], points[0][1]);
-      for (let i = 1; i < points.length; i++) ctx.lineTo(points[i][0], points[i][1]);
-      ctx.closePath();
-      let fill = cssColor(c);
-      if (item.sphere && ctx.createRadialGradient) {
-        const g = ctx.createRadialGradient(
-          left + (right-left)*0.34, top + (bottom-top)*0.28, 1,
-          left + (right-left)*0.45, top + (bottom-top)*0.45,
-          Math.max(right-left, bottom-top)*0.72);
-        g.addColorStop(0, cssColor(c, 1.24));
-        g.addColorStop(0.46, cssColor(c, 1.0));
-        g.addColorStop(1, cssColor(c, 0.52));
-        fill = g;
-      } else if (ctx.createLinearGradient) {
-        const g = ctx.createLinearGradient(left, top, right, bottom);
-        g.addColorStop(0, cssColor(c, 1.20));
-        g.addColorStop(0.52, cssColor(c, 0.96));
-        g.addColorStop(1, cssColor(c, 0.55));
-        fill = g;
-      }
-      ctx.fillStyle = fill;
-      ctx.strokeStyle = cssColor(c, 0.44);
-      ctx.lineWidth = 0.75;
-      ctx.fill();
-      ctx.stroke();
-      // La pelle arriva dalle tavole originali; il solido 3D sotto resta
-      // come riserva finché l'immagine non è pronta e nelle trasparenze.
-      const desc = item.texture;
-      const entry = this._texture(desc);
-      if (entry && entry.ready && ctx.save && ctx.clip && ctx.drawImage) {
-        const img = entry.image;
-        const iw = img.naturalWidth || img.width;
-        const ih = img.naturalHeight || img.height;
-        const r = desc.rect || [0, 0, 1, 1];
-        const sx = r[0] * iw, sy = r[1] * ih;
-        const sw = Math.max(1, (r[2] - r[0]) * iw);
-        const sh = Math.max(1, (r[3] - r[1]) * ih);
-        ctx.save();
-        ctx.clip();
-        ctx.globalAlpha = desc.skin ? 1.0 : (desc.tint ? 0.96 : 0.90);
-        if (desc.tint) ctx.globalCompositeOperation = "luminosity";
-        ctx.drawImage(img, sx, sy, sw, sh, left, top,
-                      Math.max(1, right - left), Math.max(1, bottom - top));
-        ctx.restore();
-      }
-    }
-    render(state) {
-      const dpr = Math.min(2, global.devicePixelRatio || 1);
-      const w = Math.max(2, Math.round((this.canvas.clientWidth || 360) * dpr));
-      const h = Math.max(2, Math.round((this.canvas.clientHeight || 400) * dpr));
-      if (this.canvas.width !== w || this.canvas.height !== h) {
-        this.canvas.width = w; this.canvas.height = h;
-      }
-      const ctx = this.ctx;
-      ctx.clearRect(0, 0, w, h);
-      applyPose(this.model, state);
-      applySkin(this, state);
-      const eye = this.who === "penny" ? [3.3,2.6,6.4] : [3.4,2.5,6.3];
-      const proj = mPerspective(32 * Math.PI / 180, w / h, 0.1, 30);
-      const vp = mMultiply(proj, mLookAt(eye, [0,1.20,0], [0,1,0]));
-      const worlds = this._worldMatrices();
-      const frame = this._frame(worlds, vp, w, h,
-        !!state.lifting, !!state.falling);
-      const draw = [];
-      for (const b of Object.values(this.model.bones)) {
-        if (!b.mesh || b.visible === false) continue;
-        const shape = this._meshShape(worlds[b.name], b, vp, frame, w, h);
-        if (shape) {
-          let texture = b.mesh.texture;
-          if (b.mesh.skin) {
-            const skinEntry = this._texture(b.mesh.skin);
-            if (skinEntry && skinEntry.ready) texture = b.mesh.skin;
-          }
-          draw.push({ depth: shape.center[2], points: shape.points,
-                      color: b.mesh.color, sphere: shape.sphere, texture });
-        }
-      }
-      draw.sort((a,b) => b.depth - a.depth);
-      for (const item of draw) this._paint(item);
-      return true;
-    }
-  }
-
-  function create(canvas, who, options) {
-    try {
-      return new Renderer(canvas, who || "nina", options);
-    } catch (webglError) {
-      try {
-        return new SoftRenderer(canvas, who || "nina", options);
-      } catch (e) {
-        if (global.console && console.debug)
-          console.debug("Penny 3D:", (e && e.message) || webglError || e);
-        return null;
-      }
-    }
-  }
 
   global.PennyRig3D = {
-    version: 1,
+    version: 2,
     buildModel,
     applyPose,
     modelBottom(model) {
-      const worlds = {};
-      (function walk(b, parent) {
-        const world = mMultiply(parent, mCompose(b.p, b.r, b.bs));
-        worlds[b.name] = world;
-        b.children.forEach(c => walk(c, world));
-      })(model.root, mIdentity());
+      const worlds = worldMatricesFor(model);
       let bottom = Infinity;
       for (const b of Object.values(model.bones)) {
         if (!b.mesh) continue;
         const mm = mMultiply(mMultiply(worlds[b.name],
           mTranslate(b.moff[0], b.moff[1], b.moff[2])),
           mScale(b.ms[0], b.ms[1], b.ms[2]));
-        for (const shape of [b.mesh.shape]) {
-          const pts = shape === "cone" ? [[0,.5,0],[0,-.5,0]] :
-                      shape === "cylinder" ? [[0,-.5,0],[0,.5,0]] :
-                      [[0,-1,0],[0,1,0]];
-          for (const p of pts) {
-            const q = [
-              mm[0]*p[0]+mm[4]*p[1]+mm[8]*p[2]+mm[12],
-              mm[1]*p[0]+mm[5]*p[1]+mm[9]*p[2]+mm[13],
-              mm[2]*p[0]+mm[6]*p[1]+mm[10]*p[2]+mm[14]
-            ];
-            bottom = Math.min(bottom, q[1]);
-          }
+        const pts = b.mesh.shape === "cone" ? [[0, .5, 0], [0, -.5, 0]] :
+                    b.mesh.shape === "cylinder" ? [[0, -.5, 0], [0, .5, 0]] :
+                    [[0, -1, 0], [0, 1, 0]];
+        for (const p of pts) {
+          const q = [
+            mm[0] * p[0] + mm[4] * p[1] + mm[8] * p[2] + mm[12],
+            mm[1] * p[0] + mm[5] * p[1] + mm[9] * p[2] + mm[13],
+            mm[2] * p[0] + mm[6] * p[1] + mm[10] * p[2] + mm[14]
+          ];
+          bottom = Math.min(bottom, q[1]);
         }
       }
       return bottom;
     },
     create,
     SoftRenderer,
+    parseP3D,
+    getAsset,
     matrices: { mIdentity, mMultiply, mCompose, mPerspective, mLookAt },
     shapes: { sphere: makeSphere, cylinder: makeCylinder }
   };

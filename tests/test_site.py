@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import re
 import shutil
+import struct
 import subprocess
 import tempfile
 import unittest
@@ -152,26 +154,69 @@ class SiteTests(unittest.TestCase):
             "penny_idle",
             "buddy_idle",
             "buddy_dangle",
+            "buddy_dangle_back",
             "buddy_sad",
+            "buddy_blink_aligned",
             "nina_idle",
             "nina_dangle",
+            "nina_dangle_back",
             "nina_rear",
+            "nina_blink_aligned",
+            "penny_dangle_back",
+            "penny_blink_aligned",
         ):
             self.assertTrue((DOCS / "assets" / "textures" / f"{name}.png").exists(), name)
         self.assertIn('const RIG_TEXTURE_BASE = "assets/textures";', self.index)
         self.assertIn("uUVRect", self.index)
         self.assertIn("uTexStrength", self.index)
         self.assertIn("uFur", self.index)
-        self.assertIn("texture2D(uTexture, vUV)", self.index)
+        self.assertIn("texture2D(uTexture,vUV)", self.index)
         self.assertIn("texel.a", self.index)
         self.assertIn("UNPACK_FLIP_Y_WEBGL", self.index)
-        self.assertIn("1.0 - uUVRect.y - uUVRect.w", self.index)
-        self.assertIn("POSE_SKINS", self.index)
-        self.assertIn("SKIN_DETAIL_BONES", self.index)
-        self.assertIn('dangle: "buddy_dangle"', self.index)
-        self.assertIn('angry: "buddy_sad"', self.index)
+        self.assertIn("1.0-uUVRect.y-uUVRect.w", self.index)
+        self.assertIn("function skinAsset", self.index)
+        self.assertIn("frontIndices", self.index)
+        self.assertIn("backIndices", self.index)
         self.assertIn("scruff", self.index)
         self.assertIn(" Presa per la collottola", self.index)
+
+        # Ogni stato usa una mesh continua UV e le pelli originali previste:
+        # il bundle è verificato nei dati, non soltanto nel nome del file.
+        bundle = (DOCS / "rig3d_assets.js").read_text(encoding="utf-8")
+        payload = json.loads(
+            re.search(r"window\.PENNY_RIG3D_ASSET_DATA = (\{.*\});", bundle).group(1)
+        )
+        expected = {
+            "buddy": {"base": "buddy_idle", "dangle": "buddy_dangle", "angry": "buddy_sad"},
+            "nina": {"base": "nina_idle", "dangle": "nina_dangle", "angry": "nina_rear"},
+            "penny": {
+                "base": "penny_idle",
+                "dangle": "penny_dangle",
+                "angry": "penny_sad",
+            },
+        }
+        for who, states in expected.items():
+            for state, front in states.items():
+                key = f"{who}_{state}"
+                self.assertIn(key, payload)
+                raw = base64.b64decode(payload[key])
+                self.assertEqual(raw[:4], b"P3D1")
+                header_len = struct.unpack_from("<I", raw, 4)[0]
+                header = json.loads(raw[8 : 8 + header_len].decode("utf-8"))
+                self.assertEqual(header["who"], who)
+                self.assertEqual(header["state"], state)
+                self.assertEqual(header["front_texture"], front)
+                self.assertTrue(header["back_texture"].endswith("_back"))
+                self.assertGreater(header["vertices"], 1500)
+                self.assertGreater(header["front_triangles"], 1000)
+                self.assertGreater(header["back_triangles"], 1000)
+                self.assertIn("head", header["bones"])
+                if who != "penny":
+                    self.assertIn("scruff", header["bones"])
+                if state == "base":
+                    self.assertTrue(header["blink_texture"].endswith("_blink_aligned"))
+
+        # Le pose non devono riscrivere le tavole originali del sollevamento.
         build_poses = (ROOT / "tools" / "build_poses.py").read_text(encoding="utf-8")
         self.assertIn('originali = {("buddy", "dangle"), ("nina", "dangle")}', build_poses)
         self.assertIn('rot(model, "ear_l", 0, 0, 2.20)', self.index)

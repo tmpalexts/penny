@@ -55,7 +55,8 @@ include = ["penny*"]
 
 [tool.setuptools.package-data]
 penny = ["stubs.js", "rig3d_model.json"]
-"penny.characters" = ["assets/*.png", "assets/*.wav", "assets/*.json"]
+"penny.characters" = ["assets/*.png", "assets/*.wav", "assets/*.json",
+                     "assets/models3d/*.p3d", "assets/models3d/*.png"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
