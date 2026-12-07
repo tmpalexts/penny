@@ -359,7 +359,7 @@ function loadRig3DBundle(who) {
 const RIG_TEXTURE_BASE = "assets/textures";
 const RIG_TEXTURE_BASES = [RIG_TEXTURE_BASE];
 const SPRITE_DATA = Object.fromEntries(
-  ["nina_idle", "nina_walk1", "nina_walk2", "nina_walk3", "nina_happy", "nina_blink", "nina_rear", "nina_groom", "nina_sleep", "nina_thinking", "nina_sad", "nina_grab", "nina_lift", "nina_lift_left", "nina_lift_right", "nina_rise", "nina_rise_left", "nina_rise_right", "nina_dangle", "nina_dangle_left", "nina_dangle_right", "nina_held", "nina_held_left", "nina_held_right", "nina_fall", "nina_fall_left", "nina_fall_right", "buddy_idle", "buddy_walk1", "buddy_walk2", "buddy_walk3", "buddy_happy", "buddy_blink", "buddy_rear", "buddy_play", "buddy_sleep", "buddy_thinking", "buddy_sad", "buddy_grab", "buddy_lift", "buddy_lift_left", "buddy_lift_right", "buddy_rise", "buddy_rise_left", "buddy_rise_right", "buddy_dangle", "buddy_dangle_left", "buddy_dangle_right", "buddy_held", "buddy_held_left", "buddy_held_right", "buddy_fall", "buddy_fall_left", "buddy_fall_right", "penny_idle", "penny_happy", "penny_blink", "penny_doodle", "penny_sleep", "penny_thinking", "penny_sad", "penny_grab", "penny_lift", "penny_lift_left", "penny_lift_right", "penny_rise", "penny_rise_left", "penny_rise_right", "penny_dangle", "penny_dangle_left", "penny_dangle_right", "penny_held", "penny_held_left", "penny_held_right", "penny_fall", "penny_fall_left", "penny_fall_right"].map(n => [n, `assets/sprites/${n}.png`]))
+  ["nina_idle", "nina_walk1", "nina_walk2", "nina_walk3", "nina_happy", "nina_blink", "nina_rear", "nina_groom", "nina_sleep", "nina_thinking", "nina_sad", "nina_angry", "nina_laugh", "nina_dance", "nina_belly", "nina_grab", "nina_lift", "nina_lift_left", "nina_lift_right", "nina_rise", "nina_rise_left", "nina_rise_right", "nina_dangle", "nina_dangle_left", "nina_dangle_right", "nina_held", "nina_held_left", "nina_held_right", "nina_fall", "nina_fall_left", "nina_fall_right", "buddy_idle", "buddy_walk1", "buddy_walk2", "buddy_walk3", "buddy_happy", "buddy_blink", "buddy_rear", "buddy_play", "buddy_sleep", "buddy_thinking", "buddy_sad", "buddy_angry", "buddy_laugh", "buddy_dance", "buddy_belly", "buddy_grab", "buddy_lift", "buddy_lift_left", "buddy_lift_right", "buddy_rise", "buddy_rise_left", "buddy_rise_right", "buddy_dangle", "buddy_dangle_left", "buddy_dangle_right", "buddy_held", "buddy_held_left", "buddy_held_right", "buddy_fall", "buddy_fall_left", "buddy_fall_right", "penny_idle", "penny_happy", "penny_blink", "penny_doodle", "penny_sleep", "penny_thinking", "penny_sad", "penny_angry", "penny_laugh", "penny_dance", "penny_belly", "penny_walk1", "penny_walk2", "penny_walk3", "penny_rear", "penny_grab", "penny_lift", "penny_lift_left", "penny_lift_right", "penny_rise", "penny_rise_left", "penny_rise_right", "penny_dangle", "penny_dangle_left", "penny_dangle_right", "penny_held", "penny_held_left", "penny_held_right", "penny_fall", "penny_fall_left", "penny_fall_right"].map(n => [n, `assets/sprites/${n}.png`]))
 // Niente campanelli o registrazioni: l'unico audio è una breve melodia
 // sintetizzata al passaggio del mouse, dopo un gesto di consenso.
 const AUDIO_DATA = Object.fromEntries(
@@ -786,6 +786,17 @@ const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare 
         rot(model, "arm_l", 0.5, 0, -0.10);
         rot(model, "arm_r", 0.5, 0, 0.10);
         doBlink(model, 0, 4.49);
+      } else if (action === "laugh") {
+        root.p[1] = Math.abs(Math.sin(tt * 6.5)) * 0.10;
+        rot(model, "arm_l", -0.9, 0, -0.85);
+        rot(model, "arm_r", -0.9, 0, 0.85);
+        rot(model, "head", -0.12, 0, Math.sin(tt * 6.5) * 0.08);
+      } else if (action === "belly") {
+        root.p = [0, 0.16, 0];
+        root.r = [0, baseYaw, Math.PI / 2];
+        rot(model, "arm_l", -0.35, 0, -0.45);
+        rot(model, "arm_r", -0.35, 0, 0.45);
+        rot(model, "head", 0, 0, -0.20);
       } else if (action === "dance") {
         root.r[1] = baseYaw + Math.sin(tt * 2.8) * 0.72;
         root.p[1] = Math.abs(Math.sin(tt * 5.2)) * 0.27;
@@ -964,6 +975,20 @@ const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare 
         if (B(model, "tail_" + i)) rot(model, "tail_" + i, 0, 0, -0.55 - i * 0.12);
       }
       doBlink(model, 0, 4.49);
+    } else if (action === "laugh") {
+      root.p = [0, Math.abs(Math.sin(tt * 6.5)) * 0.10, 0];
+      rot(model, "front_l", 0, 0, -0.75);
+      rot(model, "front_r", 0, 0, 0.75);
+      rot(model, "head", -0.10, 0, Math.sin(tt * 6.5) * 0.10);
+    } else if (action === "belly") {
+      root.p = [0, 0.16, 0];
+      root.r = [0, baseYaw, Math.PI / 2];
+      rot(model, "head", 0, 0, -0.20);
+      legNames.forEach(name => {
+        rot(model, name, 0, 0, 0.55);
+        rot(model, lowerNames[name], 0, 0, -0.90);
+        rot(model, pawNames[name], 0, 0, 0.35);
+      });
     } else if (action === "dance") {
       root.r = [0, baseYaw + Math.sin(tt * 2.8) * 0.42, Math.sin(tt * 5.0) * 0.09];
       root.p = [0, Math.abs(Math.sin(tt * 5.0)) * 0.22, 0];
@@ -1080,7 +1105,7 @@ const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare 
   const WALK_CYCLE = ["walk1", "walk2", "walk3", "walk2"];
   const STATIC_STATE_MESHES = new Set([
     "angry", "happy", "sad", "thinking", "sleep", "walk1", "walk2", "walk3",
-    "groom", "rear", "play", "doodle"
+    "groom", "rear", "play", "doodle", "laugh", "dance", "belly"
   ]);
 
   function hasStateAsset(who, name) {
@@ -1113,10 +1138,9 @@ const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare 
     if (action === "play") {
       return availableState(pet, pet === "penny" ? "doodle" : "play");
     }
-    if (action === "dance") {
-      const special = pet === "penny" ? "doodle" : "happy";
-      return availableState(pet, special);
-    }
+    if (action === "dance") return availableState(pet, "dance");
+    if (action === "laugh") return availableState(pet, "laugh");
+    if (action === "belly") return availableState(pet, "belly");
     if (s.happy || s.reacting || action === "happy") {
       return availableState(pet, "happy");
     }
@@ -2092,7 +2116,8 @@ const CHARS = {
            walk: ["nina_walk1","nina_walk2","nina_walk3","nina_walk2"],
            happy: "nina_happy", blink: "nina_blink", rear: "nina_rear",
            groom: "nina_groom", sleep: "nina_sleep", think: "nina_thinking",
-           angry: "nina_sad",
+           angry: "nina_angry", dance: "nina_dance", laugh: "nina_laugh",
+           belly: "nina_belly",
            lines: { pet: ["prrr… 😽 Ecco, proprio lì.", "Mmmh, che coccole perfette…",
                           "Ronf… mi sciogli come il burro."],
                     zoom: ["Zoom! 🐈‍⬛", "Ti prendo! Corroooo!", "Uh, che energia oggi!"],
@@ -2108,6 +2133,8 @@ const CHARS = {
            walk: ["buddy_walk1","buddy_walk2","buddy_walk3","buddy_walk2"],
            happy: "buddy_happy", blink: "buddy_blink", rear: "buddy_rear",
            groom: "buddy_play", sleep: "buddy_sleep", think: "buddy_thinking",
+           angry: "buddy_angry", dance: "buddy_dance", laugh: "buddy_laugh",
+           belly: "buddy_belly",
            lines: { pet: ["*scodinzola* 🐶 Mi fai sciogliere!", "Bau! Coccole, le migliori!",
                           "Ancora! Ancora! 🐾"],
                     zoom: ["Bau bau! Corriamo! 🐕", "Che corsa, che corsa!"],
@@ -2118,10 +2145,11 @@ const CHARS = {
                     ball: ["LA PALLA! 🎾", "Rilancio! Baaau!"],
                     sound: ["Un bau gentile 🐶", "Wuff! 🎵", "La coda a tempo… 🎵"] } },
   penny: { name: "Penny", kind: "pen", idle: "penny_idle",
-           walk: ["penny_idle","penny_happy","penny_idle"],
-           happy: "penny_happy", blink: "penny_blink", rear: "penny_thinking",
+           walk: ["penny_walk1","penny_walk2","penny_walk3","penny_walk2"],
+           happy: "penny_happy", blink: "penny_blink", rear: "penny_rear",
            groom: "penny_doodle", sleep: "penny_sleep", think: "penny_thinking",
-           angry: "penny_sad",
+           angry: "penny_angry", dance: "penny_dance", laugh: "penny_laugh",
+           belly: "penny_belly",
            lines: { pet: ["✨ Mi fai brillare ancora di più!", "Che bella giornata per scrivere storie.",
                           "Un sorriso in più, e vado!"],
                     zoom: ["Vado a tutta pennella! ✍️", "Seguimi, segniamo la strada!"],
@@ -2709,7 +2737,9 @@ function tick(t) {
   } else if (!moving) {
     if (action === "jump") setSprite(C().rear);
     else if (action === "groom") setSprite(C().groom);
-    else if (action === "dance") setSprite(C().happy);
+    else if (action === "dance") setSprite(C().dance);
+    else if (action === "laugh") setSprite(C().laugh);
+    else if (action === "belly") setSprite(C().belly);
     else if (action === "sleep" || sleepMode) setSprite(C().sleep);
     else if (action === "think") setSprite(C().think);
     else {

@@ -37,6 +37,9 @@ STATIC_STATE_MESHES = {
     "rear",
     "play",
     "doodle",
+    "laugh",
+    "dance",
+    "belly",
 }
 
 

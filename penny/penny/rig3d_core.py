@@ -46,7 +46,11 @@ def state_asset_for(who: str, state: dict) -> str:
     if action == "play":
         return "doodle" if who == "penny" else "play"
     if action == "dance":
-        return "doodle" if who == "penny" else "happy"
+        return "dance"
+    if action == "laugh":
+        return "laugh"
+    if action == "belly":
+        return "belly"
     if state.get("happy") or state.get("reacting") or action == "happy":
         return "happy"
     if state.get("sad") or action == "sad":
@@ -362,6 +366,19 @@ class Model3D:
             self.rot("arm_l", 0.5, 0, -0.10)
             self.rot("arm_r", 0.5, 0, 0.10)
             self.do_blink(0, 4.49)
+        elif action == "laugh":
+            root.p = (root.p[0], abs(math.sin(t * 6.5)) * 0.10, root.p[2])
+            self.rot("arm_l", -0.9, 0, -0.85)
+            self.rot("arm_r", -0.9, 0, 0.85)
+            self.rot("head", -0.12, 0, math.sin(t * 6.5) * 0.08)
+        elif action == "belly":
+            # Pancia all'aria: il petto ruota verso l'alto, le zampe restano
+            # morbide e la coda si appoggia a terra.
+            root.p = (0.0, 0.16, 0.0)
+            root.r = (0.0, base_yaw, math.pi / 2)
+            self.rot("arm_l", -0.35, 0, -0.45)
+            self.rot("arm_r", -0.35, 0, 0.45)
+            self.rot("head", 0, 0, -0.20)
         elif action == "dance":
             root.r = (root.r[0], base_yaw + t * 2.25, root.r[2])
             root.p = (root.p[0], abs(math.sin(t * 4.2)) * 0.18, root.p[2])
@@ -520,6 +537,19 @@ class Model3D:
                 if self.b(f"tail_{i}"):
                     self.rot(f"tail_{i}", 0, 0, -0.55 - i * 0.12)
             self.do_blink(0, 4.49)
+        elif action == "laugh":
+            root.p = (0.0, abs(math.sin(t * 6.5)) * 0.10, 0.0)
+            self.rot("front_l", 0, 0, -0.75)
+            self.rot("front_r", 0, 0, 0.75)
+            self.rot("head", -0.10, 0, math.sin(t * 6.5) * 0.10)
+        elif action == "belly":
+            root.p = (0.0, 0.16, 0.0)
+            root.r = (0.0, base_yaw, math.pi / 2)
+            self.rot("head", 0, 0, -0.20)
+            for name in names:
+                self.rot(name, 0, 0, 0.55)
+                self.rot(lowers[name], 0, 0, -0.90)
+                self.rot(paws[name], 0, 0, 0.35)
         elif action == "dance":
             root.r = (0.0, base_yaw + math.sin(t * 2.8) * 0.42, math.sin(t * 5.0) * 0.09)
             root.p = (0.0, abs(math.sin(t * 5.0)) * 0.22, 0.0)

@@ -14,8 +14,10 @@ import argparse
 import json
 from pathlib import Path
 
+import cv2
 import numpy as np
 from PIL import Image
+from scipy import ndimage
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "penny" / "penny" / "characters" / "assets"
@@ -53,7 +55,31 @@ BASE_STATES = {
         "rear",
         "play",
     ],
-    "penny": ["idle", "blink", "happy", "sad", "sleep", "thinking", "doodle"],
+    "penny": [
+        "idle",
+        "blink",
+        "happy",
+        "sad",
+        "sleep",
+        "thinking",
+        "doodle",
+        "walk1",
+        "walk2",
+        "walk3",
+        "rear",
+        "laugh",
+        "dance",
+        "angry",
+        "belly",
+        "play",
+    ],
+}
+# Stati che non hanno una tavola originale: restano le rese del modello
+# volumetrico, ricentrate sulla tela comune.
+RENDERED_STATES = {
+    "nina": ["laugh", "dance", "angry", "belly", "play"],
+    "buddy": ["laugh", "dance", "angry", "belly"],
+    "penny": ["walk1", "walk2", "walk3", "rear", "laugh", "dance", "angry", "belly", "play"],
 }
 INTERACTION = ["grab", "lift", "rise", "dangle", "held", "fall"]
 SIDE_STATES = ["lift", "rise", "dangle", "held", "fall"]
@@ -101,9 +127,12 @@ def despill(image: Image.Image) -> Image.Image:
     arr = np.asarray(image.convert("RGBA"), dtype=np.float32)
     rgb = arr[:, :, :3]
     alpha = arr[:, :, 3]
-    limit = (rgb[:, :, 0] + rgb[:, :, 2]) * 0.5 + 12.0
+    # Il verde e' alone solo se supera entrambi gli altri canali: la
+    # vecchia soglia sulla media rovinava anche bianchi e ciano.
+    peak = np.maximum(rgb[:, :, 0], rgb[:, :, 2])
+    limit = peak * 1.04 + 2.0
     green = rgb[:, :, 1]
-    fix = (alpha > 0) & (green > limit)
+    fix = (alpha > 0) & (green > peak * 1.10 + 4.0)
     rgb[:, :, 1] = np.where(fix, limit, green)
     arr[:, :, :3] = np.clip(rgb, 0, 255)
     arr[alpha <= 2, :3] = 0
@@ -161,8 +190,67 @@ def rotate_side(image: Image.Image, degrees: float) -> Image.Image:
     return paste_floor(rotated)
 
 
-def write(path: Path, image: Image.Image) -> None:
+def clean_published(image: Image.Image, close_all_holes: bool = False) -> Image.Image:
+    """Rifinitura finale dopo il ricampionamento.
+
+    Il resize può riaprire micro-buchi e creare frange verdi.  Sulle tavole
+    originali si chiudono i difetti fino a 128 pixel, preservando i vuoti
+    anatomici più grandi.  Sui rendering 3D, invece, la texture sorgente è
+    già piena: ogni buco chiuso è una lacuna di rasterizzazione e va
+    richiuso, qualunque dimensione abbia.  Il despill resta limitato alla
+    banda del bordo.
+    """
+    rgba = np.array(image.convert("RGBA"))
+    for _ in range(8):
+        alpha = rgba[:, :, 3]
+        solid = alpha > 16
+        labels, count = ndimage.label(solid)
+        if count:
+            sizes = np.bincount(labels.ravel())
+            keep = sizes >= 12
+            keep[0] = False
+            solid = keep[labels]
+        holes = ndimage.binary_fill_holes(solid) & ~solid
+        labels, count = ndimage.label(holes)
+        if count:
+            sizes = np.bincount(labels.ravel())
+            if close_all_holes:
+                # Su un rendering 3D ogni buco chiuso e' una lacuna di
+                # rasterizzazione; sulle tavole originali si conserva
+                # invece il limite prudente per i vuoti anatomici.
+                fill_ids = [index for index in range(1, count + 1) if sizes[index] >= 1]
+            else:
+                # Anche 1-3 pixel, se completamente circondati, sono quasi
+                # sempre artefatti del ricampionamento e non disegno.
+                fill_ids = [index for index in range(1, count + 1) if 1 <= sizes[index] <= 128]
+            holes = np.isin(labels, fill_ids)
+        if not holes.any():
+            rgba[:, :, 3][~solid] = 0
+            break
+        bgr = cv2.cvtColor(rgba[:, :, :3], cv2.COLOR_RGB2BGR)
+        repaired = cv2.inpaint(bgr, holes.astype(np.uint8) * 255, 5, cv2.INPAINT_TELEA)
+        rgb = cv2.cvtColor(repaired, cv2.COLOR_BGR2RGB)
+        rgba[:, :, :3][holes] = rgb[holes]
+        rgba[:, :, 3][holes] = 255
+        rgba[:, :, 3][~solid & ~holes] = 0
+        rgba[rgba[:, :, 3] <= 2, :3] = 0
+    rgba[rgba[:, :, 3] <= 2, :3] = 0
+    # Despill limitato ai pixel di bordo: la pelliccia verde interna resta.
+    edge = ndimage.binary_dilation(rgba[:, :, 3] > 0, iterations=2)
+    edge &= rgba[:, :, 3] < 255
+    rgb = rgba[:, :, :3].astype(np.float32)
+    peak = np.maximum(rgb[:, :, 0], rgb[:, :, 2])
+    limit = peak * 1.04 + 2.0
+    fix = edge & (rgb[:, :, 1] > peak * 1.10 + 4.0)
+    rgb[:, :, 1] = np.where(fix, limit, rgb[:, :, 1])
+    rgba[:, :, :3] = np.clip(rgb, 0, 255).astype(np.uint8)
+    rgba[rgba[:, :, 3] <= 2, :3] = 0
+    return Image.fromarray(rgba, "RGBA")
+
+
+def write(path: Path, image: Image.Image, close_all_holes: bool = False) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
+    image = clean_published(image, close_all_holes=close_all_holes)
     image.save(path, optimize=True)
 
 
@@ -176,15 +264,28 @@ def main() -> int:
     args = parser.parse_args()
 
     report: dict[str, dict] = {}
-    for who, states in BASE_STATES.items():
+    for who, base_states in BASE_STATES.items():
+        # Unione ordinata: le tavole originali hanno priorità; gli stati
+        # soltanto renderizzati vengono comunque portati sulla tela comune.
+        states = list(dict.fromkeys(base_states + RENDERED_STATES.get(who, [])))
         for state in states:
             name = f"{who}_{state}"
             src = ORIGINALS / f"{name}.png"
-            if not src.exists():
+            close_all_holes = False
+            if src.exists():
+                image = normalize_original(src)
+            else:
                 src = ASSETS / f"{name}.png"
-            image = normalize_original(src)
-            write(ASSETS / f"{name}.png", image)
-            report[name] = {"source": str(src.relative_to(ROOT)), "canvas": [SIZE, SIZE]}
+                if not src.exists():
+                    raise FileNotFoundError(f"Sprite sorgente mancante: {name}")
+                image = normalize_existing(src)
+                close_all_holes = True
+            write(ASSETS / f"{name}.png", image, close_all_holes=close_all_holes)
+            report[name] = {
+                "source": str(src.relative_to(ROOT)),
+                "canvas": [SIZE, SIZE],
+                "rendered_cleanup": close_all_holes,
+            }
 
     # Le cinque pose di presa/caduta non hanno una tavola originale pulita:
     # restano le rese raster del modello volumetrico, ma vengono uniformate a
@@ -195,16 +296,22 @@ def main() -> int:
             name = f"{who}_{state}"
             original = ORIGINALS / f"{name}.png"
             current = ASSETS / f"{name}.png"
+            close_all_holes = False
             if original.exists():
                 image = normalize_original(original)
                 source = str(original.relative_to(ROOT))
             elif current.exists():
                 image = normalize_existing(current)
                 source = str(current.relative_to(ROOT))
+                close_all_holes = True
             else:
                 raise FileNotFoundError(f"Pose sorgente mancante: {name}")
-            write(ASSETS / f"{name}.png", image)
-            report[name] = {"source": source, "canvas": [SIZE, SIZE]}
+            write(ASSETS / f"{name}.png", image, close_all_holes=close_all_holes)
+            report[name] = {
+                "source": source,
+                "canvas": [SIZE, SIZE],
+                "rendered_cleanup": close_all_holes,
+            }
 
     if not args.keep_generated:
         for who in ("nina", "buddy", "penny"):
@@ -214,11 +321,12 @@ def main() -> int:
                 for suffix, degrees in (("left", 11), ("right", -11)):
                     name = f"{base_name}_{suffix}"
                     image = rotate_side(base, degrees)
-                    write(ASSETS / f"{name}.png", image)
+                    write(ASSETS / f"{name}.png", image, close_all_holes=True)
                     report[name] = {
                         "source": base_name,
                         "rotation": degrees,
                         "canvas": [SIZE, SIZE],
+                        "rendered_cleanup": True,
                     }
 
     (ROOT / ".scratch").mkdir(exist_ok=True)

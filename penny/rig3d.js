@@ -416,6 +416,17 @@
         rot(model, "arm_l", 0.5, 0, -0.10);
         rot(model, "arm_r", 0.5, 0, 0.10);
         doBlink(model, 0, 4.49);
+      } else if (action === "laugh") {
+        root.p[1] = Math.abs(Math.sin(tt * 6.5)) * 0.10;
+        rot(model, "arm_l", -0.9, 0, -0.85);
+        rot(model, "arm_r", -0.9, 0, 0.85);
+        rot(model, "head", -0.12, 0, Math.sin(tt * 6.5) * 0.08);
+      } else if (action === "belly") {
+        root.p = [0, 0.16, 0];
+        root.r = [0, baseYaw, Math.PI / 2];
+        rot(model, "arm_l", -0.35, 0, -0.45);
+        rot(model, "arm_r", -0.35, 0, 0.45);
+        rot(model, "head", 0, 0, -0.20);
       } else if (action === "dance") {
         root.r[1] = baseYaw + Math.sin(tt * 2.8) * 0.72;
         root.p[1] = Math.abs(Math.sin(tt * 5.2)) * 0.27;
@@ -594,6 +605,20 @@
         if (B(model, "tail_" + i)) rot(model, "tail_" + i, 0, 0, -0.55 - i * 0.12);
       }
       doBlink(model, 0, 4.49);
+    } else if (action === "laugh") {
+      root.p = [0, Math.abs(Math.sin(tt * 6.5)) * 0.10, 0];
+      rot(model, "front_l", 0, 0, -0.75);
+      rot(model, "front_r", 0, 0, 0.75);
+      rot(model, "head", -0.10, 0, Math.sin(tt * 6.5) * 0.10);
+    } else if (action === "belly") {
+      root.p = [0, 0.16, 0];
+      root.r = [0, baseYaw, Math.PI / 2];
+      rot(model, "head", 0, 0, -0.20);
+      legNames.forEach(name => {
+        rot(model, name, 0, 0, 0.55);
+        rot(model, lowerNames[name], 0, 0, -0.90);
+        rot(model, pawNames[name], 0, 0, 0.35);
+      });
     } else if (action === "dance") {
       root.r = [0, baseYaw + Math.sin(tt * 2.8) * 0.42, Math.sin(tt * 5.0) * 0.09];
       root.p = [0, Math.abs(Math.sin(tt * 5.0)) * 0.22, 0];
@@ -710,7 +735,7 @@
   const WALK_CYCLE = ["walk1", "walk2", "walk3", "walk2"];
   const STATIC_STATE_MESHES = new Set([
     "angry", "happy", "sad", "thinking", "sleep", "walk1", "walk2", "walk3",
-    "groom", "rear", "play", "doodle"
+    "groom", "rear", "play", "doodle", "laugh", "dance", "belly"
   ]);
 
   function hasStateAsset(who, name) {
@@ -743,10 +768,9 @@
     if (action === "play") {
       return availableState(pet, pet === "penny" ? "doodle" : "play");
     }
-    if (action === "dance") {
-      const special = pet === "penny" ? "doodle" : "happy";
-      return availableState(pet, special);
-    }
+    if (action === "dance") return availableState(pet, "dance");
+    if (action === "laugh") return availableState(pet, "laugh");
+    if (action === "belly") return availableState(pet, "belly");
     if (s.happy || s.reacting || action === "happy") {
       return availableState(pet, "happy");
     }

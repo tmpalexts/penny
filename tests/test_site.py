@@ -61,7 +61,7 @@ class SiteTests(unittest.TestCase):
                 re.S,
             ).group(1)
         )
-        self.assertEqual(len(sprites), 77)
+        self.assertEqual(len(sprites), 93)
         self.assertEqual(len(sounds), 0)
         for name in sprites:
             matches = list((DOCS / "assets" / "sprites").glob(name + ".*"))
@@ -82,7 +82,7 @@ class SiteTests(unittest.TestCase):
                 re.S,
             ).group(1)
         )
-        self.assertEqual(len(sprites), 77)
+        self.assertEqual(len(sprites), 93)
         self.assertIn(".png", self.index)
         self.assertNotIn("assets/sprites/${n}.webp", self.index)
         source = ROOT / "penny" / "penny" / "characters" / "assets"
@@ -212,7 +212,7 @@ class SiteTests(unittest.TestCase):
             (DOCS / "rig3d_assets.js").exists(), "il bundle completo non deve appesantire Pages"
         )
         for who in ("buddy", "nina", "penny"):
-            for state in ("base", "dangle", "angry"):
+            for state in ("base", "dangle", "angry", "laugh", "dance", "belly"):
                 key = f"{who}_{state}"
                 self.assertIn(key, payload)
                 raw = base64.b64decode(payload[key])
@@ -225,16 +225,29 @@ class SiteTests(unittest.TestCase):
                 self.assertEqual(header["material"], "original_texture")
                 self.assertFalse(header["vertex_colors"])
                 expected = {
-                    "nina": {"base": "nina_idle", "dangle": "nina_dangle", "angry": "nina_rear"},
+                    "nina": {
+                        "base": "nina_idle",
+                        "dangle": "nina_dangle",
+                        "angry": "nina_angry",
+                        "laugh": "nina_laugh",
+                        "dance": "nina_dance",
+                        "belly": "nina_belly",
+                    },
                     "buddy": {
                         "base": "buddy_idle",
                         "dangle": "buddy_dangle",
-                        "angry": "buddy_sad",
+                        "angry": "buddy_angry",
+                        "laugh": "buddy_laugh",
+                        "dance": "buddy_dance",
+                        "belly": "buddy_belly",
                     },
                     "penny": {
                         "base": "penny_idle",
                         "dangle": "penny_dangle",
-                        "angry": "penny_sad",
+                        "angry": "penny_angry",
+                        "laugh": "penny_laugh",
+                        "dance": "penny_dance",
+                        "belly": "penny_belly",
                     },
                 }[who][state]
                 self.assertEqual(header["front_texture"], expected)

@@ -36,9 +36,9 @@ Vec3 = Tuple[float, float, float]
 # Le pelli complete delle tavole originali: il modello resta 3D, ma conserva
 # espressione, occhi e disegno del personaggio invece di apparire "nudo".
 POSE_SKINS = {
-    "nina": {"base": "nina_idle", "dangle": "nina_dangle", "angry": "nina_rear"},
-    "buddy": {"base": "buddy_idle", "dangle": "buddy_dangle", "angry": "buddy_sad"},
-    "penny": {"base": "penny_idle", "dangle": "penny_dangle", "angry": "penny_sad"},
+    "nina": {"base": "nina_idle", "dangle": "nina_dangle", "angry": "nina_angry"},
+    "buddy": {"base": "buddy_idle", "dangle": "buddy_dangle", "angry": "buddy_angry"},
+    "penny": {"base": "penny_idle", "dangle": "penny_dangle", "angry": "penny_angry"},
 }
 SKIN_REFERENCE_STATE = {
     "base": {"time": 0, "yaw": -0.25, "action": "idle"},

@@ -72,6 +72,9 @@ STATE_REFS = {
         "lift_progress": 1,
     },
     "angry": {"time": 1200, "yaw": 0.0, "action": "think", "angry": True},
+    "laugh": {"time": 900, "yaw": 0.0, "action": "laugh"},
+    "dance": {"time": 900, "yaw": 0.0, "action": "dance"},
+    "belly": {"time": 900, "yaw": 0.0, "action": "belly"},
 }
 STATE_SUFFIX = {
     "base": "idle",
@@ -87,14 +90,33 @@ STATE_SUFFIX = {
     "play": "play",
     "doodle": "doodle",
     "dangle": "dangle",
+    "angry": "angry",
+    "laugh": "laugh",
+    "dance": "dance",
+    "belly": "belly",
 }
 STATES = {}
 for _state, _ref in STATE_REFS.items():
-    if _state == "angry":
-        _sources = {"nina": "nina_rear", "buddy": "buddy_sad", "penny": "penny_sad"}
-    else:
-        _sources = {who: f"{who}_{STATE_SUFFIX[_state]}" for who in ("nina", "buddy", "penny")}
+    _sources = {who: f"{who}_{STATE_SUFFIX[_state]}" for who in ("nina", "buddy", "penny")}
     STATES[_state] = {"ref": _ref, "source": _sources}
+# Stati per cui non esiste ancora una tavola dedicata: la pelle resta
+# coerente con una posa originale vicina, mentre il movimento è quello
+# dello stato richiesto.  Le nuove tavole laugh/dance/angry sono invece
+# sorgenti canoniche a tutti gli effetti.
+STATES["belly"]["original"] = {
+    "nina": "nina_happy",
+    "buddy": "buddy_happy",
+    "penny": "penny_belly",
+}
+STATES["play"]["original"] = {
+    "nina": "nina_happy",
+    "buddy": "buddy_play",
+}
+# Anche gli stati che Penny non ha mai avuto come tavola separata ricevono
+# una mesh propria: il movimento non ricade sul riposo soltanto perché il
+# file originale manca.  La pelle resta quella della posa più vicina.
+for _state in ("walk1", "walk2", "walk3", "rear"):
+    STATES[_state]["original"] = {"penny": "penny_idle"}
 # Penny non aveva una tavola "dangle" separata: il file resta il nome
 # storico dello stato, ma la pelle proviene dal disegno originale di riposo.
 STATES["dangle"]["original"] = {
@@ -102,11 +124,22 @@ STATES["dangle"]["original"] = {
     "buddy": "buddy_dangle",
     "penny": "penny_idle",
 }
-DETAIL_STATES = {"base", "dangle", "angry", "happy", "sad", "thinking", "sleep"}
+DETAIL_STATES = {
+    "base",
+    "dangle",
+    "angry",
+    "happy",
+    "sad",
+    "thinking",
+    "sleep",
+    "laugh",
+    "dance",
+    "belly",
+}
 # Sul pinguino, più sottile, un passo più fitto conserva meglio contorni di
 # braccia, occhi e cappuccio. Le pose più ampie (sonno, penzolamento,
 # base, tristezza) restano più pulite con il passo generale.
-PENNY_FINE_STATES = {"happy", "thinking", "doodle", "angry"}
+PENNY_FINE_STATES = {"happy", "thinking", "doodle", "angry", "laugh", "dance", "belly"}
 _SHARED_SCALE: dict[str, float] = {}
 
 CHAINS = {
@@ -190,7 +223,7 @@ def original_texture(name: str) -> Image.Image:
 
 def state_original(who: str, state_name: str) -> str:
     spec = STATES[state_name]
-    return spec.get("original", spec["source"])[who]
+    return spec.get("original", {}).get(who, spec["source"][who])
 
 
 def shared_world_scale(who: str) -> float:
@@ -336,14 +369,14 @@ def finish_mesh(mesh, target_faces=12500):
                 break
         return drop_specks(source)
 
-    def voxel_remesh(source):
+    def voxel_remesh(source, grid=160):
         # Su una mesh molto densa la voxelizzazione diretta può esaurire la
         # memoria: prima si riduce il numero di triangoli, poi si richiude.
         if len(source.faces) > 40000:
             source = source.simplify_quadric_decimation(face_count=40000)
             source = drop_specks(source)
         extent = max(0.2, float(max(source.extents)))
-        pitch = max(0.012, min(0.035, extent / 160.0))
+        pitch = max(0.012, min(0.035, extent / float(grid)))
         voxels = source.voxelized(pitch).fill()
         closed = trimesh.voxel.ops.matrix_to_marching_cubes(voxels.matrix, pitch=pitch)
         closed.apply_translation(voxels.transform[:3, 3])
@@ -377,6 +410,17 @@ def finish_mesh(mesh, target_faces=12500):
                 break
         if remeshed.is_watertight:
             candidate = remeshed
+    # Il formato P3D usa indici unsigned short: oltre 65535 vertici la
+    # scrittura avvolgerebbe gli indici e corromperebbe silenziosamente la
+    # mesh.  Se la decimazione non riesce, si ripiega su una griglia voxel
+    # progressivamente più rada invece di pubblicare un file non valido.
+    if len(candidate.vertices) > 60000:
+        for grid in (96, 72, 56, 44):
+            coarser = voxel_remesh(candidate, grid=grid)
+            if coarser.is_watertight and len(coarser.vertices) < len(candidate.vertices):
+                candidate = coarser
+            if len(candidate.vertices) <= 60000:
+                break
     trimesh.repair.fix_normals(candidate)
     return candidate
 
@@ -396,6 +440,9 @@ PROJECTION_BY_STATE = {
     "groom": "front",
     "play": "front",
     "doodle": "front",
+    "laugh": "front",
+    "dance": "front",
+    "belly": "front",
     "walk1": "side",
     "walk2": "side",
     "walk3": "side",
@@ -422,8 +469,6 @@ def projection_for(who: str, state_name: str) -> dict:
     camminata di profilo diventi una lamina o una posa rear mostri il muso.
     """
     kind = PROJECTION_BY_STATE.get(state_name, "front")
-    if state_name == "angry" and who == "nina":
-        kind = "back"
     if kind == "side":
         # Nei disegni di profilo il muso può puntare a destra o a sinistra.
         # L'asse U della tavola resta però sempre il «destro» dell'immagine:
@@ -837,6 +882,21 @@ def make_back_texture(
     return Image.fromarray(out, "RGBA")
 
 
+def close_alpha_holes(image: Image.Image) -> Image.Image:
+    """Chiude i micro-vuoti lasciati dal ricampionamento delle pelli."""
+    rgba = np.array(image.convert("RGBA"))
+    solid = rgba[:, :, 3] > 16
+    holes = ndimage.binary_fill_holes(solid) & ~solid
+    if holes.any():
+        bgr = cv2.cvtColor(rgba[:, :, :3], cv2.COLOR_RGB2BGR)
+        repaired = cv2.inpaint(bgr, holes.astype(np.uint8) * 255, 5, cv2.INPAINT_TELEA)
+        rgb = cv2.cvtColor(repaired, cv2.COLOR_BGR2RGB)
+        rgba[:, :, :3][holes] = rgb[holes]
+        rgba[:, :, 3][holes] = 255
+    rgba[rgba[:, :, 3] <= 2, :3] = 0
+    return Image.fromarray(rgba, "RGBA")
+
+
 def aligned_blink(who: str) -> Image.Image:
     base = original_texture(f"{who}_idle")
     blink = original_texture(f"{who}_blink")
@@ -854,7 +914,7 @@ def aligned_blink(who: str) -> Image.Image:
     resized = crop.resize(target_size, Image.Resampling.LANCZOS)
     canvas = Image.new("RGBA", base.size, (0, 0, 0, 0))
     canvas.alpha_composite(resized, (bx0, by0))
-    return canvas
+    return close_alpha_holes(canvas)
 
 
 def write_p3d(path: Path, header: dict, arrays: list[np.ndarray]) -> None:
@@ -895,6 +955,11 @@ def build_asset(who: str, state_name: str, spacing: float) -> dict:
     model = reference_for_geometry(who, state_name)
     indices, weights, bone_names = skin_weights(mesh, model)
     vertices = np.array(mesh.vertices, dtype="<f4")
+    if len(vertices) > 65535:
+        raise RuntimeError(
+            f"{who}/{state_name}: {len(vertices)} vertici non rappresentabili "
+            "dagli indici P3D a 16 bit"
+        )
     normals = np.array(geo["normals"], dtype="<f4")
     uv = np.array(geo["uv"], dtype="<f4")
     source_w, source_h = geo["source_size"]
@@ -910,16 +975,19 @@ def build_asset(who: str, state_name: str, spacing: float) -> dict:
     if kind == "side":
         # Un profilo disegnato descrive entrambi i fianchi: il lato lontano
         # è la stessa pelle vista in verso opposto, non una toppa di pelo.
-        front_name = back_name = source
+        # Anche qui il nome ``_back`` viene rigenerato e referenziato, così
+        # non può sopravvivere una pelle posteriore di una build precedente.
+        front_name, back_name = source, f"{source}_back"
         front_image = back_image = original
     else:
         front_name, back_name = source, f"{source}_back"
         front_image, back_image = original, derived
-    if front_name == back_name:
-        pad_texture(front_image).save(OUT / f"{front_name}.png")
-    else:
-        pad_texture(front_image).save(OUT / f"{front_name}.png")
-        pad_texture(back_image).save(OUT / f"{back_name}.png")
+    # Fronte e retro vengono sempre riscritti: una build precedente può
+    # aver lasciato una pelle posteriore obsoleta con alpha eroso.  Anche
+    # nelle viste di profilo, dove il P3D usa la stessa texture su entrambi
+    # i lati, teniamo aggiornata la copia ``_back`` pubblicata.
+    pad_texture(front_image).save(OUT / f"{front_name}.png")
+    pad_texture(back_image).save(OUT / f"{back_name}.png")
     # Le UV sono già ortografiche e solidali alla tavola: il renderer web e
     # quello desktop devono usare esattamente la stessa coordinata.
     ortho_uv = uv.copy()
@@ -1018,6 +1086,13 @@ def main() -> int:
         return 0
     print("Costruzione modelli 3D continui…")
     OUT.mkdir(parents=True, exist_ok=True)
+    # Niente residui di build precedenti: la pubblicazione copia tutti i
+    # PNG e il bundle tutti i P3D di questa cartella, quindi una pelle
+    # ``_back`` orfana con buchi o una posa non più disponibile finirebbe
+    # comunque sul sito.
+    for pattern in ("*.png", "*.p3d"):
+        for stale in OUT.glob(pattern):
+            stale.unlink()
     for who in ("nina", "buddy", "penny"):
         pad_texture(aligned_blink(who)).save(OUT / f"{who}_blink_aligned.png")
         for state_name in STATES:

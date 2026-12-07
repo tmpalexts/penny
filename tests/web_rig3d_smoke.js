@@ -149,14 +149,26 @@ for (const who of ["nina", "buddy", "penny"]) {
   }
   // Tutti gli stati usano la stessa mesh chiusa con la pelle originale.
   const expectedTextures = {
-    nina: { base: "nina_idle", dangle: "nina_dangle", angry: "nina_rear" },
-    buddy: { base: "buddy_idle", dangle: "buddy_dangle", angry: "buddy_sad" },
-    penny: { base: "penny_idle", dangle: "penny_dangle", angry: "penny_sad" }
+    nina: {
+      base: "nina_idle", dangle: "nina_dangle", angry: "nina_angry",
+      laugh: "nina_laugh", dance: "nina_dance", belly: "nina_belly"
+    },
+    buddy: {
+      base: "buddy_idle", dangle: "buddy_dangle", angry: "buddy_angry",
+      laugh: "buddy_laugh", dance: "buddy_dance", belly: "buddy_belly"
+    },
+    penny: {
+      base: "penny_idle", dangle: "penny_dangle", angry: "penny_angry",
+      laugh: "penny_laugh", dance: "penny_dance", belly: "penny_belly"
+    }
   };
   const skinStates = [
     ["dangle", { time: 1050, yaw: -0.25, lifting: true, lift_pose: "dangle",
        lift_progress: 1 }],
     ["angry", { time: 1200, yaw: -0.25, action: "think", angry: true }],
+    ["laugh", { time: 900, yaw: -0.25, action: "laugh" }],
+    ["dance", { time: 900, yaw: -0.25, action: "dance" }],
+    ["belly", { time: 900, yaw: -0.25, action: "belly" }],
     ["base", { time: 0, yaw: -0.25, action: "idle" }]
   ];
   for (const [stateName, skinState] of skinStates) {

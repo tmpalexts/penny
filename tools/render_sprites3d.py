@@ -131,6 +131,20 @@ def normal_states(who: str) -> dict[str, dict]:
                 "speed": 92,
                 "time": ms,
             }
+    else:
+        for i, ms in enumerate((100, 310, 520), start=1):
+            states[f"walk{i}"] = {
+                "action": "walk",
+                "moving": True,
+                "speed": 82,
+                "time": ms,
+            }
+        states["rear"] = {"action": "rear", "time": 700}
+    states["play"] = {"action": "play", "time": 600}
+    states["laugh"] = {"action": "laugh", "time": 900}
+    states["dance"] = {"action": "dance", "time": 900}
+    states["angry"] = {"action": "think", "angry": True, "time": 1100}
+    states["belly"] = {"action": "belly", "time": 900}
     return states
 
 

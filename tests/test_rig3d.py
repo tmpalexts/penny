@@ -195,6 +195,8 @@ class Rig3DModelTests(unittest.TestCase):
                 state_asset_for(who, {"action": "rear", "turning": False}),
                 "rear",
             )
+            for action in ("laugh", "dance", "belly"):
+                self.assertEqual(state_asset_for(who, {"action": action}), action)
 
     def test_ogni_mesh_pubblicata_e_un_volume_chiuso_non_una_tavola(self):
         folder = (
@@ -206,13 +208,16 @@ class Rig3DModelTests(unittest.TestCase):
             / "models3d"
         )
         files = sorted(folder.glob("*.p3d"))
-        self.assertGreaterEqual(len(files), 30)
+        self.assertGreaterEqual(len(files), 46)
         for path in files:
             raw = path.read_bytes()
             self.assertEqual(raw[:4], b"P3D1", path.name)
             header_len = struct.unpack_from("<I", raw, 4)[0]
             header = json.loads(raw[8 : 8 + header_len].decode("utf-8"))
             count = int(header["vertices"])
+            # Gli indici P3D sono a 16 bit: una mesh più densa verrebbe
+            # scritta con indici avvolti e quindi corrotta.
+            self.assertLessEqual(count, 65535, path.name)
             values = struct.unpack_from("<%df" % (count * 3), raw, 8 + header_len)
             xyz = [values[i : i + 3] for i in range(0, len(values), 3)]
             extents = [max(p[axis] for p in xyz) - min(p[axis] for p in xyz) for axis in range(3)]

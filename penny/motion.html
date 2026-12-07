@@ -358,19 +358,23 @@ const RIG_TEXTURE_BASES = window.PENNY_RIG3D_TEXTURE_BASES || [
 const SPRITE_DATA = Object.fromEntries(
   ["nina_idle", "nina_walk1", "nina_walk2", "nina_walk3", "nina_happy",
    "nina_blink", "nina_rear", "nina_groom", "nina_sleep", "nina_thinking",
-   "nina_sad", "nina_grab", "nina_lift", "nina_lift_left", "nina_lift_right",
+   "nina_sad", "nina_angry", "nina_laugh", "nina_dance", "nina_belly",
+   "nina_grab", "nina_lift", "nina_lift_left", "nina_lift_right",
    "nina_rise", "nina_rise_left", "nina_rise_right", "nina_dangle",
    "nina_dangle_left", "nina_dangle_right", "nina_held", "nina_held_left",
    "nina_held_right", "nina_fall", "nina_fall_left", "nina_fall_right",
    "buddy_idle", "buddy_walk1", "buddy_walk2", "buddy_walk3", "buddy_happy",
    "buddy_blink", "buddy_rear", "buddy_play", "buddy_sleep", "buddy_thinking",
-   "buddy_sad", "buddy_grab", "buddy_lift", "buddy_lift_left",
+   "buddy_sad", "buddy_angry", "buddy_laugh", "buddy_dance", "buddy_belly",
+   "buddy_grab", "buddy_lift", "buddy_lift_left",
    "buddy_lift_right", "buddy_rise", "buddy_rise_left", "buddy_rise_right",
    "buddy_dangle", "buddy_dangle_left", "buddy_dangle_right", "buddy_held",
    "buddy_held_left", "buddy_held_right", "buddy_fall", "buddy_fall_left",
    "buddy_fall_right",
    "penny_idle", "penny_happy", "penny_blink", "penny_doodle", "penny_sleep",
-   "penny_thinking", "penny_sad", "penny_grab", "penny_lift",
+   "penny_thinking", "penny_sad", "penny_angry", "penny_laugh", "penny_dance",
+   "penny_belly", "penny_walk1", "penny_walk2", "penny_walk3", "penny_rear",
+   "penny_grab", "penny_lift",
    "penny_lift_left", "penny_lift_right", "penny_rise", "penny_rise_left",
    "penny_rise_right", "penny_dangle", "penny_dangle_left",
    "penny_dangle_right", "penny_held", "penny_held_left",
@@ -398,7 +402,8 @@ const CHARS = {
            walk: ["nina_walk1","nina_walk2","nina_walk3","nina_walk2"],
            happy: "nina_happy", blink: "nina_blink", rear: "nina_rear",
            groom: "nina_groom", sleep: "nina_sleep", think: "nina_thinking",
-           angry: "nina_sad",
+           angry: "nina_angry", dance: "nina_dance", laugh: "nina_laugh",
+           belly: "nina_belly",
            lines: { pet: ["prrr… 😽 Ecco, proprio lì.", "Mmmh, che coccole perfette…",
                           "Ronf… mi sciogli come il burro."],
                     zoom: ["Zoom! 🐈‍⬛", "Ti prendo! Corroooo!", "Uh, che energia oggi!"],
@@ -414,6 +419,8 @@ const CHARS = {
            walk: ["buddy_walk1","buddy_walk2","buddy_walk3","buddy_walk2"],
            happy: "buddy_happy", blink: "buddy_blink", rear: "buddy_rear",
            groom: "buddy_play", sleep: "buddy_sleep", think: "buddy_thinking",
+           angry: "buddy_angry", dance: "buddy_dance", laugh: "buddy_laugh",
+           belly: "buddy_belly",
            lines: { pet: ["*scodinzola* 🐶 Mi fai sciogliere!", "Bau! Coccole, le migliori!",
                           "Ancora! Ancora! 🐾"],
                     zoom: ["Bau bau! Corriamo! 🐕", "Che corsa, che corsa!"],
@@ -424,10 +431,11 @@ const CHARS = {
                     ball: ["LA PALLA! 🎾", "Rilancio! Baaau!"],
                     sound: ["Un bau gentile 🐶", "Wuff! 🎵", "La coda a tempo… 🎵"] } },
   penny: { name: "Penny", kind: "pen", idle: "penny_idle",
-           walk: ["penny_idle","penny_happy","penny_idle"],
-           happy: "penny_happy", blink: "penny_blink", rear: "penny_thinking",
+           walk: ["penny_walk1","penny_walk2","penny_walk3","penny_walk2"],
+           happy: "penny_happy", blink: "penny_blink", rear: "penny_rear",
            groom: "penny_doodle", sleep: "penny_sleep", think: "penny_thinking",
-           angry: "penny_sad",
+           angry: "penny_angry", dance: "penny_dance", laugh: "penny_laugh",
+           belly: "penny_belly",
            lines: { pet: ["✨ Mi fai brillare ancora di più!", "Che bella giornata per scrivere storie.",
                           "Un sorriso in più, e vado!"],
                     zoom: ["Vado a tutta pennella! ✍️", "Seguimi, segniamo la strada!"],
@@ -1015,7 +1023,9 @@ function tick(t) {
   } else if (!moving) {
     if (action === "jump") setSprite(C().rear);
     else if (action === "groom") setSprite(C().groom);
-    else if (action === "dance") setSprite(C().happy);
+    else if (action === "dance") setSprite(C().dance);
+    else if (action === "laugh") setSprite(C().laugh);
+    else if (action === "belly") setSprite(C().belly);
     else if (action === "sleep" || sleepMode) setSprite(C().sleep);
     else if (action === "think") setSprite(C().think);
     else {
