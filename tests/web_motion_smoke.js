@@ -148,6 +148,20 @@ sandbox.dispatchEvent = function (event) {
   return true;
 };
 vm.createContext(sandbox);
+// I bundle dei personaggi sono caricati uno alla volta: nel test basta
+// eseguirli nel contesto finto e poi notificare il caricamento.
+document.head = new El("head", "head");
+document.head.appendChild = function (script) {
+  const src = String(script.src || "");
+  if (src && !/^https?:/.test(src)) {
+    const file = path.join(root, "docs", src.replace(/^\.\//, ""));
+    if (fs.existsSync(file)) {
+      new vm.Script(fs.readFileSync(file, "utf8"),
+        { filename: path.basename(file) }).runInContext(sandbox);
+    }
+  }
+  if (typeof script.onload === "function") script.onload();
+};
 for (const match of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
   new vm.Script(match[1], { filename: "penny-demo-inline.js" }).runInContext(sandbox);
 }

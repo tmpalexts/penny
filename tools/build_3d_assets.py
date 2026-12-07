@@ -52,26 +52,26 @@ TEXTURE_PAD = 8
 # pose, così il personaggio non si rimpicciolisce quando si mette a quattro
 # zampe o si sdraia.
 STATE_REFS = {
-    "base": {"time": 1000, "yaw": -0.25, "action": "idle"},
-    "happy": {"time": 1200, "yaw": -0.25, "action": "idle", "happy": True, "reacting": True},
-    "sad": {"time": 1200, "yaw": -0.25, "action": "sad", "sad": True},
-    "thinking": {"time": 1000, "yaw": -0.25, "action": "think"},
-    "sleep": {"time": 1000, "yaw": -0.25, "action": "sleep", "sleeping": True},
-    "walk1": {"time": 100, "yaw": -0.25, "action": "walk", "moving": True, "speed": 92},
-    "walk2": {"time": 310, "yaw": -0.25, "action": "walk", "moving": True, "speed": 92},
-    "walk3": {"time": 520, "yaw": -0.25, "action": "walk", "moving": True, "speed": 92},
-    "groom": {"time": 1450, "yaw": -0.25, "action": "groom"},
-    "rear": {"time": 700, "yaw": -0.25, "action": "rear"},
-    "play": {"time": 600, "yaw": -0.25, "action": "play"},
-    "doodle": {"time": 900, "yaw": -0.25, "action": "play"},
+    "base": {"time": 1000, "yaw": 0.0, "action": "idle"},
+    "happy": {"time": 1200, "yaw": 0.0, "action": "idle", "happy": True, "reacting": True},
+    "sad": {"time": 1200, "yaw": 0.0, "action": "sad", "sad": True},
+    "thinking": {"time": 1000, "yaw": 0.0, "action": "think"},
+    "sleep": {"time": 1000, "yaw": 0.0, "action": "sleep", "sleeping": True},
+    "walk1": {"time": 100, "yaw": 0.0, "action": "walk", "moving": True, "speed": 92},
+    "walk2": {"time": 310, "yaw": 0.0, "action": "walk", "moving": True, "speed": 92},
+    "walk3": {"time": 520, "yaw": 0.0, "action": "walk", "moving": True, "speed": 92},
+    "groom": {"time": 1450, "yaw": 0.0, "action": "groom"},
+    "rear": {"time": 700, "yaw": 0.0, "action": "rear"},
+    "play": {"time": 600, "yaw": 0.0, "action": "play"},
+    "doodle": {"time": 900, "yaw": 0.0, "action": "play"},
     "dangle": {
         "time": 1050,
-        "yaw": -0.25,
+        "yaw": 0.0,
         "lifting": True,
         "lift_pose": "dangle",
         "lift_progress": 1,
     },
-    "angry": {"time": 1200, "yaw": -0.25, "action": "think", "angry": True},
+    "angry": {"time": 1200, "yaw": 0.0, "action": "think", "angry": True},
 }
 STATE_SUFFIX = {
     "base": "idle",
@@ -103,6 +103,10 @@ STATES["dangle"]["original"] = {
     "penny": "penny_idle",
 }
 DETAIL_STATES = {"base", "dangle", "angry", "happy", "sad", "thinking", "sleep"}
+# Sul pinguino, più sottile, un passo più fitto conserva meglio contorni di
+# braccia, occhi e cappuccio. Le pose più ampie (sonno, penzolamento,
+# base, tristezza) restano più pulite con il passo generale.
+PENNY_FINE_STATES = {"happy", "thinking", "doodle", "angry"}
 _SHARED_SCALE: dict[str, float] = {}
 
 CHAINS = {
@@ -210,7 +214,7 @@ def shared_world_scale(who: str) -> float:
     return cached
 
 
-def component_clean(mask: np.ndarray, minimum: int = 14) -> np.ndarray:
+def component_clean(mask: np.ndarray, minimum: int = 6) -> np.ndarray:
     labels, count = ndimage.label(mask)
     if count <= 1:
         return mask
@@ -298,96 +302,284 @@ def smoothstep(edge0, edge1, value):
 
 
 def finish_mesh(mesh, target_faces=12500):
-    """Leviga e alleggerisce senza aprire la superficie del peluche.
+    """Leviga e alleggerisce il solido senza aprire la pelle.
 
-    Le code e i ciuffi più sottili possono lasciare una microsuperficie
-    chiusa staccata dal corpo: quei frammenti non fanno parte del disegno e
-    vengono eliminati prima della riduzione finale.
+    La decimazione può lasciare pochi triangoli duplicati o non-manifold:
+    vengono rimossi prima di richiudere i microfori. Ogni passaggio è
+    accettato soltanto se il volume resta chiuso; le componenti disegnate
+    staccate (per esempio il braccio del doodle) non vengono eliminate.
     """
-    trimesh.smoothing.filter_taubin(mesh, lamb=0.46, nu=-0.50, iterations=3)
-    mesh.remove_unreferenced_vertices()
-    trimesh.repair.fix_normals(mesh)
 
     def drop_specks(source):
         parts = source.split(only_watertight=False)
         if len(parts) <= 1:
             return source
-        volumes = [abs(float(part.volume)) for part in parts]
-        main = max(volumes)
-        keep = [
-            part
-            for part, volume in zip(parts, volumes)
-            if len(part.faces) >= 128 or volume >= main * 0.005
-        ]
+        keep = [part for part in parts if len(part.faces) >= 8]
         if not keep:
             return source
         if len(keep) == 1:
             return keep[0]
         return trimesh.util.concatenate(keep)
 
-    mesh = drop_specks(mesh)
-    if len(mesh.faces) > target_faces:
-        # Riduzioni progressive: una coda sottile può rompersi se si passa
-        # direttamente da 76k a 12k triangoli, mentre resta integra con un
-        # passaggio intermedio.
-        candidate = mesh
-        for count in (35000, 25000, 18000, target_faces):
-            if len(candidate.faces) <= count:
+    def clean_surface(source):
+        source = drop_specks(source)
+        source.remove_unreferenced_vertices()
+        broken = trimesh.repair.broken_faces(source)
+        if len(broken):
+            source.update_faces(np.setdiff1d(np.arange(len(source.faces)), broken))
+            source.remove_unreferenced_vertices()
+        for _ in range(5):
+            trimesh.repair.fill_holes(source)
+            trimesh.repair.fix_normals(source)
+            source.remove_unreferenced_vertices()
+            if source.is_watertight:
+                break
+        return drop_specks(source)
+
+    def voxel_remesh(source):
+        # Su una mesh molto densa la voxelizzazione diretta può esaurire la
+        # memoria: prima si riduce il numero di triangoli, poi si richiude.
+        if len(source.faces) > 40000:
+            source = source.simplify_quadric_decimation(face_count=40000)
+            source = drop_specks(source)
+        extent = max(0.2, float(max(source.extents)))
+        pitch = max(0.012, min(0.035, extent / 160.0))
+        voxels = source.voxelized(pitch).fill()
+        closed = trimesh.voxel.ops.matrix_to_marching_cubes(voxels.matrix, pitch=pitch)
+        closed.apply_translation(voxels.transform[:3, 3])
+        trimesh.smoothing.filter_taubin(closed, lamb=0.46, nu=-0.50, iterations=3)
+        return clean_surface(closed)
+
+    trimesh.smoothing.filter_taubin(mesh, lamb=0.46, nu=-0.50, iterations=3)
+    candidate = clean_surface(mesh)
+    if not candidate.is_watertight:
+        candidate = voxel_remesh(candidate)
+    counts = list(range(60000, target_faces, -2500)) + [target_faces]
+    for count in counts:
+        if count >= len(candidate.faces):
+            continue
+        reduced = candidate.simplify_quadric_decimation(face_count=count)
+        reduced = clean_surface(reduced)
+        if reduced.is_watertight:
+            candidate = reduced
+        if len(candidate.faces) <= target_faces:
+            break
+    if len(candidate.faces) > target_faces * 1.4:
+        remeshed = voxel_remesh(candidate)
+        for count in counts:
+            if count >= len(remeshed.faces):
                 continue
-            reduced = candidate.simplify_quadric_decimation(face_count=count)
-            reduced.remove_unreferenced_vertices()
-            trimesh.repair.fill_holes(reduced)
-            trimesh.repair.fix_normals(reduced)
+            reduced = remeshed.simplify_quadric_decimation(face_count=count)
+            reduced = clean_surface(reduced)
             if reduced.is_watertight:
-                candidate = drop_specks(reduced)
-        mesh = candidate
-    trimesh.repair.fix_normals(mesh)
-    return mesh
+                remeshed = reduced
+            if len(remeshed.faces) <= target_faces:
+                break
+        if remeshed.is_watertight:
+            candidate = remeshed
+    trimesh.repair.fix_normals(candidate)
+    return candidate
+
+
+# Le tavole originali non sono tutte disegnate dalla stessa parte.  Una
+# camminata è un profilo, una dormita è sdraiata, il retro è visto da dietro:
+# trattarle tutte come un quadro verticale davanti alla camera produceva il
+# classico "peluche di cartone".  Qui la silhouette viene invece proiettata
+# sul piano della vista originale e lo spessore arriva dall'anatomia dello
+# scheletro, già atteggiato nella posa della tavola.
+PROJECTION_BY_STATE = {
+    "base": "front",
+    "happy": "front",
+    "sad": "front",
+    "thinking": "front",
+    "dangle": "front",
+    "groom": "front",
+    "play": "front",
+    "doodle": "front",
+    "walk1": "side",
+    "walk2": "side",
+    "walk3": "side",
+    "sleep": "side",
+    "rear": "back",
+    "angry": "front",
+}
+
+
+def _turn_vector(vector: np.ndarray, yaw: float) -> np.ndarray:
+    """Ruota un asse attorno a Y come ``rotation_y`` del rig."""
+    c, s = math.cos(yaw), math.sin(yaw)
+    x, y, z = (float(v) for v in vector)
+    return np.array([c * x + s * z, y, -s * x + c * z])
+
+
+def projection_for(who: str, state_name: str) -> dict:
+    """Assi della vista originale, orientati verso la camera canonica.
+
+    Le tavole non sono tutte disegnate dallo stesso lato.  La geometria e lo
+    scheletro vengono ruotati insieme di ``asset_yaw`` in modo che la vista
+    scelta dall'illustratore guardi +X, cioè la camera del renderer desktop e
+    web a yaw zero.  A runtime il pet può così voltarsi davvero senza che una
+    camminata di profilo diventi una lamina o una posa rear mostri il muso.
+    """
+    kind = PROJECTION_BY_STATE.get(state_name, "front")
+    if state_name == "angry" and who == "nina":
+        kind = "back"
+    if kind == "side":
+        # Nei disegni di profilo il muso può puntare a destra o a sinistra.
+        # L'asse U della tavola resta però sempre il «destro» dell'immagine:
+        # ruotarlo insieme alla testa specchiava camminate e sonno nel
+        # renderer, che mostra +Z a destra.  Lo scheletro viene invece
+        # orientato in modo che il muso coincida con il disegno.
+        head_left = who == "nina" and state_name == "sleep"
+        return {
+            "kind": kind,
+            "asset_yaw": math.pi / 2 if head_left else -math.pi / 2,
+            "u": np.array([0.0, 0.0, 1.0]),
+            "v": np.array([0.0, 1.0, 0.0]),
+            "normal": np.array([1.0, 0.0, 0.0]),
+        }
+    if kind == "back":
+        u_axis = np.array([0.0, 0.0, -1.0])
+        normal = np.array([-1.0, 0.0, 0.0])
+        asset_yaw = math.pi
+    else:
+        u_axis = np.array([0.0, 0.0, 1.0])
+        normal = np.array([1.0, 0.0, 0.0])
+        asset_yaw = 0.0
+    return {
+        "kind": kind,
+        "asset_yaw": asset_yaw,
+        "u": _turn_vector(u_axis, asset_yaw),
+        "v": np.array([0.0, 1.0, 0.0]),
+        "normal": _turn_vector(normal, asset_yaw),
+    }
+
+
+def reference_for_geometry(who: str, state_name: str) -> Model3D:
+    """Scheletro canonico nella posa e nell'orientamento della tavola."""
+    ref = dict(STATES[state_name]["ref"])
+    ref["yaw"] = projection_for(who, state_name)["asset_yaw"]
+    model = Model3D.load(who)
+    model.apply(ref)
+    if state_name == "sleep" and who == "penny":
+        # La tavola di Penny addormentata è orizzontale: anche lo scheletro
+        # deve esserlo, altrimenti la silhouette e l'anatomia si separano.
+        model.root.r = (0.0, 0.0, -math.pi / 2)
+    return model
+
+
+def _mat4_np(values) -> np.ndarray:
+    return np.asarray(values, dtype=np.float64).reshape((4, 4)).T
+
+
+def _smooth_min(a, b, radius=0.07):
+    h = np.clip(0.5 + 0.5 * (b - a) / max(radius, 1e-6), 0.0, 1.0)
+    return b * (1.0 - h) + a * h - radius * h * (1.0 - h)
+
+
+def _primitive_field(points: np.ndarray, model: Model3D) -> np.ndarray:
+    """Unione morbida dei solidi anatomici dello scheletro."""
+    worlds = model.world_matrices()
+    field = np.full(points.shape[:-1], 10.0, dtype=np.float32)
+    for bone in model.bones.values():
+        if not bone.shape:
+            continue
+        matrix = _mat4_np(model.mesh_matrix(bone, worlds[bone.name]))
+        try:
+            inverse = np.linalg.inv(matrix)
+        except np.linalg.LinAlgError:
+            continue
+        local = points @ inverse[:3, :3].T + inverse[:3, 3]
+        scale = max(1e-5, float(min(bone.ms)))
+        x, y, z = local[..., 0], local[..., 1], local[..., 2]
+        if bone.shape == "sphere":
+            value = (np.sqrt(x * x + y * y + z * z) - 1.0) * scale
+        elif bone.shape == "cylinder":
+            radial = np.hypot(x, z) - 1.0
+            axial = np.abs(y) - 0.5
+            value = (
+                np.minimum(np.maximum(radial, axial), 0.0)
+                + np.hypot(np.maximum(radial, 0.0), np.maximum(axial, 0.0))
+            ) * scale
+        else:  # cono: base in basso, punta in alto, come unit_points()
+            radial = np.hypot(x, z) - np.clip(0.5 - y, 0.0, 1.0)
+            axial = np.abs(y) - 0.5
+            value = (
+                np.minimum(np.maximum(radial, axial), 0.0)
+                + np.hypot(np.maximum(radial, 0.0), np.maximum(axial, 0.0))
+            ) * scale
+        field = _smooth_min(field, value.astype(np.float32), 0.055)
+    return field
 
 
 def make_geometry(who: str, state_name: str, source: str, spacing: float):
-    """Volume chiuso ricavato dalla silhouette e dalla pelle originali.
+    """Vero volume chiuso, registrato sulla tavola originale della posa.
 
-    Il campo 3D unisce la distanza 2D dalla silhouette a uno spessore
-    proporzionale alla distanza dal bordo. Il marching cubes produce una
-    sola superficie continua; le UV riportano poi sul fronte esattamente i
-    pixel della tavola originale. Non ci sono ossa-cartone o patch 2D.
+    La silhouette resta quella disegnata, ma il piano di proiezione segue la
+    vista del disegno (fronte, profilo o retro).  Lo spessore non è una
+    estrusione costante: viene integrato dai solidi anatomici dello scheletro
+    e si chiude a cupola sul contorno.  Così orecchie, zampe e coda restano
+    dettagli del disegno, mentre il corpo ruota con un volume credibile.
     """
     image = original_texture(state_original(who, state_name))
     rgba = np.array(image)
     h, w = rgba.shape[:2]
-    # Soglia morbida: conserva il bordo disegnato, i peli sottili e le
-    # parti chiare collegate al corpo (per esempio i piedi di Penny). Le
-    # eventuali isole di rumore vengono eliminate da component_clean.
     mask = component_clean(rgba[:, :, 3] >= 16)
-    # Il volume supera di pochi pixel il contorno: l'alpha della pelle
-    # originale, non lo spigolo della mesh, determina il bordo finale.
-    volume_mask = ndimage.binary_dilation(mask, iterations=3)
-    ref_state = STATES[state_name]["ref"]
-    model = reference_model(who, ref_state)
+    # La silhouette di costruzione segue il disegno senza chiudere gli
+    # spazi fra braccia e corpo: sul pinguino, più sottile, una dilatazione
+    # ampia riempiva quei vuoti e il volume perdeva il contorno originale.
+    if who == "penny":
+        dilation = 2 if state_name in {"dangle", "doodle"} else (1 if state_name == "sleep" else 0)
+    else:
+        dilation = 3
+    volume_mask = ndimage.binary_dilation(mask, iterations=dilation)
+    labels, count = ndimage.label(mask)
+    if count > 1:
+        sizes = np.bincount(labels.ravel())
+        for label in range(1, count + 1):
+            if sizes[label] >= 600:
+                continue
+            component = labels == label
+            if ndimage.distance_transform_edt(component).max() <= 4.0:
+                volume_mask |= ndimage.binary_dilation(component, iterations=4)
+
+    spec = projection_for(who, state_name)
+    model = reference_for_geometry(who, state_name)
     lo, hi = reference_bounds(model)
-    base_lo, _base_hi = reference_bounds(reference_model(who, STATES["base"]["ref"]))
+    u_axis, v_axis, normal = spec["u"], spec["v"], spec["normal"]
+    corners = np.array(
+        [[x, y, z] for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for z in (lo[2], hi[2])],
+        dtype=float,
+    )
+    u_corners = corners @ u_axis
+    v_corners = corners @ v_axis
+    n_corners = corners @ normal
+    u_lo, u_hi = float(u_corners.min()), float(u_corners.max())
+    v_lo = float(v_corners.min())
+    n_lo, n_hi = float(n_corners.min()), float(n_corners.max())
+    u_center = (u_lo + u_hi) * 0.5
+    n_center = (n_lo + n_hi) * 0.5
+
     ys, xs = np.where(rgba[:, :, 3] >= 16)
     src_min_y, src_max_y = float(ys.min()), float(ys.max())
     src_min_x, src_max_x = float(xs.min()), float(xs.max())
-    # Scala unica per tutte le pose: il fondo della tavola resta appoggiato
-    # allo stesso piano, mentre silhouette più larghe o più basse conservano
-    # le proporzioni del disegno originale.
-    scale = shared_world_scale(who)
-    world_bottom = float(base_lo[1])
     src_cx = (src_min_x + src_max_x) * 0.5
-    ref_cz = float(hi[2] + lo[2]) * 0.5
+    # Una sola scala mondo→pixel per tutte le pose: la tavola della
+    # camminata non deve rimpicciolire il pet rispetto al riposo.  La
+    # silhouette resta quella originale; l'anatomia guida lo spessore, non
+    # la taglia complessiva del disegno.
+    scale = shared_world_scale(who)
+    v_bottom = v_lo
 
     pad = 5
     padded = np.pad(volume_mask, pad)
-    inside = ndimage.distance_transform_edt(padded).astype(np.float32)
+    inside = ndimage.gaussian_filter(
+        ndimage.distance_transform_edt(padded).astype(np.float32), 0.65
+    )
     outside = ndimage.distance_transform_edt(~padded).astype(np.float32)
-    inside = ndimage.gaussian_filter(inside, 0.65)
-
-    # Campionamento regolare, orientato come il rendering: Y e Z crescenti.
-    pixel_step = max(1.35, min(2.25, float(spacing) * 0.5))
+    pixel_step = max(2.2, min(5.0, float(spacing)))
     rows = np.arange(-pad, h + pad, pixel_step, dtype=np.float32)[::-1]
-    cols = np.arange(-pad, w + pad, pixel_step, dtype=np.float32)[::-1]
+    cols = np.arange(-pad, w + pad, pixel_step, dtype=np.float32)
     rr, cc = np.meshgrid(rows + pad, cols + pad, indexing="ij")
     sample_in = ndimage.map_coordinates(inside, [rr, cc], order=1, mode="constant", cval=0)
     sample_out = ndimage.map_coordinates(outside, [rr, cc], order=1, mode="constant", cval=0)
@@ -396,78 +588,88 @@ def make_geometry(who: str, state_name: str, source: str, spacing: float):
     )
     sample_in *= smoothstep(0.05, 0.45, alpha)
     sample_out = np.maximum(sample_out, 1.0 - alpha)
-    depth = sample_in * scale * 1.02
-    # Il bordo conserva un minimo spessore numerico, senza creare lamine
-    # piatte o superfici interne scollegate.
-    depth = np.maximum(depth, 0.006)
+    silhouette = (sample_out - sample_in) * scale
 
-    world_y = world_bottom + (src_max_y - rows) * scale
-    world_z = ref_cz - (cols - src_cx) * scale
-    dy = float(abs(world_y[1] - world_y[0]))
-    dz = float(abs(world_z[1] - world_z[0]))
-    dx = max(0.018, pixel_step * scale * 0.8)
-    max_depth = float(depth.max()) + dx * 2.0
-    offsets = np.arange(-max_depth, max_depth + dx, dx, dtype=np.float32)
-    # La superficie frontale resta sul piano della tavola originale: è
-    # questo a conservare esattamente disegno, proporzioni e alpha del pet.
-    # Il volume cresce soltanto verso il retro; ruotando il modello si vede
-    # comunque un vero solido, non una lamina né un insieme di sprite.
-    front_offset = 0.0
-    back_offset = front_offset - depth
-    field = np.maximum(
-        (sample_out - sample_in)[None, :, :] * scale,
-        np.maximum(
-            offsets[:, None, None] - front_offset,
-            back_offset[None, :, :] - offsets[:, None, None],
-        ),
+    # Coordinata verticale e orizzontale mondo dei campioni.
+    world_v = v_bottom + (src_max_y - rows) * scale
+    world_u = u_center + (cols - src_cx) * scale
+    dv = float(abs(world_v[1] - world_v[0]))
+    du = float(abs(world_u[1] - world_u[0]))
+    dd = max(0.012, min(0.026, scale * 0.65))
+    n_extent = max(0.35, n_hi - n_lo)
+    offsets = np.arange(-n_extent * 0.65, n_extent * 0.65 + dd, dd, dtype=np.float32)
+    depth_coords = n_center + offsets
+    U, V = np.meshgrid(world_u, world_v, indexing="xy")
+    D, VV, UU = np.meshgrid(depth_coords, world_v, world_u, indexing="ij")
+    points = UU[..., None] * u_axis + VV[..., None] * v_axis + D[..., None] * normal
+    anatomical = _primitive_field(points.reshape(-1, 3), model).reshape(D.shape)
+    # Sezione anatomica: si integra il volume lungo il raggio della vista.
+    # Il baricentro evita che ogni colonna resti centrata sullo stesso piano.
+    occupancy = np.clip(0.5 - anatomical / max(0.018, dd * 1.4), 0.0, 1.0)
+    mass = occupancy.sum(axis=0) * dd
+    weight = occupancy.sum(axis=0)
+    center = np.full(U.shape, n_center, dtype=np.float32)
+    np.divide(
+        (occupancy * D).sum(axis=0),
+        np.maximum(weight, 1e-6),
+        out=center,
+        where=weight > 1e-5,
     )
-    field = ndimage.gaussian_filter(field.astype(np.float32), 0.55)
-    vertices, faces, _normals, _ = measure.marching_cubes(field, level=0.0, spacing=(dx, dy, dz))
-    offset = vertices[:, 0] + offsets[0]
-    plane_y = vertices[:, 1] + world_y[0]
-    plane_z = vertices[:, 2] + world_z[0]
-    # Estrusione lungo i raggi della camera: fronte e retro restano
-    # registrati sugli stessi pixel della tavola, ma sono due superfici
-    # distinte con vero volume fra loro. Il piano della tavola è
-    # fronto-parallelo, quindi non ci sono deformazioni prospettiche o
-    # keystone sul disegno.
-    eye = np.array([6.4, 2.50, 0.0], dtype=float)
-    target = np.array([0.12, 1.25, 0.0], dtype=float)
-    forward = target - eye
-    forward /= np.linalg.norm(forward)
-    right = np.cross(forward, np.array([0.0, 1.0, 0.0]))
-    right /= np.linalg.norm(right)
-    up_cam = np.cross(right, forward)
-    plane = target + np.outer(plane_y - target[1], up_cam) + np.outer(plane_z - ref_cz, right)
-    rays = plane - eye
-    distances = np.linalg.norm(rays, axis=1)
-    rays /= np.maximum(1e-8, distances[:, None])
-    world_vertices = eye + rays * (distances - offset)[:, None]
+    # Raggio locale della silhouette: sul bordo la cupola si chiude, al
+    # centro raggiunge lo spessore anatomico. Le appendici non presenti
+    # nello scheletro ricevono comunque un volume morbido, mai una lamina.
+    ri = np.clip(np.rint(rr).astype(np.int64), 0, inside.shape[0] - 1)
+    ci = np.clip(np.rint(cc).astype(np.int64), 0, inside.shape[1] - 1)
+    ridge = (inside >= ndimage.maximum_filter(inside, size=9) - 1e-4) & (inside > 0.8)
+    if np.any(ridge):
+        _, nearest = ndimage.distance_transform_edt(~ridge, return_indices=True)
+        radius_map = np.maximum(inside[nearest[0], nearest[1]], 1.0)
+        radius = radius_map[ri, ci]
+        section = np.clip(sample_in / np.maximum(radius, 1e-4), 0.0, 1.0)
+        dome = np.sqrt(np.maximum(0.0, 2.0 * section - section * section))
+        fallback_half = np.maximum(0.012, radius * scale * 0.55) * dome
+    else:
+        dome = np.clip(sample_in * scale / 0.12, 0.0, 1.0)
+        fallback_half = np.maximum(0.012, sample_in * scale * 0.55) * dome
+    anatomical_half = np.clip(mass * 0.5, 0.0, 0.85)
+    half = np.where(
+        mass > 0.035,
+        np.maximum(anatomical_half * dome, 0.012),
+        np.maximum(fallback_half, 0.012),
+    )
+    half = ndimage.gaussian_filter(half.astype(np.float32), 0.55)
+    center = ndimage.gaussian_filter(center.astype(np.float32), 0.55)
+    q = (D - center[None, :, :]) / np.maximum(half[None, :, :], 1e-4)
+    section_field = (q * q - 1.0) * np.maximum(half[None, :, :], dd * 0.5)
+    field = np.maximum(silhouette[None, :, :], section_field)
+    field = ndimage.gaussian_filter(field.astype(np.float32), 0.48)
+    vertices, faces, _normals, _ = measure.marching_cubes(field, level=0.0, spacing=(dd, dv, du))
+    d_coord = float(offsets[0]) + vertices[:, 0]
+    v_coord = float(world_v[0]) + vertices[:, 1]
+    u_coord = float(world_u[0]) + vertices[:, 2]
+    world_vertices = (
+        u_coord[:, None] * u_axis + v_coord[:, None] * v_axis + d_coord[:, None] * normal
+    )
     mesh = trimesh.Trimesh(vertices=world_vertices, faces=faces, process=True)
     target_faces = 12500 if state_name in DETAIL_STATES else 8500
     mesh = finish_mesh(mesh, target_faces)
     vertices = np.asarray(mesh.vertices, dtype=float)
 
-    # UV in coordinate WebGL: v=1 è il bordo alto della tavola. Si
-    # riproietta ogni vertice sul piano originale, così anche dopo
-    # levigatura e decimazione la registrazione resta esatta.
-    view_rays = vertices - eye
-    t = np.dot(target - eye, forward) / np.maximum(1e-8, view_rays @ forward)
-    projected = eye + view_rays * t[:, None]
-    relative = projected - target
-    proj_y = target[1] + relative @ up_cam
-    proj_z = ref_cz + relative @ right
-    px = src_cx - (proj_z - ref_cz) / scale
-    py = src_max_y - (proj_y - world_bottom) / scale
+    # UV ortografiche: seguono la vista della tavola, non la camera.  La
+    # texture resta incollata al volume mentre il pet ruota.
+    uv_u = vertices @ u_axis
+    uv_v = vertices @ v_axis
+    px = src_cx + (uv_u - u_center) / scale
+    py = src_max_y - (uv_v - v_bottom) / scale
     uv = np.column_stack([px / max(1, w - 1), 1.0 - py / max(1, h - 1)])
 
     mesh.fix_normals()
     face_normals = np.asarray(mesh.face_normals)
     faces = np.asarray(mesh.faces, dtype=np.int64)
-    # La camera originale guarda da +X: le facce rivolte verso di essa
-    # ricevono la tavola frontale, le altre la pelle posteriore.
-    front_faces = faces[face_normals[:, 0] >= 0.0]
-    back_faces = faces[face_normals[:, 0] < 0.0]
+    facing = face_normals @ normal
+    near = facing >= 0.30
+    front_faces = faces[near]
+    back_faces = faces[~near]
     normals = np.array(mesh.vertex_normals, dtype=np.float64)
     return {
         "mesh": mesh,
@@ -483,8 +685,13 @@ def make_geometry(who: str, state_name: str, source: str, spacing: float):
         "src_bbox": (src_min_x, src_min_y, src_max_x, src_max_y),
         "ref_lo": lo,
         "ref_hi": hi,
-        "ref_cz": ref_cz,
-        "world_bottom": world_bottom,
+        "ref_cz": n_center,
+        "world_bottom": v_bottom,
+        "u_axis": u_axis,
+        "v_axis": v_axis,
+        "normal": normal,
+        "u_center": u_center,
+        "projection": spec["kind"],
         "mask": mask,
     }
 
@@ -590,9 +797,11 @@ def face_mask_from_model(model: Model3D, geo: dict, source_size: tuple[int, int]
     def project(name: str) -> tuple[float, float] | None:
         if name not in model.bones:
             return None
-        p = transform_point(worlds[name], (0, 0, 0))
-        x = src_cx - (p[2] - geo["ref_cz"]) / scale
-        y = src_max_y - (p[1] - world_bottom) / scale
+        p = np.array(transform_point(worlds[name], (0, 0, 0)), dtype=float)
+        u = float(p @ geo["u_axis"])
+        v = float(p @ geo["v_axis"])
+        x = src_cx + (u - geo["u_center"]) / scale
+        y = src_max_y - (v - world_bottom) / scale
         return x, y
 
     radii = {"eye_l": 0.17, "eye_r": 0.17, "nose": 0.18, "muzzle": 0.26, "mouth": 0.14}
@@ -615,7 +824,11 @@ def make_back_texture(
 ) -> Image.Image:
     image = original_texture(state_original(who, state_name))
     rgba = np.array(image)
-    model = reference_model(who, STATES[state_name]["ref"])
+    if geo.get("projection") == "side":
+        # Nel profilo la stessa tavola chiude entrambi i fianchi: la faccia
+        # non va cancellata, altrimenti il lato lontano diventa una macchia.
+        return image
+    model = reference_for_geometry(who, state_name)
     mask = face_mask_from_model(model, geo, source_size)
     bgr = cv2.cvtColor(rgba[:, :, :3], cv2.COLOR_RGB2BGR)
     repaired = cv2.inpaint(bgr, mask, 5, cv2.INPAINT_TELEA)
@@ -679,7 +892,7 @@ def build_asset(who: str, state_name: str, spacing: float) -> dict:
     source = spec["source"][who]
     geo = make_geometry(who, state_name, source, spacing)
     mesh = geo["mesh"]
-    model = reference_model(who, spec["ref"])
+    model = reference_for_geometry(who, state_name)
     indices, weights, bone_names = skin_weights(mesh, model)
     vertices = np.array(mesh.vertices, dtype="<f4")
     normals = np.array(geo["normals"], dtype="<f4")
@@ -689,20 +902,33 @@ def build_asset(who: str, state_name: str, spacing: float) -> dict:
     uv[:, 1] = (uv[:, 1] * (source_h - 1) + TEXTURE_PAD) / (source_h + TEXTURE_PAD * 2 - 1)
     front_faces = geo["front_faces"].astype("<u2")
     back_faces = geo["back_faces"].astype("<u2")
-    back_name = f"{source}_back"
-    back = make_back_texture(who, state_name, source, geo, geo["source_size"])
+
+    original = original_texture(state_original(who, state_name))
+    derived = make_back_texture(who, state_name, source, geo, geo["source_size"])
+    kind = geo["projection"]
     OUT.mkdir(parents=True, exist_ok=True)
-    pad_texture(back).save(OUT / f"{back_name}.png")
-    # La pelle frontale è la tavola originale intera, non un ritaglio per
-    # osso: la mesh continua vi proietta sopra gli stessi pixel.
-    front = original_texture(state_original(who, state_name))
-    pad_texture(front).save(OUT / f"{source}.png")
+    if kind == "side":
+        # Un profilo disegnato descrive entrambi i fianchi: il lato lontano
+        # è la stessa pelle vista in verso opposto, non una toppa di pelo.
+        front_name = back_name = source
+        front_image = back_image = original
+    else:
+        front_name, back_name = source, f"{source}_back"
+        front_image, back_image = original, derived
+    if front_name == back_name:
+        pad_texture(front_image).save(OUT / f"{front_name}.png")
+    else:
+        pad_texture(front_image).save(OUT / f"{front_name}.png")
+        pad_texture(back_image).save(OUT / f"{back_name}.png")
+    # Le UV sono già ortografiche e solidali alla tavola: il renderer web e
+    # quello desktop devono usare esattamente la stessa coordinata.
+    ortho_uv = uv.copy()
     header = {
         "version": 2,
         "who": who,
         "state": state_name,
         "source": source,
-        "front_texture": source,
+        "front_texture": front_name,
         "back_texture": back_name,
         "blink_texture": f"{who}_blink_aligned" if state_name == "base" else None,
         "reference": spec["ref"],
@@ -716,13 +942,24 @@ def build_asset(who: str, state_name: str, spacing: float) -> dict:
         "material": "original_texture",
         "vertex_colors": False,
         "source_image": True,
-        "geometry": "inflated_original_silhouette",
+        "geometry": "anatomical_volume_from_original_view",
+        "projection": kind,
         "watertight": bool(mesh.is_watertight),
+        "orthographic_uvs": True,
     }
     write_p3d(
         OUT / f"{who}_{state_name}.p3d",
         header,
-        [vertices, normals, uv, indices, weights, front_faces.ravel(), back_faces.ravel()],
+        [
+            vertices,
+            normals,
+            uv,
+            indices,
+            weights,
+            front_faces.ravel(),
+            back_faces.ravel(),
+            ortho_uv.astype("<f4"),
+        ],
     )
     print(
         f"  {who}/{state_name}: {len(vertices)} vertici, "
@@ -732,20 +969,30 @@ def build_asset(who: str, state_name: str, spacing: float) -> dict:
     return header
 
 
+def _bundle_text(entries: dict, label: str) -> str:
+    # Niente URI data: sono buffer binari, decodificati una sola volta.
+    payload = json.dumps(entries, separators=(",", ":"))
+    return (
+        f"/* Generato da tools/build_3d_assets.py ({label}) — non modificare. */\n"
+        "window.PENNY_RIG3D_ASSET_DATA = Object.assign("
+        "window.PENNY_RIG3D_ASSET_DATA || {}, " + payload + ");\n"
+    )
+
+
 def write_js_bundle() -> None:
     entries = {}
     for path in sorted(OUT.glob("*.p3d")):
-        key = path.stem
-        entries[key] = base64.b64encode(path.read_bytes()).decode("ascii")
-    # Niente URI data: sono buffer binari, decodificati una sola volta.
-    payload = json.dumps(entries, separators=(",", ":"))
-    JS_OUT.write_text(
-        "/* Generato da tools/build_3d_assets.py — non modificare. */\n"
-        "window.PENNY_RIG3D_ASSET_DATA = " + payload + ";\n",
-        encoding="utf-8",
-    )
+        entries[path.stem] = base64.b64encode(path.read_bytes()).decode("ascii")
+    JS_OUT.write_text(_bundle_text(entries, "completo"), encoding="utf-8")
     size = JS_OUT.stat().st_size / 1024 / 1024
     print(f"Bundle web: {JS_OUT.relative_to(ROOT)} ({size:.2f} MiB)")
+    # Su mobile il caricamento iniziale riguarda solo il personaggio attivo:
+    # i bundle separati vengono richiesti da motion.html quando servono.
+    for who in ("nina", "buddy", "penny"):
+        part = {key: value for key, value in entries.items() if key.startswith(who + "_")}
+        dest = JS_OUT.with_name(f"rig3d_assets_{who}.js")
+        dest.write_text(_bundle_text(part, who), encoding="utf-8")
+        print(f"  {dest.relative_to(ROOT)} ({dest.stat().st_size / 1024 / 1024:.2f} MiB)")
 
 
 def main() -> int:
@@ -775,7 +1022,10 @@ def main() -> int:
         pad_texture(aligned_blink(who)).save(OUT / f"{who}_blink_aligned.png")
         for state_name in STATES:
             if state_available(who, state_name):
-                build_asset(who, state_name, args.spacing)
+                spacing = args.spacing
+                if who == "penny" and state_name in PENNY_FINE_STATES:
+                    spacing = min(spacing, 2.2)
+                build_asset(who, state_name, spacing)
     write_js_bundle()
     return 0
 

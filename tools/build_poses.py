@@ -10,6 +10,7 @@ Uso: python3 tools/build_poses.py
 
 from __future__ import annotations
 
+import math
 import os
 import sys
 from pathlib import Path
@@ -36,7 +37,7 @@ POSES = {
         "lifting": True,
         "lift_pose": "grab",
         "lift_progress": 0.0,
-        "camera_yaw": 0.0,
+        "camera_yaw": math.pi / 2,
     },
     "lift": {
         "time": 220,
@@ -44,7 +45,7 @@ POSES = {
         "lifting": True,
         "lift_pose": "lift",
         "lift_progress": 0.18,
-        "camera_yaw": 0.0,
+        "camera_yaw": math.pi / 2,
     },
     "lift_left": {
         "time": 220,
@@ -53,7 +54,7 @@ POSES = {
         "lift_pose": "lift_left",
         "lift_progress": 0.20,
         "lean": -0.12,
-        "camera_yaw": 0.0,
+        "camera_yaw": math.pi / 2,
     },
     "lift_right": {
         "time": 220,
@@ -62,7 +63,7 @@ POSES = {
         "lift_pose": "lift_right",
         "lift_progress": 0.20,
         "lean": 0.12,
-        "camera_yaw": 0.0,
+        "camera_yaw": math.pi / 2,
     },
     "rise": {
         "time": 520,
@@ -70,7 +71,7 @@ POSES = {
         "lifting": True,
         "lift_pose": "rise",
         "lift_progress": 0.55,
-        "camera_yaw": 0.0,
+        "camera_yaw": math.pi / 2,
     },
     "rise_left": {
         "time": 520,
@@ -79,7 +80,7 @@ POSES = {
         "lift_pose": "rise_left",
         "lift_progress": 0.60,
         "lean": -0.18,
-        "camera_yaw": 0.0,
+        "camera_yaw": math.pi / 2,
     },
     "rise_right": {
         "time": 520,
@@ -88,7 +89,7 @@ POSES = {
         "lift_pose": "rise_right",
         "lift_progress": 0.60,
         "lean": 0.18,
-        "camera_yaw": 0.0,
+        "camera_yaw": math.pi / 2,
     },
     "dangle": {
         "time": 1050,
@@ -96,7 +97,7 @@ POSES = {
         "lifting": True,
         "lift_pose": "dangle",
         "lift_progress": 1.0,
-        "camera_yaw": 0.0,
+        "camera_yaw": math.pi / 2,
     },
     "dangle_left": {
         "time": 1300,
@@ -105,7 +106,7 @@ POSES = {
         "lift_pose": "dangle_left",
         "lift_progress": 1.0,
         "lean": -0.22,
-        "camera_yaw": 0.0,
+        "camera_yaw": math.pi / 2,
     },
     "dangle_right": {
         "time": 1300,
@@ -114,7 +115,7 @@ POSES = {
         "lift_pose": "dangle_right",
         "lift_progress": 1.0,
         "lean": 0.22,
-        "camera_yaw": 0.0,
+        "camera_yaw": math.pi / 2,
     },
     "held": {
         "time": 1900,
@@ -124,7 +125,7 @@ POSES = {
         "lift_progress": 1.0,
         "happy": True,
         "reacting": True,
-        "camera_yaw": 0.0,
+        "camera_yaw": math.pi / 2,
     },
     "held_left": {
         "time": 1900,
@@ -135,7 +136,7 @@ POSES = {
         "lean": -0.20,
         "happy": True,
         "reacting": True,
-        "camera_yaw": 0.0,
+        "camera_yaw": math.pi / 2,
     },
     "held_right": {
         "time": 1900,
@@ -146,7 +147,7 @@ POSES = {
         "lean": 0.20,
         "happy": True,
         "reacting": True,
-        "camera_yaw": 0.0,
+        "camera_yaw": math.pi / 2,
     },
     "fall": {
         "time": 850,
@@ -155,7 +156,7 @@ POSES = {
         "lift_pose": "fall",
         "lift_progress": 1.0,
         "lean": 0.16,
-        "camera_yaw": 0.0,
+        "camera_yaw": math.pi / 2,
     },
     "fall_left": {
         "time": 850,
@@ -164,7 +165,7 @@ POSES = {
         "lift_pose": "fall_left",
         "lift_progress": 1.0,
         "lean": -0.16,
-        "camera_yaw": 0.0,
+        "camera_yaw": math.pi / 2,
     },
     "fall_right": {
         "time": 850,
@@ -173,7 +174,7 @@ POSES = {
         "lift_pose": "fall_right",
         "lift_progress": 1.0,
         "lean": 0.16,
-        "camera_yaw": 0.0,
+        "camera_yaw": math.pi / 2,
     },
 }
 

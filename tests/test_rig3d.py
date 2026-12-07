@@ -1,5 +1,7 @@
+import json
 import math
 import os
+import struct
 import sys
 import tempfile
 import unittest
@@ -10,7 +12,12 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "penny"))
 
 from penny.hover_audio import NOTES, synthesize_melody  # noqa: E402
-from penny.rig3d_core import Model3D, look_at, transform_point  # noqa: E402
+from penny.rig3d_core import (  # noqa: E402
+    Model3D,
+    look_at,
+    state_asset_for,
+    transform_point,
+)
 
 
 class Rig3DModelTests(unittest.TestCase):
@@ -167,6 +174,59 @@ class Rig3DModelTests(unittest.TestCase):
         view = look_at((3.4, 2.5, 6.3), (0, 1.2, 0))
         center = transform_point(view, (0, 1.2, 0))
         self.assertLess(center[2], 0)  # davanti alla camera OpenGL
+
+    def test_attivazione_idle_tardiva_e_svolta_verso_il_retro(self):
+        """Il software e il web seguono la stessa regola di attivazione:
+        la mesh di riposo arriva anche dopo il bundle, e ``turning`` non
+        sostituisce la camminata con la posa rear prima del dovuto."""
+        for who in ("nina", "buddy", "penny"):
+            self.assertEqual(
+                state_asset_for(who, {"action": "idle", "turning": True}),
+                "base",
+            )
+            walking = {
+                "action": "walk",
+                "moving": True,
+                "turning": True,
+                "walk_frame": 1,
+            }
+            self.assertEqual(state_asset_for(who, walking), "walk2")
+            self.assertEqual(
+                state_asset_for(who, {"action": "rear", "turning": False}),
+                "rear",
+            )
+
+    def test_ogni_mesh_pubblicata_e_un_volume_chiuso_non_una_tavola(self):
+        folder = (
+            Path(__file__).resolve().parents[1]
+            / "penny"
+            / "penny"
+            / "characters"
+            / "assets"
+            / "models3d"
+        )
+        files = sorted(folder.glob("*.p3d"))
+        self.assertGreaterEqual(len(files), 30)
+        for path in files:
+            raw = path.read_bytes()
+            self.assertEqual(raw[:4], b"P3D1", path.name)
+            header_len = struct.unpack_from("<I", raw, 4)[0]
+            header = json.loads(raw[8 : 8 + header_len].decode("utf-8"))
+            count = int(header["vertices"])
+            values = struct.unpack_from("<%df" % (count * 3), raw, 8 + header_len)
+            xyz = [values[i : i + 3] for i in range(0, len(values), 3)]
+            extents = [max(p[axis] for p in xyz) - min(p[axis] for p in xyz) for axis in range(3)]
+            self.assertTrue(header.get("watertight"), path.name)
+            self.assertTrue(header.get("orthographic_uvs"), path.name)
+            self.assertTrue(all(math.isfinite(v) for p in xyz for v in p), path.name)
+            self.assertGreater(extents[0], 0.05, path.name)
+            # X è la profondità dello scheletro: una lamina avrebbe
+            # extents[0] quasi nullo e non potrebbe voltarsi davvero.
+            width = extents[1]
+            self.assertGreater(extents[0] / width, 0.05, path.name)
+            # Il laterale deve avere una sagoma propria, non solo due
+            # texture opposte su una lamina.
+            self.assertGreater(width, 0.05, path.name)
 
 
 class HoverMelodyTests(unittest.TestCase):

@@ -193,9 +193,23 @@ class SiteTests(unittest.TestCase):
         self.assertIn(" Presa per la collottola", self.index)
 
         # Ogni stato usa la stessa mesh chiusa, non una tavola ritagliata.
-        bundle = (DOCS / "rig3d_assets.js").read_text(encoding="utf-8")
-        payload = json.loads(
-            re.search(r"window\.PENNY_RIG3D_ASSET_DATA = (\{.*\});", bundle).group(1)
+        payload = {}
+        bundle_re = (
+            r"Object\.assign\(window\.PENNY_RIG3D_ASSET_DATA \|\| \{\}, "
+            r"(\{.*\})\);"
+        )
+        for who in ("buddy", "nina", "penny"):
+            bundle_path = DOCS / f"rig3d_assets_{who}.js"
+            self.assertTrue(bundle_path.is_file(), bundle_path.name)
+            bundle = bundle_path.read_text(encoding="utf-8")
+            match = re.search(bundle_re, bundle)
+            self.assertIsNotNone(match, bundle_path.name)
+            part = json.loads(match.group(1))
+            self.assertTrue(part)
+            self.assertTrue(all(key.startswith(who + "_") for key in part))
+            payload.update(part)
+        self.assertFalse(
+            (DOCS / "rig3d_assets.js").exists(), "il bundle completo non deve appesantire Pages"
         )
         for who in ("buddy", "nina", "penny"):
             for state in ("base", "dangle", "angry"):
@@ -257,15 +271,62 @@ class SiteTests(unittest.TestCase):
         self.assertNotIn('id="petImg" alt="pet"', self.index)
         self.assertIn("RIG_TEXTURE_BASES = [RIG_TEXTURE_BASE]", self.index)
         self.assertIn("textureBases: RIG_TEXTURE_BASES", self.index)
-        self.assertIn(
-            "if (!front || !front.ready || !back || !back.ready) return false;", self.index
-        )
+        self.assertIn("if (!front || !back) return false;", self.index)
+        self.assertIn("if (front.failed || back.failed) return false;", self.index)
+        self.assertIn("if (!front.ready || !back.ready) {", self.index)
 
     def test_readme_mostra_davvero_nina(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         match = re.search(r'<img src="([^"]*nina_happy\.png)"[^>]*alt="Nina', readme)
         self.assertIsNotNone(match)
         self.assertTrue((ROOT / match.group(1)).exists(), match.group(1))
+
+    def test_mappa_asset_pubblicati_e_bundle_lazy(self):
+        """La build Pages non deve contenere riferimenti orfani o il bundle
+        completo: ogni personaggio ha il proprio caricamento differito."""
+        self.assertIn("function loadRig3DBundle(who)", self.index)
+        self.assertIn("script.src = RIG3D_BUNDLE_BASE + file;", self.index)
+        self.assertIn("script.async = true;", self.index)
+        # Un solo caricamento per personaggio: niente doppio parser del
+        # bundle iniziale e niente download dei pet non selezionati.
+        self.assertNotIn('<script defer src="rig3d_assets_nina.js"></script>', self.index)
+        self.assertNotIn('<script src="rig3d_assets.js"></script>', self.index)
+        self.assertIn("function assetData()", self.index)
+        self.assertIn("const encoded = assetData()[key];", self.index)
+        # Le texture citate da ogni P3D pubblicato devono esistere davvero.
+        bundle_re = (
+            r"Object\.assign\(window\.PENNY_RIG3D_ASSET_DATA \|\| \{\}, "
+            r"(\{.*\})\);"
+        )
+        for who in ("nina", "buddy", "penny"):
+            bundle = (DOCS / f"rig3d_assets_{who}.js").read_text(encoding="utf-8")
+            payload = json.loads(re.search(bundle_re, bundle).group(1))
+            for key, encoded in payload.items():
+                raw = base64.b64decode(encoded)
+                header_len = struct.unpack_from("<I", raw, 4)[0]
+                header = json.loads(raw[8 : 8 + header_len].decode("utf-8"))
+                for field in ("front_texture", "back_texture", "blink_texture"):
+                    name = header.get(field)
+                    if name:
+                        self.assertTrue(
+                            (DOCS / "assets" / "textures" / f"{name}.png").exists(),
+                            f"{key}: {name}",
+                        )
+        # Nessun riferimento assoluto alla radice del dominio: Pages può
+        # vivere sotto /<repository>/ o sotto un dominio personalizzato.
+        refs = re.findall(r'(?:src|href)="(/[^"]*)"', self.index)
+        self.assertEqual(refs, [])
+        self.assertIn('href="index.html"', (DOCS / "404.html").read_text())
+
+    def test_svolta_3d_e_inquadratura_stabile(self):
+        self.assertIn("framePositions || positions", self.index)
+        self.assertIn("asset.positions);", self.index)
+        self.assertNotIn('action === "jump" || action === "rear" || s.turning', self.index)
+        self.assertIn("stateNameFor: skinNameForState", self.index)
+        self.assertIn("function projectedBounds", self.index)
+        # Il preload iniziale non deve decodificare tutte le pose.
+        self.assertIn('getAsset(this.who, "base")', self.index)
+        self.assertNotIn("for (const key of stateNamesFor(this.who))", self.index)
 
     def test_audio_solo_al_passaggio_e_senza_campanella(self):
         self.assertIn("function hoverMelody()", self.index)

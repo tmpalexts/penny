@@ -18,9 +18,13 @@ context.Image = class {
   get src() { return this._src; }
 };
 vm.createContext(context);
-vm.runInContext(
-  fs.readFileSync(path.join(root, "penny", "rig3d_assets.js"), "utf8"), context);
 vm.runInContext(fs.readFileSync(path.join(root, "penny", "rig3d.js"), "utf8"), context);
+// Il bundle lazy arriva dopo il primo controllo: quel primo null non deve
+// restare in cache, altrimenti la mesh di riposo non si attiverebbe mai.
+if (context.PennyRig3D.getAsset("nina", "base") !== null) {
+  throw new Error("bundle caricato prima del previsto");
+}
+context.PennyRig3D.getAsset("nina", "base");
 const gl = new Proxy({}, { get(target, key) {
   if (key === "getShaderParameter" || key === "getProgramParameter") return () => true;
   if (key === "getShaderInfoLog" || key === "getProgramInfoLog") return () => "";
@@ -33,6 +37,12 @@ const gl = new Proxy({}, { get(target, key) {
   return () => {};
 } });
 const canvas = { clientWidth: 190, clientHeight: 210, getContext: () => gl };
+// Simula l'arrivo asincrono del bundle del personaggio selezionato.
+vm.runInContext(
+  fs.readFileSync(path.join(root, "penny", "rig3d_assets.js"), "utf8"), context);
+if (!context.PennyRig3D.getAsset("nina", "base")) {
+  throw new Error("il bundle lazy non ha sbloccato la mesh di riposo");
+}
 for (const who of ["nina", "buddy", "penny"]) {
   const renderer = context.PennyRig3D.create(canvas, who,
     { textureBase: "assets/textures" });
@@ -68,6 +78,55 @@ for (const who of ["nina", "buddy", "penny"]) {
     }
     if (Math.abs(frame.offset[0]) > 1e-6 || Math.abs(frame.offset[1]) > 1e-6) {
       throw new Error(`${who}: il sollevamento deve contenere tutto il corpo`);
+    }
+    // La scala non deve cambiare quando il modello ruota: prima il fit per
+    // fotogramma faceva crescere/restringere il pet durante la svolta.
+    context.PennyRig3D.applyPose(renderer.model,
+      { time: 1000, yaw: -0.25, action: "idle", reduced: true });
+    const frontFrame = renderer._screenFrame(
+      renderer._worldMatrices(), vp, 190, 210, false, false);
+    context.PennyRig3D.applyPose(renderer.model,
+      { time: 1000, yaw: 1.57, action: "idle", reduced: true });
+    const sideFrame = renderer._screenFrame(
+      renderer._worldMatrices(), vp, 190, 210, false, false);
+    if (Math.abs(frontFrame.scale - sideFrame.scale) > 1e-9) {
+      throw new Error(`${who}: la taglia cambia durante la rotazione`);
+    }
+    const turningState = context.PennyRig3D.stateNameFor({
+      who, action: "walk", moving: true, turning: true, walk_frame: 1,
+      time: 1000, yaw: 1.0
+    }, who);
+    if (turningState !== "walk2") {
+      throw new Error(`${who}: la svolta sostituisce la mesh con ${turningState}`);
+    }
+    const rearState = context.PennyRig3D.stateNameFor({
+      who, action: "rear", turning: false, time: 1000, yaw: 1.0
+    }, who);
+    if (rearState !== "rear") {
+      throw new Error(`${who}: la posa rear originale non viene usata`);
+    }
+    // Verifica d'insieme, separata dall'idle: durante la svolta la mesh di
+    // camminata ruota; la mesh rear subentra solo all'azione rear vera.
+    const turning = { who, time: 1000, yaw: 1.0, action: "walk",
+                      moving: true, turning: true, walk_frame: 1 };
+    const afterTurn = { who, time: 1016, yaw: 1.0, action: "rear",
+                        moving: false, turning: false, reduced: true };
+    if (!renderer.render(turning)) {
+      throw new Error(`${who}: svolta non resa`);
+    }
+    const turnedPre = renderer.model.pre.slice();
+    const oppositeTurn = Object.assign({}, turning, { yaw: -0.25 });
+    if (!renderer.render(oppositeTurn)) {
+      throw new Error(`${who}: svolta opposta non resa`);
+    }
+    if (turnedPre.every((v, i) => Math.abs(v - renderer.model.pre[i]) < 1e-7)) {
+      throw new Error(`${who}: la mesh non ruota davvero durante il turning`);
+    }
+    if (!renderer.render(turning) || !renderer.render(afterTurn)) {
+      throw new Error(`${who}: transizione turning -> rear non resa`);
+    }
+    if (context.PennyRig3D.stateNameFor(afterTurn, who) !== "rear") {
+      throw new Error(`${who}: dopo la svolta non viene resa la posa rear`);
     }
     const asset = context.PennyRig3D.getAsset(who, "dangle");
     const positions = context.PennyRig3D.skinAsset(renderer, asset, worlds);

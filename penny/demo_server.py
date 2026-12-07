@@ -146,9 +146,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
-        if path == "/rig3d_assets.js":
-            # Il bundle 3D è accanto a motion.html, non nella cartella immagini.
-            bundle = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rig3d_assets.js")
+        if path == "/rig3d_assets.js" or path in {
+            "/rig3d_assets_nina.js",
+            "/rig3d_assets_buddy.js",
+            "/rig3d_assets_penny.js",
+        }:
+            # I bundle 3D sono accanto a motion.html, non nella cartella immagini.
+            bundle = os.path.join(
+                os.path.dirname(os.path.abspath(__file__)), path.rsplit("/", 1)[-1]
+            )
             with open(bundle, "rb") as f:
                 data = f.read()
             self.send_response(200)

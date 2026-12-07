@@ -19,6 +19,44 @@ from typing import Dict, Iterable, List, Optional, Tuple
 
 Vec3 = Tuple[float, float, float]
 TAU = math.tau
+WALK_CYCLE = ("walk1", "walk2", "walk3", "walk2")
+
+
+def state_asset_for(who: str, state: dict) -> str:
+    """Nome della mesh P3D coerente con azione, umore e passo.
+
+    ``turning`` non seleziona ``rear``: durante la svolta continua la mesh
+    corrente e il vero volume ruota. La posa rear subentra solo quando
+    l'azione è davvero ``rear``. Il renderer decide poi se l'asset esiste,
+    con fallback sicuro alla mesh di riposo.
+    """
+    if state.get("lifting") or state.get("falling"):
+        return "dangle"
+    if state.get("angry"):
+        return "angry"
+    action = str(state.get("action") or "idle")
+    if state.get("sleeping") or action == "sleep":
+        return "sleep"
+    if action in ("think", "thinking"):
+        return "thinking"
+    if action in ("jump", "rear"):
+        return "rear"
+    if action == "groom":
+        return "groom"
+    if action == "play":
+        return "doodle" if who == "penny" else "play"
+    if action == "dance":
+        return "doodle" if who == "penny" else "happy"
+    if state.get("happy") or state.get("reacting") or action == "happy":
+        return "happy"
+    if state.get("sad") or action == "sad":
+        return "sad"
+    if state.get("moving") or action in ("walk", "run", "follow", "zoom"):
+        frame = state.get("walk_frame")
+        if frame is None:
+            frame = int(float(state.get("time", 0.0)) / 180.0)
+        return WALK_CYCLE[int(frame) % len(WALK_CYCLE)]
+    return "base"
 
 
 def clamp(v: float, lo: float, hi: float) -> float:
@@ -122,6 +160,10 @@ class Model3D:
         self.kind = kind
         self.bones: Dict[str, Bone] = {b.name: b for b in bones}
         self.root = next(b for b in self.bones.values() if b.parent is None)
+        # Trasformazione globale opzionale (usata dalle mesh statiche già
+        # modellate nella posa): la postura resta quella della tavola e lo
+        # yaw agisce sul volume intero, senza riapplicare il rollio.
+        self.pre_transform: List[float] = identity()
         for b in self.bones.values():
             if b.parent:
                 self.bones[b.parent].children.append(b.name)
@@ -199,6 +241,7 @@ class Model3D:
     def apply(self, state: Optional[dict] = None) -> "Model3D":
         """Calcola una posa. Non tocca la grafica: è verificabile da sola."""
         self.reset()
+        self.pre_transform = identity()
         s = state or {}
         t = float(s.get("time", 0.0)) / 1000.0
         reduced = bool(s.get("reduced", False))
@@ -313,6 +356,7 @@ class Model3D:
                 self.rot("arm_r", reach, 0, opening - side * 0.20)
         elif action == "sleep" or s.get("sleeping"):
             root.p = (root.p[0], -0.26, root.p[2])
+            root.r = (root.r[0], root.r[1], -math.pi / 2)
             self.rot("body", 0, 0, 0.34)
             self.rot("head", 0, 0, -0.30)
             self.rot("arm_l", 0.5, 0, -0.10)
@@ -556,7 +600,7 @@ class Model3D:
             for child in b.children:
                 walk(child, world)
 
-        walk(self.root.name, identity())
+        walk(self.root.name, self.pre_transform)
         return out
 
     def mesh_matrix(self, bone: Bone, world: List[float]) -> List[float]:

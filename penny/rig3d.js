@@ -62,6 +62,17 @@
     return [f / aspect, 0, 0, 0, 0, f, 0, 0,
       0, 0, (far + near) * nf, -1, 0, 0, 2 * far * near * nf, 0];
   }
+  function mOrthographic(fovy, aspect, near, far, distance) {
+    // Le tavole originali sono disegni ortografici: mantenerne la stessa
+    // proiezione evita che fronte, guance e zampe cambino proporzione appena
+    // il pet si muove. Il volume resta vero 3D: parallasse, normali, luci e
+    // superfici laterali continuano a essere calcolati nello spazio.
+    const halfH = Math.max(0.1, distance * Math.tan(fovy / 2));
+    const halfW = halfH * aspect;
+    const nf = 1 / (near - far);
+    return [1 / halfW, 0, 0, 0, 0, 1 / halfH, 0, 0,
+      0, 0, 2 * nf, 0, 0, 0, (far + near) * nf, 1];
+  }
   function mLookAt(eye, center, up) {
     let zx = eye[0] - center[0], zy = eye[1] - center[1], zz = eye[2] - center[2];
     let len = Math.hypot(zx, zy, zz) || 1;
@@ -287,6 +298,7 @@
     })(model.root);
   }
   function resetPose(model) {
+    model.pre = mIdentity();
     eachBone(model, b => {
       b.p = b.bindP.slice();
       b.r = b.bindR.slice();
@@ -398,6 +410,7 @@
         }
       } else if (action === "sleep" || s.sleeping) {
         root.p[1] = -0.26;
+        root.r[2] = -Math.PI / 2;
         rot(model, "body", 0, 0, 0.34);
         rot(model, "head", 0, 0, -0.30);
         rot(model, "arm_l", 0.5, 0, -0.10);
@@ -667,8 +680,13 @@
      Ogni personaggio è una superficie continua con UV e pesi scheletrici.
      La geometria arriva dalle silhouette originali gonfiate in volume;
      non ci sono tavole appoggiate a cubi/sfere né solidi senza pelle. */
+  // Il bundle può arrivare dopo il primo disegno (caricamento lazy per
+  // personaggio): ASSET_DATA è quindi una vista dinamica, non uno snapshot.
   const ASSET_DATA = global.PENNY_RIG3D_ASSET_DATA || {};
   const ASSET_CACHE = {};
+  function assetData() {
+    return global.PENNY_RIG3D_ASSET_DATA || ASSET_DATA;
+  }
   const CAMERA_EYE = [6.4, 2.50, 0.0];
   const CAMERA_TARGET = [0.12, 1.25, 0];
 
@@ -691,12 +709,12 @@
 
   const WALK_CYCLE = ["walk1", "walk2", "walk3", "walk2"];
   const STATIC_STATE_MESHES = new Set([
-    "happy", "sad", "thinking", "sleep", "walk1", "walk2", "walk3",
+    "angry", "happy", "sad", "thinking", "sleep", "walk1", "walk2", "walk3",
     "groom", "rear", "play", "doodle"
   ]);
 
   function hasStateAsset(who, name) {
-    return !!ASSET_DATA[`${who}_${name}`];
+    return !!assetData()[`${who}_${name}`];
   }
 
   function availableState(who, name) {
@@ -713,7 +731,12 @@
     if (action === "think" || action === "thinking") {
       return availableState(pet, "thinking");
     }
-    if (action === "jump" || action === "rear" || s.turning) {
+    if (action === "jump" || action === "rear") {
+      // La posa ``rear`` è la tavola originale impennata/di schiena.
+      // Durante una normale svolta, invece, si continua a usare la mesh
+      // della camminata o del riposo: è il modello 3D che ruota davvero.
+      // Forzare ``rear`` per tutto il turning mostrava la schiena prima
+      // ancora che il corpo fosse ruotato e faceva scattare la texture.
       return availableState(pet, "rear");
     }
     if (action === "groom") return availableState(pet, "groom");
@@ -739,20 +762,34 @@
 
   function stateNamesFor(who) {
     const prefix = `${who}_`;
-    return Object.keys(ASSET_DATA).filter(key => key.startsWith(prefix));
+    return Object.keys(assetData()).filter(key => key.startsWith(prefix));
   }
 
   function applyAssetPose(model, state, stateName, asset) {
     applyPose(model, state);
     if (!STATIC_STATE_MESHES.has(stateName)) return;
-    // La mesh è già la superficie del disegno di questo stato: si conserva
-    // soltanto il moto globale del pet, senza deformare di nuovo occhi,
-    // zampe e silhouette lontano dalla tavola originale.
+    // La mesh contiene già la postura della tavola originale. Conserviamo
+    // soltanto il moto globale del pet: inclinazioni e imbardate della
+    // postura non devono essere applicate una seconda volta. In particolare
+    // la camminata ha una rotazione Z di circa -1.32 rad nello scheletro;
+    // se resta nel nodo radice, ogni cambio di yaw la ricompone su un asse
+    // obliquo e la silhouette si torce (il difetto più evidente durante
+    // ``turning -> rear``).
     const p = model.root.p.slice();
-    const r = model.root.r.slice();
-    applyPose(model, Object.assign({}, asset.header.reference || {}));
+    // Alcune pose statiche (soprattutto la camminata) azzerano root.r[1]
+    // perché la tavola è già orientata.  Lo yaw del pet però continua a
+    // cambiare durante ``turning``: va quindi letto dallo stato e applicato
+    // all'intero volume, non recuperato da una posa che l'ha scartato.
+    const stateYaw = Number(state && state.yaw);
+    const yaw = Number.isFinite(stateYaw) ? stateYaw : model.root.r[1];
+    const reference = Object.assign({}, asset.header.reference || {});
+    applyPose(model, reference);
     model.root.p = p;
-    model.root.r = r;
+    // La mesh è già scolpita nella postura e nel rollio della tavola: lo
+    // yaw agisce sul volume intero come rotazione globale.  Ricomporlo con
+    // gli angoli di Eulero del root torceva silhouette e turning -> rear.
+    const refYaw = Number(reference.yaw) || 0;
+    model.pre = mRotY(yaw - refYaw);
   }
 
   function worldMatricesFor(model) {
@@ -761,7 +798,7 @@
       const world = mMultiply(parent, mCompose(b.p, b.r, b.bs));
       worlds[b.name] = world;
       b.children.forEach(c => walk(c, world));
-    })(model.root, mIdentity());
+    })(model.root, model.pre || mIdentity());
     return worlds;
   }
 
@@ -832,27 +869,32 @@
     const frontIndices = shortArray(header.front_triangles * 3);
     const backIndices = shortArray(header.back_triangles * 3);
     const colors = header.vertex_colors ? floatArray(n * 3) : null;
+    // UV alternative per l'esportazione ortografica del renderer desktop.
+    const orthoUVs = header.orthographic_uvs ? floatArray(n * 2) : null;
     return { header, positions, normals, uvs, boneIndices, boneWeights,
-             frontIndices, backIndices, colors };
+             frontIndices, backIndices, colors, orthoUVs };
   }
 
   function getAsset(who, state) {
     const key = `${who}_${state}`;
     if (ASSET_CACHE[key] !== undefined) return ASSET_CACHE[key];
-    const encoded = ASSET_DATA[key];
-    if (!encoded) {
-      ASSET_CACHE[key] = null;
-      return null;
-    }
+    const encoded = assetData()[key];
+    // Il bundle del personaggio può arrivare dopo il primo controllo:
+    // un null definitivo terrebbe spenta per sempre la mesh di riposo
+    // (il blocco mobile/idle). Finché il dato non è arrivato non si
+    // memorizza nulla; appena arriva, la stessa chiamata lo decodifica.
+    if (!encoded) return null;
     const buffer = decodeBase64(encoded);
-    ASSET_CACHE[key] = buffer ? parseP3D(buffer) : null;
+    if (!buffer) return null;
+    ASSET_CACHE[key] = parseP3D(buffer);
     return ASSET_CACHE[key];
   }
 
   function assetBind(asset) {
     if (asset._bind) return asset._bind;
     const model = buildModel(asset.header.who);
-    applyPose(model, Object.assign({}, asset.header.reference));
+    const reference = Object.assign({}, asset.header.reference || {});
+    applyPose(model, reference);
     const worlds = worldMatricesFor(model);
     const inverse = {};
     for (const name of asset.header.bones) {
@@ -923,27 +965,43 @@
     return projected;
   }
 
-  function screenFrame(positions, worlds, vp, w, h, lifted, falling) {
+  function projectedBounds(positions, vp) {
     let minx = Infinity, maxx = -Infinity, miny = Infinity, maxy = -Infinity;
     for (let i = 0; i < positions.length; i += 3) {
       const x = positions[i], y = positions[i + 1], z = positions[i + 2];
-      const cx = vp[0] * x + vp[4] * y + vp[8] * z + vp[12];
-      const cy = vp[1] * x + vp[5] * y + vp[9] * z + vp[13];
       const cw = vp[3] * x + vp[7] * y + vp[11] * z + vp[15];
       if (cw <= 0.02) continue;
+      const cx = vp[0] * x + vp[4] * y + vp[8] * z + vp[12];
+      const cy = vp[1] * x + vp[5] * y + vp[9] * z + vp[13];
       const nx = cx / cw, ny = cy / cw;
       minx = Math.min(minx, nx); maxx = Math.max(maxx, nx);
       miny = Math.min(miny, ny); maxy = Math.max(maxy, ny);
     }
+    return { minx, maxx, miny, maxy };
+  }
+  function screenFrame(positions, worlds, vp, w, h, lifted, falling, framePositions) {
+    // Il centro e il suolo seguono la posa corrente, ma la scala no: ricalcolarla
+    // sul bounding box di ogni fotogramma faceva crescere il pet mentre si
+    // voltava (la camminata passava da 97 a 184 px di altezza). La taglia
+    // fisica deriva dalla tavola/mesh di riferimento, che ha la stessa scala
+    // mondo→pixel per tutte le pose del personaggio.
+    const current = projectedBounds(positions, vp);
+    const reference = projectedBounds(framePositions || positions, vp);
     const ground = [vp[12] / vp[15], vp[13] / vp[15]];
     const desiredY = -1 + 2 * 12 / h;
-    if (!isFinite(minx)) {
+    if (!isFinite(current.minx)) {
       return { center: [0, ground[1]], offset: [0, desiredY], scale: 1 };
     }
-    const width = Math.max(0.001, maxx - minx);
-    const height = Math.max(0.001, maxy - miny);
-    const scale = Math.min(1, (2 * (w - 20) / w) / width,
-                              (2 * (h - 22) / h) / height);
+    const minx = current.minx, maxx = current.maxx;
+    const miny = current.miny, maxy = current.maxy;
+    const refWidth = Math.max(0.001, reference.maxx - reference.minx);
+    const refHeight = Math.max(0.001, reference.maxy - reference.miny);
+    let scale = Math.min(1, (2 * (w - 20) / w) / refWidth,
+                            (2 * (h - 22) / h) / refHeight);
+    // Le articolazioni possono sporgere di qualche pixel oltre la posa di
+    // riferimento: un piccolo margine evita tagli senza riattivare il
+    // continuo "zoom" del vecchio fit per fotogramma.
+    scale *= 0.96;
     if (lifted || falling) {
       // L'inquadratura contiene SEMPRE l'intero volume. Il vecchio aggancio
       // alla collottola portava la presa in alto e rimpiccioliva o tagliava
@@ -1029,13 +1087,16 @@
       this._preloadTextures();
     }
     _preloadTextures() {
-      for (const key of stateNamesFor(this.who)) {
-        const asset = getAsset(this.who, key.slice(this.who.length + 1));
-        if (!asset) continue;
-        this._texture(asset.header.front_texture);
-        this._texture(asset.header.back_texture);
-        if (asset.header.blink_texture) this._texture(asset.header.blink_texture);
-      }
+      // Sul telefono non decodifichiamo e scarichiamo tutte le pose di tutti i
+      // personaggi appena si apre la pagina. Il primo fotogramma ha bisogno
+      // soltanto del riposo e del blink; le altre pelli vengono caricate da
+      // isReady()/render() appena lo stato le richiede. Questo evita il
+      // congelamento iniziale e il picco di memoria al cambio personaggio.
+      const asset = getAsset(this.who, "base");
+      if (!asset) return;
+      this._texture(asset.header.front_texture);
+      this._texture(asset.header.back_texture);
+      if (asset.header.blink_texture) this._texture(asset.header.blink_texture);
     }
     _texture(name) {
       if (!name || !this.textureBases.length || typeof global.Image !== "function") return null;
@@ -1123,6 +1184,12 @@
       this.model = buildModel(who);
       this.who = who;
       this._glMeshes = {};
+      if (this.gl) {
+        for (const entry of Object.values(this.textureCache)) {
+          if (entry && entry.texture) this.gl.deleteTexture(entry.texture);
+        }
+        this.textureCache = {};
+      }
       this._preloadTextures();
     }
     _worldMatrices() {
@@ -1142,7 +1209,8 @@
       const asset = getAsset(this.who, name);
       if (!asset) return { center: [0, 0], offset: [0, 0], scale: 1 };
       const positions = skinAsset(this, asset, worlds);
-      return screenFrame(positions, worlds, vp, w, h, lifted, falling);
+      return screenFrame(positions, worlds, vp, w, h, lifted, falling,
+        asset.positions);
     }
     _glMesh(asset, key) {
       if (this._glMeshes[key]) return this._glMeshes[key];
@@ -1232,7 +1300,14 @@
       if (!asset) return false;
       const front = this._texture(asset.header.front_texture);
       const back = this._texture(asset.header.back_texture);
-      if (!front || !front.ready || !back || !back.ready) return false;
+      if (!front || !back) return false;
+      if (front.failed || back.failed) return false;
+      if (!front.ready || !back.ready) {
+        // La posa successiva sta arrivando: conserviamo l'ultimo frame 3D
+        // valido invece di far lampeggiare la sprite o spegnere il canvas.
+        // Se il caricamento fallisce davvero, failed riporta al fallback.
+        return true;
+      }
       this._angry = !!state.angry;
       const blink = this._blinkTexture(asset, state);
       applyAssetPose(this.model, state, stateName, asset);
@@ -1247,13 +1322,16 @@
       gl.viewport(0, 0, w, h);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.useProgram(this.program);
-      const proj = mPerspective(32 * Math.PI / 180, w / h, 0.1, 30);
+      const proj = mOrthographic(32 * Math.PI / 180, w / h, 0.1, 30,
+      Math.hypot(CAMERA_EYE[0] - CAMERA_TARGET[0],
+                 CAMERA_EYE[1] - CAMERA_TARGET[1],
+                 CAMERA_EYE[2] - CAMERA_TARGET[2]));
       const view = mLookAt(CAMERA_EYE, CAMERA_TARGET, [0, 1, 0]);
       const vp = mMultiply(proj, view);
       gl.uniformMatrix4fv(this.loc.vp, false, new Float32Array(vp));
       gl.uniform3fv(this.loc.eye, new Float32Array(CAMERA_EYE));
       const frame = screenFrame(positions, worlds, vp, w, h,
-        !!state.lifting, !!state.falling);
+        !!state.lifting, !!state.falling, asset.positions);
       gl.uniform2fv(this.loc.center, new Float32Array(frame.center));
       gl.uniform2fv(this.loc.offset, new Float32Array(frame.offset));
       gl.uniform1f(this.loc.scale, frame.scale);
@@ -1282,13 +1360,16 @@
       this._preloadTextures();
     }
     _preloadTextures() {
-      for (const key of stateNamesFor(this.who)) {
-        const asset = getAsset(this.who, key.slice(this.who.length + 1));
-        if (!asset) continue;
-        this._texture(asset.header.front_texture);
-        this._texture(asset.header.back_texture);
-        if (asset.header.blink_texture) this._texture(asset.header.blink_texture);
-      }
+      // Sul telefono non decodifichiamo e scarichiamo tutte le pose di tutti i
+      // personaggi appena si apre la pagina. Il primo fotogramma ha bisogno
+      // soltanto del riposo e del blink; le altre pelli vengono caricate da
+      // isReady()/render() appena lo stato le richiede. Questo evita il
+      // congelamento iniziale e il picco di memoria al cambio personaggio.
+      const asset = getAsset(this.who, "base");
+      if (!asset) return;
+      this._texture(asset.header.front_texture);
+      this._texture(asset.header.back_texture);
+      if (asset.header.blink_texture) this._texture(asset.header.blink_texture);
     }
     _surface(width, height) {
       if (global.OffscreenCanvas) return new global.OffscreenCanvas(width, height);
@@ -1365,7 +1446,8 @@
       const use = asset || getAsset(this.who, skinNameForState(state, this.who));
       if (!use) return { center: [0, 0], offset: [0, 0], scale: 1 };
       const positions = skinAsset(this, use, worlds);
-      return screenFrame(positions, worlds, vp, w, h, lifted, falling);
+      return screenFrame(positions, worlds, vp, w, h, lifted, falling,
+        use.positions);
     }
     _raster(image, positions, normals, uvs, faces, texture, frame, vp, w, h,
             zbuffer, eye, colors) {
@@ -1378,11 +1460,16 @@
           const x = p[0], y = p[1], z = p[2];
           const cx = vp[0] * x + vp[4] * y + vp[8] * z + vp[12];
           const cy = vp[1] * x + vp[5] * y + vp[9] * z + vp[13];
+          const cz = vp[2] * x + vp[6] * y + vp[10] * z + vp[14];
           const cw = vp[3] * x + vp[7] * y + vp[11] * z + vp[15];
           const d = Math.max(0.02, cw);
           const nx = (cx / d - frame.center[0]) * frame.scale + frame.offset[0];
           const ny = (cy / d - frame.center[1]) * frame.scale + frame.offset[1];
-          return [(-nx * 0.5 + 0.5) * w, (0.5 - ny * 0.5) * h, cw];
+          // In proiezione ortografica cw è costante: la profondità arriva
+          // dalla coordinata Z clip, altrimenti lo z-buffer terrebbe solo il
+          // primo triangolo e il fallback software perderebbe il volume.
+          const depth = Math.abs(cw - 1) < 1e-6 ? cz / d : cw;
+          return [(-nx * 0.5 + 0.5) * w, (0.5 - ny * 0.5) * h, depth];
         };
         const a = project([positions[ia], positions[ia + 1], positions[ia + 2]]);
         const b = project([positions[ib], positions[ib + 1], positions[ib + 2]]);
@@ -1465,7 +1552,14 @@
       if (!asset) return false;
       const front = this._texture(asset.header.front_texture);
       const back = this._texture(asset.header.back_texture);
-      if (!front || !front.ready || !back || !back.ready) return false;
+      if (!front || !back) return false;
+      if (front.failed || back.failed) return false;
+      if (!front.ready || !back.ready) {
+        // La posa successiva sta arrivando: conserviamo l'ultimo frame 3D
+        // valido invece di far lampeggiare la sprite o spegnere il canvas.
+        // Se il caricamento fallisce davvero, failed riporta al fallback.
+        return true;
+      }
       applyAssetPose(this.model, state, stateName, asset);
       const worlds = this._worldMatrices();
       const positions = skinAsset(this, asset, worlds);
@@ -1475,19 +1569,23 @@
       if (this.canvas.width !== w || this.canvas.height !== h) {
         this.canvas.width = w; this.canvas.height = h;
       }
-      const proj = mPerspective(32 * Math.PI / 180, w / h, 0.1, 30);
+      const proj = mOrthographic(32 * Math.PI / 180, w / h, 0.1, 30,
+      Math.hypot(CAMERA_EYE[0] - CAMERA_TARGET[0],
+                 CAMERA_EYE[1] - CAMERA_TARGET[1],
+                 CAMERA_EYE[2] - CAMERA_TARGET[2]));
       const view = mLookAt(CAMERA_EYE, CAMERA_TARGET, [0, 1, 0]);
       const vp = mMultiply(proj, view);
       const frame = screenFrame(positions, worlds, vp, w, h,
-        !!state.lifting, !!state.falling);
+        !!state.lifting, !!state.falling, asset.positions);
       const image = this.ctx.createImageData ? this.ctx.createImageData(w, h) :
         { data: new Uint8ClampedArray(w * h * 4), width: w, height: h };
       const zbuffer = new Float32Array(w * h);
       zbuffer.fill(-1e9);
-      this._raster(image, positions, this._normals, asset.uvs,
+      const uvs = asset.orthoUVs || asset.uvs;
+      this._raster(image, positions, this._normals, uvs,
         asset.frontIndices, front, frame, vp, w, h, zbuffer, CAMERA_EYE,
         asset.colors);
-      this._raster(image, positions, this._normals, asset.uvs,
+      this._raster(image, positions, this._normals, uvs,
         asset.backIndices, back, frame, vp, w, h, zbuffer, CAMERA_EYE,
         asset.colors);
       if (this.ctx.putImageData) this.ctx.putImageData(image, 0, 0);
@@ -1604,8 +1702,9 @@
     SoftRenderer,
     parseP3D,
     getAsset,
+    stateNameFor: skinNameForState,
     skinAsset,
-    matrices: { mIdentity, mMultiply, mCompose, mPerspective, mLookAt },
+    matrices: { mIdentity, mMultiply, mCompose, mPerspective, mOrthographic, mLookAt },
     shapes: { sphere: makeSphere, cylinder: makeCylinder }
   };
 })(typeof window !== "undefined" ? window : globalThis);

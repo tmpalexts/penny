@@ -189,7 +189,19 @@ def build_motion(optimize: bool) -> None:
         raise SystemExit("Bundle 3D mancante: esegui tools/build_plush3d.py")
     for path in models_dir.glob("*.png"):
         shutil.copyfile(path, texture_dir / path.name)
-    shutil.copyfile(ROOT / "penny" / "rig3d_assets.js", OUT / "rig3d_assets.js")
+    # Su Pages i bundle sono separati per personaggio e caricati lazy:
+    # la pagina iniziale non deve scaricare i dati dei tre pet. Il bundle
+    # completo resta soltanto nella sorgente per test e strumenti locali.
+    # Una build precedente poteva contenere il bundle completo: non deve
+    # restare pubblicato insieme ai tre caricamenti lazy.
+    full_bundle = OUT / "rig3d_assets.js"
+    if full_bundle.exists():
+        full_bundle.unlink()
+    for who in ("nina", "buddy", "penny"):
+        bundle = ROOT / "penny" / f"rig3d_assets_{who}.js"
+        if not bundle.exists():
+            raise SystemExit(f"Bundle 3D mancante: {bundle.name}")
+        shutil.copyfile(bundle, OUT / bundle.name)
     texture_pattern = (
         r"const RIG_TEXTURE_BASE = window\.PENNY_RIG3D_TEXTURE_BASE \|\| ASSET_BASE;\n"
         r"const RIG_TEXTURE_BASES = window\.PENNY_RIG3D_TEXTURE_BASES \|\| \[\n"
@@ -398,7 +410,7 @@ def main() -> int:
         '<body style="font-family:system-ui;background:#1a1f30;color:#e8eaf2;'
         'display:grid;place-items:center;min-height:100vh;text-align:center">'
         "<main><h1>Ops, qui non c'è nessuno 🐾</h1>"
-        '<p><a style="color:#a9b4ff" href="/penny/">Torna da Penny &amp; Friends</a>'
+        '<p><a style="color:#a9b4ff" href="index.html">Torna da Penny &amp; Friends</a>'
         "</p></main></body></html>",
         encoding="utf-8",
     )

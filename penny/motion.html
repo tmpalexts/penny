@@ -305,7 +305,37 @@
   </div>
 </div>
 
-<script src="rig3d_assets.js"></script>
+<script>
+// Il bundle geometrico è separato per personaggio: su una connessione
+// mobile non si scaricano subito anche i pet non selezionati. Il caricamento
+// è differito, così sprite, menu e interazioni compaiono al primo frame.
+window.PENNY_RIG3D_ASSET_DATA = window.PENNY_RIG3D_ASSET_DATA || {};
+const RIG3D_BUNDLE_BASE = window.PENNY_RIG3D_BUNDLE_BASE || "";
+const RIG3D_BUNDLES = {
+  nina: "rig3d_assets_nina.js",
+  buddy: "rig3d_assets_buddy.js",
+  penny: "rig3d_assets_penny.js"
+};
+const rig3dBundleLoads = {};
+function loadRig3DBundle(who) {
+  if (window.PENNY_RIG3D_ASSET_DATA[`${who}_base`]) return Promise.resolve(true);
+  if (rig3dBundleLoads[who]) return rig3dBundleLoads[who];
+  const file = RIG3D_BUNDLES[who];
+  if (!file) return Promise.resolve(false);
+  rig3dBundleLoads[who] = new Promise(resolve => {
+    const script = document.createElement("script");
+    script.src = RIG3D_BUNDLE_BASE + file;
+    script.async = true;
+    script.onload = () => resolve(true);
+    script.onerror = () => {
+      delete rig3dBundleLoads[who];
+      resolve(false);
+    };
+    document.head.appendChild(script);
+  });
+  return rig3dBundleLoads[who];
+}
+</script>
 <script>
 // Apertura diretta del file sorgente: il motore sta nel file accanto.
 // Nel sito e nel demo server il segnaposto qui sotto viene già sostituito.
@@ -619,6 +649,9 @@ function stopPurrReal() {
 let rig3d = null;
 let rig3dReady = false;
 function initRig3D() {
+  loadRig3DBundle(pet).then(ok => {
+    if (ok && rig3d) rig3d._preloadTextures();
+  });
   if (!window.PennyRig3D) return;
   const canvas = document.getElementById("pet3d");
   if (!canvas) return;
@@ -2009,6 +2042,9 @@ function switchChar(p) {
   followJumpY = 0; followJumpV = 0; angryUntil = 0;
   petEl.classList.remove("lifted", "bounce", "angry");
   stopPurrReal();
+  loadRig3DBundle(p).then(ok => {
+    if (ok && rig3d && rig3d.who === p) rig3d._preloadTextures();
+  });
   if (rig3d) {
     rig3d.setCharacter(p);
     rig3dReady = false;

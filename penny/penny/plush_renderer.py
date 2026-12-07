@@ -18,14 +18,14 @@ import numpy as np
 from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QBrush, QColor, QImage, QPainter, QPolygonF, QTransform
 
-from .rig3d_core import Model3D, look_at
+from .rig3d_core import Model3D, look_at, rotation_y, state_asset_for
 
 ASSET_DIR = Path(__file__).resolve().parent / "characters" / "assets" / "models3d"
 _BIND_CACHE: Dict[str, Dict[str, np.ndarray]] = {}
-WALK_CYCLE = ("walk1", "walk2", "walk3", "walk2")
 # Queste mesh sono già modellate sulla posa originale: lo scheletro conserva
 # il movimento globale, ma non deve distorcere di nuovo il disegno.
 STATIC_STATE_MESHES = {
+    "angry",
     "happy",
     "sad",
     "thinking",
@@ -40,37 +40,6 @@ STATIC_STATE_MESHES = {
 }
 
 
-def state_asset_for(who: str, state: dict) -> str:
-    """Sceglie la mesh originale coerente con azione, umore e passo."""
-    if state.get("lifting") or state.get("falling"):
-        return "dangle"
-    if state.get("angry"):
-        return "angry"
-    action = str(state.get("action") or "idle")
-    if state.get("sleeping") or action == "sleep":
-        return "sleep"
-    if action in ("think", "thinking"):
-        return "thinking"
-    if action in ("jump", "rear") or state.get("turning"):
-        return "rear"
-    if action == "groom":
-        return "groom"
-    if action == "play":
-        return "doodle" if who == "penny" else "play"
-    if action == "dance":
-        return "doodle" if who == "penny" else "happy"
-    if state.get("happy") or state.get("reacting") or action == "happy":
-        return "happy"
-    if state.get("sad") or action == "sad":
-        return "sad"
-    if state.get("moving") or action in ("walk", "run", "follow", "zoom"):
-        frame = state.get("walk_frame")
-        if frame is None:
-            frame = int(float(state.get("time", 0.0)) / 180.0)
-        return WALK_CYCLE[int(frame) % len(WALK_CYCLE)]
-    return "base"
-
-
 def _mat4(values: Sequence[float]) -> np.ndarray:
     return np.asarray(values, dtype=np.float64).reshape((4, 4)).T
 
@@ -83,13 +52,15 @@ def _world_matrices(model: Model3D) -> Dict[str, np.ndarray]:
     return out
 
 
-def _bind_inverse(who: str, reference: dict) -> Dict[str, np.ndarray]:
-    key = f"{who}:{sorted(reference.items())}"
+def _bind_inverse(who: str, reference: dict, state: str = "") -> Dict[str, np.ndarray]:
+    key = f"{who}:{state}:{sorted(reference.items())}"
     cached = _BIND_CACHE.get(key)
     if cached is not None:
         return cached
     model = Model3D.load(who)
     model.apply(reference)
+    # La mesh è memorizzata nella posa completa della tavola, rollio
+    # compreso: il bind deve essere esattamente quello della costruzione.
     worlds = _world_matrices(model)
     cached = {}
     for name, matrix in worlds.items():
@@ -142,14 +113,21 @@ class PlushMesh:
         self.front_faces = front.reshape((-1, 3)).astype(np.int32)
         self.back_faces = back.reshape((-1, 3)).astype(np.int32)
         self.faces = np.concatenate((self.front_faces, self.back_faces)).astype(np.int32)
+        if self.header.get("orthographic_uvs"):
+            self.ortho_uvs = floats(count * 2).reshape((-1, 2))
+        else:
+            self.ortho_uvs = self.uvs
         self.face_texture = np.concatenate(
             (
                 np.zeros(len(self.front_faces), dtype=np.int8),
                 np.ones(len(self.back_faces), dtype=np.int8),
             )
         )
+        self.state = str(self.header.get("state") or "base")
         self.bind_inverse = _bind_inverse(
-            self.header["who"], dict(self.header.get("reference") or {})
+            self.header["who"],
+            dict(self.header.get("reference") or {}),
+            self.state,
         )
         self.has_vertex_colors = bool(self.header.get("vertex_colors"))
         if self.has_vertex_colors:
@@ -159,7 +137,6 @@ class PlushMesh:
         self.front_texture_name = str(self.header.get("front_texture") or "")
         self.back_texture_name = str(self.header.get("back_texture") or "")
         self.blink_texture_name = str(self.header.get("blink_texture") or "")
-        self.state = str(self.header.get("state") or "base")
         self._textures: Dict[str, Optional[QImage]] = {}
         self.who = self.header["who"]
         self.kind = str(self.header.get("kind") or "continuous_plush_mesh")
@@ -252,13 +229,13 @@ class PlushRenderer:
         name = state_asset_for(self.who, state)
         return self._mesh_for_state(name) or self._mesh_for_state("base")
 
-    def _model_for_mesh(self, mesh: PlushMesh, model: Model3D) -> Model3D:
+    def _model_for_mesh(self, mesh: PlushMesh, model: Model3D, state: dict) -> Model3D:
         """Blocca le pose statiche sulla tavola che le ha generate.
 
         Conserva soltanto posizione e orientamento globali del pet: il
         movimento sulla scrivania, il bob e il trascinamento restano vivi,
         mentre occhi, zampe e silhouette non vengono deformati lontano dal
-        disegno originale. Riposo, rabbia e penzolamento restano dinamici.
+        disegno originale. Riposo e penzolamento restano dinamici.
         """
         if mesh.state not in STATIC_STATE_MESHES:
             return model
@@ -266,9 +243,15 @@ class PlushRenderer:
         if canonical is None:
             canonical = Model3D.load(self.who)
             self._pose_models[mesh.state] = canonical
-        canonical.apply(dict(mesh.header.get("reference") or {}))
+        reference = dict(mesh.header.get("reference") or {})
+        canonical.apply(reference)
         canonical.root.p = list(model.root.p)
-        canonical.root.r = list(model.root.r)
+        # La mesh contiene già postura e rollio della tavola.  Lo yaw del
+        # pet è una rotazione globale applicata alla posa completa: non va
+        # ricomposta con il rollio dentro gli angoli di Eulero del root.
+        ref_yaw = float(reference.get("yaw", 0.0))
+        current_yaw = float(state.get("yaw", model.root.r[1]))
+        canonical.pre_transform = rotation_y(current_yaw - ref_yaw)
         return canonical
 
     @staticmethod
@@ -324,29 +307,36 @@ class PlushRenderer:
         mesh = self.mesh_for(state)
         if mesh is None:
             return False
-        positions, normals = mesh.skin(self._model_for_mesh(mesh, model))
+        positions, normals = mesh.skin(self._model_for_mesh(mesh, model, state))
         if not len(positions) or not len(mesh.faces):
             return False
 
         if state.get("camera_yaw") is not None:
             yaw = float(state.get("camera_yaw", 0.0))
             eye = (math.sin(yaw) * 6.4, 2.5, math.cos(yaw) * 6.4)
-        elif state.get("moving"):
-            eye = (0.25, 2.45, 7.0)
         else:
-            # Tre quarti frontale: si leggono entrambi gli occhi e il volume
-            # del muso; durante la corsa la camera passa al profilo.
+            # La tavola della camminata è già disegnata di profilo: spostare
+            # la camera sul fianco la guarderebbe di taglio e la ridurrebbe
+            # a una striscia. Idle e movimento condividono quindi la stessa
+            # inquadratura; cambia la mesh, non l'orientamento della scena.
             eye = (6.4, 2.50, 0.0)
         target = (0.12, 1.25, 0.0)
         view = _mat4(look_at(eye, target))
         focal = (h * 0.5) / math.tan(math.radians(32) * 0.5)
         projected, camera = self._project(positions, view, focal, w, h)
         # Le tavole originali sono disegni frontali, non fotografie con
-        # prospettiva: in esportazione una proiezione ortografica mantiene
-        # proporzioni e alpha fedeli. Il volume resta 3D e le superfici
-        # laterali/posteriori continuano a essere rasterizzate; nel browser
-        # e nell'app la camera prospettica resta attiva.
+        # prospettiva. Mantenere la stessa proiezione anche nell'app evita
+        # che muso, guance e zampe cambino proporzione quando il pet si
+        # muove: il volume resta 3D, ma la sua silhouette non si gonfia o si
+        # schiaccia per la sola distanza dalla camera.
         orthographic = bool(state.get("export") and state.get("fixed_scale") is not None)
+        if not orthographic and state.get("fixed_scale") is None:
+            projected = np.column_stack(
+                (
+                    w * 0.5 - focal * camera[:, 0],
+                    h * 0.5 - focal * camera[:, 1],
+                )
+            )
         if orthographic:
             world_scale = max(1e-6, float(mesh.header.get("world_scale") or 1.0))
             pixel_scale = float(state.get("_oversample", 1)) / world_scale
@@ -436,7 +426,8 @@ class PlushRenderer:
                         QPointF(float(points[2, 0]), float(points[2, 1])),
                     ]
                 )
-                uv = mesh.uvs[mesh.faces[index]]
+                uv_source = mesh.ortho_uvs if orthographic else mesh.uvs
+                uv = uv_source[mesh.faces[index]]
                 source = np.column_stack(
                     (
                         uv[:, 0] * (texture.width() - 1),
