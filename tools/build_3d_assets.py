@@ -40,6 +40,8 @@ ORIGINALS = ASSETS / "original"
 JS_OUT = ROOT / "penny" / "rig3d_assets.js"
 sys.path.insert(0, str(ROOT / "penny"))
 
+from original_sources import original_name  # noqa: E402
+
 from penny.rig3d_core import Model3D, transform_point  # noqa: E402
 
 TEXTURE_PAD = 8
@@ -99,31 +101,16 @@ STATES = {}
 for _state, _ref in STATE_REFS.items():
     _sources = {who: f"{who}_{STATE_SUFFIX[_state]}" for who in ("nina", "buddy", "penny")}
     STATES[_state] = {"ref": _ref, "source": _sources}
-# Stati per cui non esiste ancora una tavola dedicata: la pelle resta
-# coerente con una posa originale vicina, mentre il movimento è quello
-# dello stato richiesto.  Le nuove tavole laugh/dance/angry sono invece
-# sorgenti canoniche a tutti gli effetti.
-STATES["belly"]["original"] = {
-    "nina": "nina_happy",
-    "buddy": "buddy_happy",
-    "penny": "penny_belly",
-}
-STATES["play"]["original"] = {
-    "nina": "nina_happy",
-    "buddy": "buddy_play",
-}
-# Anche gli stati che Penny non ha mai avuto come tavola separata ricevono
-# una mesh propria: il movimento non ricade sul riposo soltanto perché il
-# file originale manca.  La pelle resta quella della posa più vicina.
-for _state in ("walk1", "walk2", "walk3", "rear"):
-    STATES[_state]["original"] = {"penny": "penny_idle"}
-# Penny non aveva una tavola "dangle" separata: il file resta il nome
-# storico dello stato, ma la pelle proviene dal disegno originale di riposo.
-STATES["dangle"]["original"] = {
-    "nina": "nina_dangle",
-    "buddy": "buddy_dangle",
-    "penny": "penny_idle",
-}
+# Stati senza una tavola dedicata usano una posa originale pulita e vicina.
+# Il movimento resta quello di STATE_REFS: cambia solo la pelle, mai con
+# tavole generate o già renderizzate (era quel ciclo a rovinare i pet).
+for _state in STATES:
+    STATES[_state]["original"] = {
+        who: original_name(who, _state) for who in ("nina", "buddy", "penny")
+    }
+# Penny usa ``doodle`` per il gioco: la mesh ``play`` non viene pubblicata
+# come doppione. Lo stato resta nel motore, ma non produce un secondo asset.
+SKIP_STATES = {("penny", "play")}
 DETAIL_STATES = {
     "base",
     "dangle",
@@ -938,6 +925,8 @@ def pad_texture(image: Image.Image, pad: int = TEXTURE_PAD) -> Image.Image:
 
 
 def state_available(who: str, state_name: str) -> bool:
+    if (who, state_name) in SKIP_STATES:
+        return False
     source = STATES[state_name]["source"].get(who)
     if not source:
         return False
@@ -996,6 +985,10 @@ def build_asset(who: str, state_name: str, spacing: float) -> dict:
         "who": who,
         "state": state_name,
         "source": source,
+        # Nome della tavola disegnata davvero usata come pelle. Per gli
+        # stati senza disegno dedicato ``source`` resta il nome pubblicato,
+        # mentre questo campo conserva la provenienza canonica.
+        "original_source": state_original(who, state_name),
         "front_texture": front_name,
         "back_texture": back_name,
         "blink_texture": f"{who}_blink_aligned" if state_name == "base" else None,
@@ -1073,11 +1066,18 @@ def main() -> int:
     )
     args = parser.parse_args()
     if args.check:
+        from import_gltf_assets import STATE_CLIPS
+
+        all_states = set(STATES) | set(STATE_CLIPS)
         missing = [
             f"{w}_{s}"
             for w in ("nina", "buddy", "penny")
-            for s in STATES
-            if state_available(w, s) and not (OUT / f"{w}_{s}.p3d").exists()
+            for s in all_states
+            if (
+                (w in ("nina", "buddy") and s in STATE_CLIPS)
+                or (w == "penny" and s in STATES and state_available(w, s))
+            )
+            and not (OUT / f"{w}_{s}.p3d").exists()
         ]
         if missing or not JS_OUT.exists():
             print("Asset mancanti:", ", ".join(missing + [str(JS_OUT)]))
@@ -1093,7 +1093,21 @@ def main() -> int:
     for pattern in ("*.png", "*.p3d"):
         for stale in OUT.glob(pattern):
             stale.unlink()
+    # Nina e Buddy usano i modelli GLB forniti dall'utente, con i loro
+    # materiali e le loro clip.  Le vecchie tavole restano soltanto come
+    # riserva storica e per Penny, che non ha un GLB allegato.
+    provided = set()
+    from import_gltf_assets import STATE_CLIPS, build_character
+
+    for who in ("nina", "buddy"):
+        source = ROOT / "assets_src" / "models" / f"{who.capitalize()}_corpo_coda.glb"
+        if source.exists():
+            print(f"Modello fornito per {who}: {source.name}")
+            build_character(who, STATES)
+            provided.add(who)
     for who in ("nina", "buddy", "penny"):
+        if who in provided:
+            continue
         pad_texture(aligned_blink(who)).save(OUT / f"{who}_blink_aligned.png")
         for state_name in STATES:
             if state_available(who, state_name):

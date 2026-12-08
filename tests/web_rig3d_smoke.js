@@ -99,6 +99,22 @@ for (const who of ["nina", "buddy", "penny"]) {
     if (turningState !== "walk2") {
       throw new Error(`${who}: la svolta sostituisce la mesh con ${turningState}`);
     }
+    if (who !== "penny") {
+      const offset = who === "nina" ? 0.3 : 1.8;
+      const blinkState = context.PennyRig3D.stateNameFor({
+        who, action: "idle", time: (4.49 - offset) * 1000, yaw: -0.25
+      }, who);
+      if (blinkState !== "blink") {
+        throw new Error(`${who}: palpebra 3D non selezionata (${blinkState})`);
+      }
+      const happyBlink = context.PennyRig3D.stateNameFor({
+        who, action: "idle", time: (4.49 - offset) * 1000, yaw: -0.25,
+        happy: true
+      }, who);
+      if (happyBlink !== "happy") {
+        throw new Error(`${who}: il blink sostituisce la posa felice`);
+      }
+    }
     const rearState = context.PennyRig3D.stateNameFor({
       who, action: "rear", turning: false, time: 1000, yaw: 1.0
     }, who);
@@ -147,15 +163,16 @@ for (const who of ["nina", "buddy", "penny"]) {
         `(${minx}, ${miny})-(${maxx}, ${maxy})`);
     }
   }
-  // Tutti gli stati usano la stessa mesh chiusa con la pelle originale.
+  // Nina e Buddy usano i materiali dei GLB forniti (colore per vertice);
+  // Penny conserva invece la pelle originale sul volume chiuso.
   const expectedTextures = {
     nina: {
-      base: "nina_idle", dangle: "nina_dangle", angry: "nina_angry",
-      laugh: "nina_laugh", dance: "nina_dance", belly: "nina_belly"
+      base: "p3d_white", dangle: "p3d_white", angry: "p3d_white",
+      laugh: "p3d_white", dance: "p3d_white", belly: "p3d_white"
     },
     buddy: {
-      base: "buddy_idle", dangle: "buddy_dangle", angry: "buddy_angry",
-      laugh: "buddy_laugh", dance: "buddy_dance", belly: "buddy_belly"
+      base: "p3d_white", dangle: "p3d_white", angry: "p3d_white",
+      laugh: "p3d_white", dance: "p3d_white", belly: "p3d_white"
     },
     penny: {
       base: "penny_idle", dangle: "penny_dangle", angry: "penny_angry",
@@ -175,15 +192,34 @@ for (const who of ["nina", "buddy", "penny"]) {
     if (!renderer.render(skinState)) throw new Error(`${who}: modello non reso`);
     const asset = context.PennyRig3D.getAsset(who, stateName);
     const expected = expectedTextures[who][stateName];
+    const provided = who === "nina" || who === "buddy";
     if (!asset || asset.header.front_texture !== expected ||
-        asset.header.back_texture !== `${expected}_back`) {
-      throw new Error(`${who}/${stateName}: texture originale non applicata`);
+        asset.header.back_texture !== (provided ? expected : `${expected}_back`)) {
+      throw new Error(`${who}/${stateName}: materiale non applicato`);
+    }
+    if (provided) {
+      if (asset.header.geometry !== "provided_gltf_rig" ||
+          !asset.header.source_model ||
+          !fs.existsSync(path.join(root, asset.header.source_model)) ||
+          !asset.header.source_clip ||
+          asset.header.material !== "vertex_colors" ||
+          asset.header.vertex_colors !== true ||
+          asset.header.static_pose !== true ||
+          !asset.colors || asset.colors.length !== asset.header.vertices * 3) {
+        throw new Error(`${who}/${stateName}: modello glTF fornito non valido`);
+      }
+    } else if (!asset.header.original_source ||
+        !/^(nina|buddy|penny)_(idle|happy|sad|thinking|sleep|walk[123]|rear|groom|play|doodle|dangle|blink)$/.test(
+          asset.header.original_source)) {
+      throw new Error(`${who}/${stateName}: provenienza originale non valida`);
     }
     if (asset.header.kind !== "continuous_plush_mesh" ||
-        asset.header.material !== "original_texture" ||
-        asset.header.vertex_colors !== false ||
-        asset.header.vertices < 800 || asset.colors !== null ||
-        !asset.frontIndices.length || !asset.backIndices.length) {
+        (provided ? asset.header.material !== "vertex_colors"
+                  : asset.header.material !== "original_texture") ||
+        asset.header.vertices < 800 ||
+        (provided ? asset.colors === null : asset.colors !== null) ||
+        !asset.frontIndices.length ||
+        (!provided && !asset.backIndices.length)) {
       throw new Error(`${who}/${stateName}: mesh continua incompleta`);
     }
     if (!renderer.isReady(skinState)) {

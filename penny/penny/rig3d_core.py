@@ -55,6 +55,22 @@ def state_asset_for(who: str, state: dict) -> str:
         return "happy"
     if state.get("sad") or action == "sad":
         return "sad"
+    # I GLB non hanno blend shape: il blink è una mesh con le palpebre
+    # chiuse.  Si attiva soltanto nel riposo neutro, così non sostituisce
+    # per un istante una posa allegra/triste o un gesto.
+    offset = 0.7 if who == "penny" else (0.3 if who == "nina" else 1.8)
+    phase = (float(state.get("time", 0.0)) / 1000.0 + offset) % 4.7
+    closed = 4.38 < phase < 4.60
+    if (
+        not state.get("reduced")
+        and not state.get("moving")
+        and action == "idle"
+        and not state.get("happy")
+        and not state.get("reacting")
+        and not state.get("sad")
+        and (closed or state.get("blink"))
+    ):
+        return "blink"
     if state.get("moving") or action in ("walk", "run", "follow", "zoom"):
         frame = state.get("walk_frame")
         if frame is None:

@@ -359,7 +359,7 @@ function loadRig3DBundle(who) {
 const RIG_TEXTURE_BASE = "assets/textures";
 const RIG_TEXTURE_BASES = [RIG_TEXTURE_BASE];
 const SPRITE_DATA = Object.fromEntries(
-  ["nina_idle", "nina_walk1", "nina_walk2", "nina_walk3", "nina_happy", "nina_blink", "nina_rear", "nina_groom", "nina_sleep", "nina_thinking", "nina_sad", "nina_angry", "nina_laugh", "nina_dance", "nina_belly", "nina_grab", "nina_lift", "nina_lift_left", "nina_lift_right", "nina_rise", "nina_rise_left", "nina_rise_right", "nina_dangle", "nina_dangle_left", "nina_dangle_right", "nina_held", "nina_held_left", "nina_held_right", "nina_fall", "nina_fall_left", "nina_fall_right", "buddy_idle", "buddy_walk1", "buddy_walk2", "buddy_walk3", "buddy_happy", "buddy_blink", "buddy_rear", "buddy_play", "buddy_sleep", "buddy_thinking", "buddy_sad", "buddy_angry", "buddy_laugh", "buddy_dance", "buddy_belly", "buddy_grab", "buddy_lift", "buddy_lift_left", "buddy_lift_right", "buddy_rise", "buddy_rise_left", "buddy_rise_right", "buddy_dangle", "buddy_dangle_left", "buddy_dangle_right", "buddy_held", "buddy_held_left", "buddy_held_right", "buddy_fall", "buddy_fall_left", "buddy_fall_right", "penny_idle", "penny_happy", "penny_blink", "penny_doodle", "penny_sleep", "penny_thinking", "penny_sad", "penny_angry", "penny_laugh", "penny_dance", "penny_belly", "penny_walk1", "penny_walk2", "penny_walk3", "penny_rear", "penny_grab", "penny_lift", "penny_lift_left", "penny_lift_right", "penny_rise", "penny_rise_left", "penny_rise_right", "penny_dangle", "penny_dangle_left", "penny_dangle_right", "penny_held", "penny_held_left", "penny_held_right", "penny_fall", "penny_fall_left", "penny_fall_right"].map(n => [n, `assets/sprites/${n}.png`]))
+  ["nina_idle", "nina_walk1", "nina_walk2", "nina_walk3", "nina_happy", "nina_blink", "nina_rear", "nina_groom", "nina_play", "nina_sleep", "nina_thinking", "nina_sad", "nina_angry", "nina_laugh", "nina_dance", "nina_belly", "nina_grab", "nina_lift", "nina_lift_left", "nina_lift_right", "nina_rise", "nina_rise_left", "nina_rise_right", "nina_dangle", "nina_dangle_left", "nina_dangle_right", "nina_held", "nina_held_left", "nina_held_right", "nina_fall", "nina_fall_left", "nina_fall_right", "buddy_idle", "buddy_walk1", "buddy_walk2", "buddy_walk3", "buddy_happy", "buddy_blink", "buddy_rear", "buddy_play", "buddy_sleep", "buddy_thinking", "buddy_sad", "buddy_angry", "buddy_laugh", "buddy_dance", "buddy_belly", "buddy_grab", "buddy_lift", "buddy_lift_left", "buddy_lift_right", "buddy_rise", "buddy_rise_left", "buddy_rise_right", "buddy_dangle", "buddy_dangle_left", "buddy_dangle_right", "buddy_held", "buddy_held_left", "buddy_held_right", "buddy_fall", "buddy_fall_left", "buddy_fall_right", "penny_idle", "penny_happy", "penny_blink", "penny_doodle", "penny_sleep", "penny_thinking", "penny_sad", "penny_angry", "penny_laugh", "penny_dance", "penny_belly", "penny_walk1", "penny_walk2", "penny_walk3", "penny_rear", "penny_grab", "penny_lift", "penny_lift_left", "penny_lift_right", "penny_rise", "penny_rise_left", "penny_rise_right", "penny_dangle", "penny_dangle_left", "penny_dangle_right", "penny_held", "penny_held_left", "penny_held_right", "penny_fall", "penny_fall_left", "penny_fall_right"].map(n => [n, `assets/sprites/${n}.png`]))
 // Niente campanelli o registrazioni: l'unico audio è una breve melodia
 // sintetizzata al passaggio del mouse, dopo un gesto di consenso.
 const AUDIO_DATA = Object.fromEntries(
@@ -1104,7 +1104,7 @@ const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare 
 
   const WALK_CYCLE = ["walk1", "walk2", "walk3", "walk2"];
   const STATIC_STATE_MESHES = new Set([
-    "angry", "happy", "sad", "thinking", "sleep", "walk1", "walk2", "walk3",
+    "angry", "blink", "happy", "sad", "thinking", "sleep", "walk1", "walk2", "walk3",
     "groom", "rear", "play", "doodle", "laugh", "dance", "belly"
   ]);
 
@@ -1145,6 +1145,15 @@ const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare 
       return availableState(pet, "happy");
     }
     if (s.sad || action === "sad") return availableState(pet, "sad");
+    // Il blink 3D è una mesh con le palpebre chiuse: non dipende più da
+    // una texture 2D e non sovrascrive pose emotive o azioni.
+    const blinkOffset = pet === "penny" ? 0.7 : (pet === "nina" ? 0.3 : 1.8);
+    const blinkPhase = ((s.time || 0) / 1000 + blinkOffset) % 4.7;
+    if (!s.reduced && !s.moving && action === "idle" &&
+        !s.happy && !s.reacting && !s.sad &&
+        (s.blink || (blinkPhase > 4.38 && blinkPhase < 4.60))) {
+      return availableState(pet, "blink");
+    }
     if (s.moving || action === "walk" || action === "run" ||
         action === "follow" || action === "zoom") {
       const raw = s.walk_frame === undefined
@@ -1161,7 +1170,8 @@ const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare 
 
   function applyAssetPose(model, state, stateName, asset) {
     applyPose(model, state);
-    if (!STATIC_STATE_MESHES.has(stateName)) return;
+    if (!STATIC_STATE_MESHES.has(stateName) &&
+        !(asset && asset.header && asset.header.static_pose)) return;
     // La mesh contiene già la postura della tavola originale. Conserviamo
     // soltanto il moto globale del pet: inclinazioni e imbardate della
     // postura non devono essere applicate una seconda volta. In particolare
@@ -2115,7 +2125,8 @@ const CHARS = {
   nina:  { name: "Nina",  kind: "cat", idle: "nina_idle",
            walk: ["nina_walk1","nina_walk2","nina_walk3","nina_walk2"],
            happy: "nina_happy", blink: "nina_blink", rear: "nina_rear",
-           groom: "nina_groom", sleep: "nina_sleep", think: "nina_thinking",
+           groom: "nina_groom", play: "nina_play", sleep: "nina_sleep",
+           think: "nina_thinking",
            angry: "nina_angry", dance: "nina_dance", laugh: "nina_laugh",
            belly: "nina_belly",
            lines: { pet: ["prrr… 😽 Ecco, proprio lì.", "Mmmh, che coccole perfette…",

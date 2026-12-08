@@ -61,7 +61,8 @@ class SiteTests(unittest.TestCase):
                 re.S,
             ).group(1)
         )
-        self.assertEqual(len(sprites), 93)
+        self.assertEqual(len(sprites), 94)
+        self.assertIn("nina_play", sprites)
         self.assertEqual(len(sounds), 0)
         for name in sprites:
             matches = list((DOCS / "assets" / "sprites").glob(name + ".*"))
@@ -82,7 +83,7 @@ class SiteTests(unittest.TestCase):
                 re.S,
             ).group(1)
         )
-        self.assertEqual(len(sprites), 93)
+        self.assertEqual(len(sprites), 94)
         self.assertIn(".png", self.index)
         self.assertNotIn("assets/sprites/${n}.webp", self.index)
         source = ROOT / "penny" / "penny" / "characters" / "assets"
@@ -166,14 +167,23 @@ class SiteTests(unittest.TestCase):
     def test_materiale_3d_continuo_e_collottola(self):
         # Il volume è 3D, ma la pelle resta quella originale disegnata: le
         # texture complete non vengono sostituite da materiali procedurali.
+        # Nina e Buddy usano i materiali dei GLB forniti: il P3D non
+        # referenzia più le vecchie pelli estratte dalle tavole.
+        for name in ("p3d_white", "penny_blink_aligned"):
+            self.assertTrue((DOCS / "assets" / "textures" / f"{name}.png").exists(), name)
+        # Nina e Buddy chiudono gli occhi con la mesh ``blink``: le vecchie
+        # palpebre 2D non devono restare pubblicate come texture orfane.
+        for name in ("nina_blink_aligned", "buddy_blink_aligned"):
+            self.assertFalse((DOCS / "assets" / "textures" / f"{name}.png").exists(), name)
         for name in (
             "nina_idle",
             "buddy_idle",
-            "penny_idle",
             "nina_dangle",
             "buddy_dangle",
-            "penny_dangle",
         ):
+            self.assertFalse((DOCS / "assets" / "textures" / f"{name}.png").exists(), name)
+        # Penny conserva invece la pelle originale sul volume.
+        for name in ("penny_idle", "penny_dangle"):
             self.assertTrue((DOCS / "assets" / "textures" / f"{name}.png").exists(), name)
         # Le vecchie pelli 2D per osso non fanno più parte del sito.
         for name in ("rig_nina_head", "rig_buddy_head"):
@@ -222,8 +232,16 @@ class SiteTests(unittest.TestCase):
                 self.assertEqual(header["who"], who)
                 self.assertEqual(header["state"], state)
                 self.assertEqual(header["kind"], "continuous_plush_mesh")
-                self.assertEqual(header["material"], "original_texture")
-                self.assertFalse(header["vertex_colors"])
+                provided = who in ("nina", "buddy")
+                if provided:
+                    self.assertEqual(header["geometry"], "provided_gltf_rig")
+                    self.assertEqual(header["material"], "vertex_colors")
+                    self.assertTrue(header["vertex_colors"])
+                    self.assertTrue(header["static_pose"])
+                    self.assertTrue((ROOT / header["source_model"]).is_file(), key)
+                else:
+                    self.assertEqual(header["material"], "original_texture")
+                    self.assertFalse(header["vertex_colors"])
                 expected = {
                     "nina": {
                         "base": "nina_idle",
@@ -250,17 +268,24 @@ class SiteTests(unittest.TestCase):
                         "belly": "penny_belly",
                     },
                 }[who][state]
-                self.assertEqual(header["front_texture"], expected)
-                self.assertEqual(header["back_texture"], expected + "_back")
-                if state == "base":
-                    self.assertEqual(header["blink_texture"], f"{who}_blink_aligned")
-                else:
+                if provided:
+                    self.assertEqual(header["front_texture"], "p3d_white")
+                    self.assertEqual(header["back_texture"], "p3d_white")
                     self.assertIsNone(header["blink_texture"])
+                    self.assertEqual(header["bones"], ["hips"])
+                    self.assertEqual(header["back_triangles"], 0)
+                else:
+                    self.assertEqual(header["front_texture"], expected)
+                    self.assertEqual(header["back_texture"], expected + "_back")
+                    if state == "base":
+                        self.assertEqual(header["blink_texture"], f"{who}_blink_aligned")
+                    else:
+                        self.assertIsNone(header["blink_texture"])
+                    self.assertIn("head", header["bones"])
+                    self.assertGreater(header["back_triangles"], 500)
                 self.assertGreater(header["vertices"], 800)
                 self.assertGreater(header["front_triangles"], 500)
-                self.assertGreater(header["back_triangles"], 500)
-                self.assertIn("head", header["bones"])
-                if who != "penny":
+                if who != "penny" and not provided:
                     self.assertIn("scruff", header["bones"])
 
         build = (ROOT / "tools" / "build_3d_assets.py").read_text(encoding="utf-8")
@@ -385,6 +410,17 @@ class SiteTests(unittest.TestCase):
     def test_video_non_scaricato_alla_apertura(self):
         self.assertIn('preload="none"', self.pocket)
         self.assertNotIn("autoplay", self.pocket)
+
+    def test_video_pubblicato_e_il_loop_dei_modelli_correnti(self):
+        # Il vecchio MP4 conteneva le tavole rovinate: il sito e la demo
+        # tascabile devono incorporare lo stesso loop 3D aggiornato.
+        source = ROOT / "penny" / "demo_loop.mp4"
+        self.assertTrue(source.is_file())
+        self.assertEqual((DOCS / "assets" / "penny-demo.mp4").read_bytes(), source.read_bytes())
+        demo = (ROOT / "penny" / "demo.html").read_text(encoding="utf-8")
+        match = re.search(r"data:video/mp4;base64,([A-Za-z0-9+/=]+)", demo)
+        self.assertIsNotNone(match)
+        self.assertEqual(base64.b64decode(match.group(1)), source.read_bytes())
 
 
 if __name__ == "__main__":

@@ -1,14 +1,20 @@
 #!/usr/bin/env python3
-"""Ritratti e scene del sito resi dai modelli 3D peluche.
+"""Ritratti, scene e loop video del sito resi dai modelli 3D peluche.
 
-Ogni personaggio è una singola mesh volumetrica, deformata dallo scheletro e
-texturizzata con le tavole originali: non si compongono arti o ritagli 2D.
-Qui il modello viene soltanto inquadrato su sfondi fotografici/da desktop.
+Nina e Buddy usano le mesh e i materiali dei GLB forniti; Penny conserva la
+propria tavola originale sul volume.  Non si compongono arti o ritagli 2D:
+il modello viene soltanto inquadrato su sfondi fotografici/da desktop.
 """
 
 from __future__ import annotations
 
+import base64
+import json
+import math
 import os
+import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -73,6 +79,150 @@ def place(canvas: Image.Image, pet: Image.Image, cx: int, floor: int, height: in
     x = int(cx - width / 2)
     y = int(floor - height)
     canvas.alpha_composite(pet, (x, y))
+
+
+VIDEO_SOURCE = ROOT / "penny" / "demo_loop.mp4"
+VIDEO_CACHE = ROOT / ".scratch" / "penny-demo.mp4"
+
+
+def demo_loop() -> Path | None:
+    """Breve filmato degli stessi modelli 3D usati nelle schermate.
+
+    Il vecchio MP4 incorporato nella demo tascabile conteneva le tavole
+    precedenti: lasciarlo nel sito avrebbe continuato a mostrare immagini
+    rovinate anche dopo la sostituzione degli sprite.  Qui pochi fotogrammi
+    chiave vengono composti con i modelli correnti e codificati in H.264.
+    """
+    refresh = os.environ.get("PENNY_REFRESH_DEMO_VIDEO") == "1"
+    if VIDEO_SOURCE.exists() and not refresh:
+        return VIDEO_SOURCE
+    try:
+        import imageio_ffmpeg
+    except ImportError:
+        imageio_ffmpeg = None
+    if imageio_ffmpeg is None:
+        return VIDEO_SOURCE if VIDEO_SOURCE.exists() else None
+
+    width, height, fps = 820, 460, 24
+    poses = {
+        "nina": {
+            "idle": {},
+            "happy": {"happy": True, "reacting": True, "time": 900},
+            "play": {"action": "play", "time": 600},
+            "walk1": {"action": "walk", "moving": True, "time": 100, "speed": 80},
+            "walk2": {"action": "walk", "moving": True, "time": 310, "speed": 80},
+            "walk3": {"action": "walk", "moving": True, "time": 520, "speed": 80},
+        },
+        "buddy": {
+            "idle": {},
+            "happy": {"happy": True, "reacting": True, "time": 1100},
+            "dance": {"action": "dance", "time": 900},
+            "walk1": {"action": "walk", "moving": True, "time": 100, "speed": 80},
+            "walk2": {"action": "walk", "moving": True, "time": 310, "speed": 80},
+            "walk3": {"action": "walk", "moving": True, "time": 520, "speed": 80},
+        },
+        "penny": {
+            "idle": {},
+            "happy": {"happy": True, "reacting": True, "time": 1000},
+            "doodle": {"action": "play", "time": 900},
+            "walk1": {"action": "walk", "moving": True, "time": 100, "speed": 70},
+            "walk2": {"action": "walk", "moving": True, "time": 310, "speed": 70},
+            "walk3": {"action": "walk", "moving": True, "time": 520, "speed": 70},
+        },
+    }
+    sprites = {
+        who: {name: render_pet(who, state, size=512) for name, state in states.items()}
+        for who, states in poses.items()
+    }
+
+    def frame(index: int) -> Image.Image:
+        t = index / fps
+        canvas = background(width, height, (42, 54, 86), (16, 22, 38))
+        draw = ImageDraw.Draw(canvas)
+        draw.rounded_rectangle(
+            (22, 20, width - 22, height - 22),
+            radius=28,
+            outline=(140, 160, 220, 90),
+            width=2,
+        )
+        draw.text((46, 38), "Penny & Friends", fill=(238, 242, 255, 255))
+        draw.text((47, 62), "Nina · Buddy · Penny", fill=(180, 195, 230, 255))
+        draw.rectangle((0, 384, width, height), fill=(120, 150, 146, 55))
+        draw.line((0, 384, width, 384), fill=(220, 235, 255, 70), width=2)
+
+        if t < 2.0:
+            names = {"nina": "idle", "buddy": "idle", "penny": "idle"}
+        elif t < 4.0:
+            names = {"nina": "play", "buddy": "dance", "penny": "doodle"}
+        elif t < 6.0:
+            step = ("walk1", "walk2", "walk3", "walk2")[int(t * 6) % 4]
+            names = {"nina": step, "buddy": step, "penny": step}
+        else:
+            names = {"nina": "happy", "buddy": "happy", "penny": "happy"}
+        layout = (
+            ("nina", 190, 236, 220),
+            ("buddy", 625, 236, 220),
+            ("penny", 410, 254, 246),
+        )
+        for who, cx, floor, pet_height in layout:
+            bob = 0.0
+            if t < 2.0:
+                bob = 5 * math.sin(t * 2.4 + (0 if who == "nina" else 1.2))
+            elif t < 4.0:
+                bob = 12 * abs(math.sin(t * 4.0 + (0 if who == "buddy" else 1)))
+            elif t < 6.0:
+                bob = 4 * abs(math.sin(t * 8.0))
+            pet = sprites[who][names[who]]
+            shadow(canvas, cx, floor + 6, int(pet_height * 0.64))
+            place(canvas, pet, cx, int(floor + bob), pet_height)
+        return canvas.convert("RGB")
+
+    ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    VIDEO_CACHE.parent.mkdir(parents=True, exist_ok=True)
+    command = [
+        ffmpeg,
+        "-y",
+        "-loglevel",
+        "error",
+        "-f",
+        "rawvideo",
+        "-vcodec",
+        "rawvideo",
+        "-pix_fmt",
+        "rgb24",
+        "-s",
+        f"{width}x{height}",
+        "-r",
+        str(fps),
+        "-i",
+        "-",
+        "-an",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "medium",
+        "-crf",
+        "22",
+        "-pix_fmt",
+        "yuv420p",
+        "-movflags",
+        "+faststart",
+        str(VIDEO_CACHE),
+    ]
+    process = subprocess.Popen(command, stdin=subprocess.PIPE)
+    assert process.stdin is not None
+    try:
+        for index in range(fps * 8):
+            process.stdin.write(np.asarray(frame(index), dtype=np.uint8).tobytes())
+    finally:
+        process.stdin.close()
+    if process.wait() != 0:
+        raise RuntimeError("codifica del video demo non riuscita")
+    # Il sorgente versionato rende la build riproducibile anche senza il
+    # codificatore; la rigenerazione è esplicita per non riscrivere un
+    # binario a ogni build.
+    shutil.copyfile(VIDEO_CACHE, VIDEO_SOURCE)
+    return VIDEO_SOURCE
 
 
 def portrait(who: str, mood: str) -> Image.Image:
@@ -163,6 +313,68 @@ def chat_scene(app: QApplication) -> Image.Image:
     return canvas.convert("RGB")
 
 
+def sync_pocket_media() -> None:
+    """Allinea la demo tascabile ai ritratti 3D appena generati.
+
+    ``build_site.py`` estrae i ritratti incorporati in ``demo.html``: senza
+    questo passaggio una build successiva ripubblicherebbe le vecchie
+    immagini e annullerebbe la sostituzione dei modelli.
+    """
+    demo = ROOT / "penny" / "demo.html"
+    text = demo.read_text(encoding="utf-8")
+    match = re.search(r"var PORTRAITS = (\{.*?\});", text, re.S)
+    if not match:
+        raise SystemExit("PORTRAITS non trovato in penny/demo.html")
+    portraits = json.loads(match.group(1))
+    for pet, moods in portraits.items():
+        for mood in moods:
+            path = OUT / f"{pet}_{mood}.jpg"
+            payload = base64.b64encode(path.read_bytes()).decode("ascii")
+            portraits[pet][mood] = f"data:image/jpeg;base64,{payload}"
+    # Prima si sostituiscono hero/schermate fuori dal blocco PORTRAITS:
+    # i data URI dei ritratti non devono essere scambiati per quelli delle
+    # altre immagini della pagina.
+    marker = 'var PORTRAITS = {"__PENNY_PORTRAITS__"};'
+    text = re.sub(
+        r"var PORTRAITS = \{.*?\};",
+        marker,
+        text,
+        count=1,
+        flags=re.S,
+    )
+    video = demo_loop()
+    replacements = [
+        OUT / "hero.jpg",
+        OUT / "shot-1.jpg",
+        OUT / "shot-2.jpg",
+        OUT / "shot-3.jpg",
+        OUT / "shot-4.jpg",
+    ]
+    image_no = 0
+    pattern = re.compile(r"data:([^;\"\')]+);base64,([^\"\')]+)")
+
+    def replace_uri(found: re.Match) -> str:
+        nonlocal image_no
+        if found.group(1) == "video/mp4":
+            if video is None:
+                return found.group(0)
+            payload = base64.b64encode(video.read_bytes()).decode("ascii")
+            return f"data:video/mp4;base64,{payload}"
+        path = replacements[min(image_no, len(replacements) - 1)]
+        image_no += 1
+        payload = base64.b64encode(path.read_bytes()).decode("ascii")
+        return f"data:image/jpeg;base64,{payload}"
+
+    text = pattern.sub(replace_uri, text)
+    text = text.replace(
+        marker,
+        "var PORTRAITS = " + json.dumps(portraits, ensure_ascii=False) + ";",
+        1,
+    )
+    demo.write_text(text, encoding="utf-8")
+    print("  ✓ penny/demo.html (ritratti e schermate 3D)")
+
+
 def main() -> int:
     app = QApplication.instance() or QApplication(["penny-site-media"])
     _ = app
@@ -184,6 +396,7 @@ def main() -> int:
         dest = OUT / name
         image.save(dest, quality=92, optimize=True)
         print(f"  ✓ {dest.relative_to(ROOT)}")
+    sync_pocket_media()
     return 0
 
 

@@ -6,10 +6,11 @@ Uscita:    docs/ (pronta per GitHub Pages)
 
 La demo principale non contiene più immagini/audio in base64: gli sprite
 vengono copiati in docs/assets come PNG e i WAV ricampionati a 22 kHz.
-Ritratti e scene sono nuove rese dei modelli 3D peluche, salvate in JPEG.
-Niente WebP: anche in modalità lossless Chrome/Skia può ricampionare in modo
-diverso i bordi semitrasparenti. La pagina risultante non effettua alcuna
-richiesta a server o API esterne.
+Ritratti e scene restano quelli originali incorporati nella demo tascabile,
+estratte byte per byte: non vengono sostituiti da render automatici né
+ricompressi. Anche gli sprite restano PNG, perché il WebP può essere
+ricampionato diversamente sui bordi semitrasparenti dal browser.
+La pagina risultante non effettua alcuna richiesta a server o API esterne.
 
 Uso:
     python3 tools/build_site.py
@@ -23,7 +24,6 @@ import base64
 import json
 import re
 import shutil
-import subprocess
 import sys
 import wave
 from pathlib import Path
@@ -36,41 +36,6 @@ ASSET_SRC = ROOT / "penny" / "penny" / "characters" / "assets"
 OUT = ROOT / "docs"
 
 DATA_URI = re.compile(r"data:([^;\"')]+);base64,([^\"')]+)")
-
-
-def optimize_image(src: Path, dest: Path, enabled: bool) -> Path:
-    """Converte in WebP senza perdere i colori delle tavole pixel-art.
-
-    Il WebP lossy creava aloni e cambiava le tinte piatte degli sprite: per
-    questi asset la fedeltà visiva conta più della massima compressione.
-    """
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    if enabled and shutil.which("convert"):
-        command = ["convert", str(src), "-strip"]
-        if dest.suffix.lower() == ".webp":
-            command += [
-                "-define",
-                "webp:lossless=true",
-                "-quality",
-                "100",
-            ]
-        else:
-            command += ["-quality", "82"]
-        command.append(str(dest))
-        try:
-            subprocess.run(
-                command,
-                check=True,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                timeout=30,
-            )
-            return dest
-        except (OSError, subprocess.SubprocessError):
-            pass
-    fallback = dest.with_suffix(src.suffix.lower())
-    shutil.copyfile(src, fallback)
-    return fallback
 
 
 def optimize_wav(src: Path, dest: Path, enabled: bool) -> None:
@@ -272,13 +237,15 @@ def build_motion(optimize: bool) -> None:
     (OUT / "index.html").write_text(text, encoding="utf-8")
 
 
-def build_pocket(optimize: bool) -> None:
+def build_pocket() -> None:
     text = DEMO.read_text(encoding="utf-8")
     match = re.search(r"var PORTRAITS = (\{.*?\});", text, re.S)
     if not match:
         raise SystemExit("PORTRAITS non trovato nella demo tascabile")
     portraits = json.loads(match.group(1))
-    # JPEG opaco: niente WebP per nessuna immagine del sito.
+    # Ritratti e scene sono i JPEG originali già incorporati nella demo:
+    # scriverli byte per byte evita sia i vecchi render 3D sia una seconda
+    # compressione con perdita.
     ext = ".jpg"
     mapping: dict[str, dict[str, str]] = {}
     for pet, moods in portraits.items():
@@ -288,12 +255,10 @@ def build_pocket(optimize: bool) -> None:
             if not parsed:
                 raise SystemExit(f"Ritratto non valido: {pet}/{mood}")
             raw = base64.b64decode(parsed.group(2))
-            src = OUT / ".tmp_portrait.jpg"
-            src.write_bytes(raw)
             dest = OUT / "assets" / "portraits" / f"{pet}_{mood}{ext}"
-            actual = optimize_image(src, dest, optimize)
-            src.unlink()
-            mapping[pet][mood] = f"assets/portraits/{actual.name}"
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(raw)
+            mapping[pet][mood] = f"assets/portraits/{dest.name}"
     text = re.sub(
         r"var PORTRAITS = \{.*?\};",
         "var PORTRAITS = " + json.dumps(mapping, ensure_ascii=False) + ";",
@@ -317,12 +282,10 @@ def build_pocket(optimize: bool) -> None:
             return "assets/penny-demo.mp4"
         image_no += 1
         name = "hero" if image_no == 1 else f"shot-{image_no - 1}"
-        src = OUT / f".tmp_{name}.jpg"
-        src.write_bytes(raw)
         dest = OUT / "assets" / "portraits" / f"{name}{ext}"
-        actual = optimize_image(src, dest, optimize)
-        src.unlink()
-        rel = f"assets/portraits/{actual.name}"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(raw)
+        rel = f"assets/portraits/{dest.name}"
         if image_no == 1:
             hero_rel = rel
         return rel
@@ -361,15 +324,6 @@ def main() -> int:
 
     cname = OUT / "CNAME"
     saved_cname = cname.read_text(encoding="utf-8") if cname.exists() else None
-    # Ritratti e scene sono generati dal motore 3D e versionati: in CI o in
-    # un ambiente senza Qt/NumPy restano quelli già verificati, invece di
-    # far fallire l'intera build statica o tornare alle vecchie tavole.
-    media_dir = OUT / "assets" / "portraits"
-    saved_media = (
-        {path.name: path.read_bytes() for path in media_dir.glob("*") if path.is_file()}
-        if media_dir.is_dir()
-        else {}
-    )
     # Documentazione di release e note manuali vivono accanto al sito
     # generato: non vanno cancellate a ogni rebuild.
     saved_markdown = (
@@ -387,20 +341,10 @@ def main() -> int:
     (OUT / ".nojekyll").write_text("", encoding="utf-8")
 
     build_motion(not args.no_optimize)
-    build_pocket(not args.no_optimize)
-    # Ritratti, hero e schermate sono nuove rese dei modelli 3D, non le
-    # vecchie tavole incorporate nella demo tascabile. Se gli strumenti di
-    # rendering non sono installati, conserviamo i media 3D già presenti.
-    try:
-        from build_media import main as build_media
-    except (ImportError, OSError) as error:
-        print(f"⚠ Rendering 3D non disponibile ({error}); uso i media già generati.")
-        if saved_media:
-            media_dir.mkdir(parents=True, exist_ok=True)
-            for name, content in saved_media.items():
-                (media_dir / name).write_bytes(content)
-    else:
-        build_media()
+    # build_pocket estrae ritratti, hero e schermate originali incorporati
+    # nella demo. Non li sostituiamo con render 3D automatici: le tavole
+    # restano quelle disegnate e verificate.
+    build_pocket()
 
     # La pagina 404 riporta alla demo senza dipendere da percorsi assoluti.
     (OUT / "404.html").write_text(

@@ -103,14 +103,13 @@ def save_lift(path: Path, image: Image.Image, scale: float) -> None:
 
 
 def normal_states(who: str) -> dict[str, dict]:
-    # Il battito è sfalsato per personaggio: il fotogramma di blink deve
-    # cadere nella breve chiusura degli occhi, non in un istante qualsiasi.
-    blink_offset = {"nina": 0.3, "buddy": 1.8, "penny": 0.7}[who]
-    blink_time = int(round((4.49 - blink_offset) * 1000))
     states = {
         "idle": {},
         "happy": {"time": 1200, "happy": True, "reacting": True},
-        "blink": {"time": blink_time},
+        # La palpebra è geometria dedicata: forziamo la mesh blink ma
+        # manteniamo lo stesso istante/bob della posa di riposo, così fra
+        # idle e blink cambiano soltanto gli occhi.
+        "blink": {"time": 1000, "blink": True},
         "sad": {"time": 1200, "sad": True},
         "thinking": {"action": "think"},
         "sleep": {"action": "sleep", "sleeping": True},
@@ -140,7 +139,10 @@ def normal_states(who: str) -> dict[str, dict]:
                 "time": ms,
             }
         states["rear"] = {"action": "rear", "time": 700}
-    states["play"] = {"action": "play", "time": 600}
+    if who != "penny":
+        # Il gioco di Penny usa ``doodle``: un secondo sprite ``play``
+        # sarebbe un doppione e viene rimosso dalla standardizzazione.
+        states["play"] = {"action": "play", "time": 600}
     states["laugh"] = {"action": "laugh", "time": 900}
     states["dance"] = {"action": "dance", "time": 900}
     states["angry"] = {"action": "think", "angry": True, "time": 1100}

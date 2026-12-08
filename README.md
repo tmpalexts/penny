@@ -46,7 +46,7 @@ orecchie, pelo e movimenti diversi da quelli di Buddy e Penny.
 | 🚶 **Vivono da soli** | Camminano, saltano, si voltano, si stiracchiano e ogni tanto fanno una sorpresa. |
 | 🌅 **Seguono il ritmo del giorno** | Energia, sonno e attività cambiano con l'ora e con il carattere di ciascuno. |
 | 🧠 **Non sono mai prevedibili** | Ritmo vitale, catena di Markov e memoria anti-ripetizione guidano le azioni. |
-| 🦴 **Hanno un vero corpo 3D** | Nina, Buddy e Penny sono mesh volumetriche continue con scheletro, profondità reale e le texture originali disegnate: non ruotano come carte né sono collage di parti 2D. |
+| 🦴 **Hanno un vero corpo 3D** | Nina e Buddy usano le mesh e i materiali dei GLB forniti; Penny ha un volume costruito dalla tavola originale. Scheletro, profondità e pose sono reali: non ruotano come carte né sono collage di parti 2D. |
 | 🎾 **Giocano con te** | Palla, biscotti, coccole, corsa, ballo e «segui il cursore». |
 | 🖐️ **Puoi prenderli in braccio** | Trascinali delicatamente: penzolano, scalciando e poi tornano sul pavimento, anche su più monitor. |
 | 💤 **Hanno bisogni e routine** | Energia e allegria cambiano; di notte dormono e puoi svegliarli con un tocco. |
@@ -256,6 +256,9 @@ servizi di analisi.
 │   └── requirements.txt
 ├── docs/                      # sito statico pubblicato su GitHub Pages
 ├── tools/                     # build sito, bundle desktop/Android e release
+│   ├── rebuild_original_art.py # tavole originali, senza keying del pelo
+│   ├── import_gltf_assets.py  # Nina e Buddy dai GLB forniti, con clip
+│   ├── standardize_sprites.py # ritaglio/scala comuni, senza inpainting
 │   ├── build_desktop.py       # PyInstaller, smoke test, SBOM e installer
 │   ├── build_android.py       # APK/AAB, firma e SBOM Android
 │   └── release_manifest.py    # checksum e metadati update/rollback
@@ -279,16 +282,29 @@ Il **ritmo vitale** combina quattro ingredienti:
 4. una memoria che penalizza ripetizioni e percorsi già fatti.
 
 Nina, Buddy e Penny condividono il motore 3D ma hanno volumi, proporzioni,
-ritmi, appoggi e texture differenti. Le silhouette originali vengono gonfiate
-in superfici chiuse (`tools/build_3d_assets.py`): un'unica mesh continua per
-personaggio e stato viene deformata da pesi scheletrici morbidi, mentre la
-pelle resta quella disegnata in origine. Fronte e retro hanno materiali
-distinti, così il volume non sembra una tavola né un collage di parti 2D.
-Le pose e gli sprite di riserva sono resi dalla stessa mesh.
+ritmi, appoggi e materiali differenti. Nina e Buddy usano i modelli GLB
+forniti in `assets_src/models/`: `tools/import_gltf_assets.py` ne campiona
+le clip, conserva i colori dei materiali e chiude le micro-cuciture della
+pelliccia prima di pubblicare i P3D. Penny, che non ha un GLB allegato,
+continua a usare la propria tavola originale gonfiata in una superficie
+chiusa da `tools/build_3d_assets.py`.
+
+Ogni personaggio e stato ha una mesh continua con pesi scheletrici; le pose
+e gli sprite di riserva sono resi dalla stessa mesh, non da ritagli 2D. Per
+Penny le tavole sorgente vengono ricostruite con
+`tools/rebuild_original_art.py`: il fondale croma viene stimato senza
+confonderlo con il pelo scuro, mentre i pixel del disegno non vengono
+inpaintati né sostituiti. `tools/original_sources.py` assegna agli stati
+senza tavola propria una posa originale pulita (per esempio `laugh` →
+`happy`). `tools/standardize_sprites.py` cambia soltanto ritaglio, scala e
+ancoraggio; per Nina e Buddy usa le rese dei modelli GLB, per Penny mantiene
+la priorità delle tavole originali.
 Quando vengono sollevati, lo scheletro passa a una posa di presa sulla
 collottola: quel punto resta sotto il cursore e il corpo pende verso il
 basso, con orecchie e zampe che reagiscono alla direzione del
 trascinamento. Non viene mai mostrata una sprite in piedi per errore.
+Anche il loop della demo tascabile viene rigenerato dagli stessi modelli:
+non resta un vecchio filmato delle tavole precedenti.
 
 ---
 
@@ -346,10 +362,10 @@ segnalano privatamente secondo [SECURITY.md](SECURITY.md).
 python3 tools/build_site.py
 ```
 
-La build è autonoma: usa solo la libreria standard. Se trova
-ImageMagick (`convert`) ottimizza i ritratti opachi in WebP lossless; gli sprite
-con trasparenza restano PNG perché il WebP altera i bordi alfa nel browser.
-In caso contrario copia i PNG/JPEG originali. Il sito non include audio: la melodia è
+La build è autonoma: usa solo la libreria standard. Ritratti, hero e
+schermate vengono estratti byte per byte dalla demo tascabile originale,
+senza render 3D né ricompressione; gli sprite restano PNG perché il WebP
+altera i bordi alfa nel browser. Il sito non include audio: la melodia è
 sintetizzata solo al passaggio del mouse, dopo un gesto di consenso.
 
 Per provarlo in locale:

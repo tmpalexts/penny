@@ -1,6 +1,8 @@
+import base64
 import json
 import math
 import os
+import re
 import struct
 import sys
 import tempfile
@@ -10,6 +12,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "penny"))
+sys.path.insert(0, str(ROOT / "tools"))
+
+from original_sources import original_name  # noqa: E402
 
 from penny.hover_audio import NOTES, synthesize_melody  # noqa: E402
 from penny.rig3d_core import (  # noqa: E402
@@ -184,6 +189,19 @@ class Rig3DModelTests(unittest.TestCase):
                 state_asset_for(who, {"action": "idle", "turning": True}),
                 "base",
             )
+            offset = 0.7 if who == "penny" else (0.3 if who == "nina" else 1.8)
+            blink_time = (4.49 - offset) * 1000
+            self.assertEqual(
+                state_asset_for(who, {"action": "idle", "time": blink_time}),
+                "blink",
+            )
+            self.assertEqual(
+                state_asset_for(
+                    who,
+                    {"action": "idle", "time": blink_time, "happy": True},
+                ),
+                "happy",
+            )
             walking = {
                 "action": "walk",
                 "moving": True,
@@ -232,6 +250,155 @@ class Rig3DModelTests(unittest.TestCase):
             # Il laterale deve avere una sagoma propria, non solo due
             # texture opposte su una lamina.
             self.assertGreater(width, 0.05, path.name)
+
+
+class OriginalArtTests(unittest.TestCase):
+    def test_stati_nuovi_usano_una_tavola_canonica_esistente(self):
+        expected = {
+            ("nina", "laugh"): "nina_happy",
+            ("nina", "dance"): "nina_happy",
+            ("nina", "angry"): "nina_thinking",
+            ("buddy", "laugh"): "buddy_happy",
+            ("buddy", "dance"): "buddy_play",
+            ("buddy", "angry"): "buddy_thinking",
+            ("penny", "laugh"): "penny_happy",
+            ("penny", "dance"): "penny_happy",
+            ("penny", "angry"): "penny_thinking",
+            ("penny", "belly"): "penny_happy",
+        }
+        originals = ROOT / "penny" / "penny" / "characters" / "assets" / "original"
+        for (who, state), source in expected.items():
+            self.assertEqual(original_name(who, state), source)
+            self.assertTrue((originals / f"{source}.png").is_file(), source)
+
+    def test_tavole_generate_difettose_non_sono_piu_sorgenti(self):
+        originals = ROOT / "penny" / "penny" / "characters" / "assets" / "original"
+        for who in ("nina", "buddy", "penny"):
+            for state in ("angry", "laugh", "dance", "belly"):
+                self.assertFalse((originals / f"{who}_{state}.png").exists())
+        assets = originals.parent
+        # Nina ora ha una clip di gioco propria: il suo sprite è una resa
+        # del modello fornito, non una vecchia tavola generata.
+        self.assertTrue((assets / "nina_play.png").is_file())
+        self.assertFalse((assets / "penny_play.png").exists())
+
+    def test_mesh_dichiara_la_tavola_originale_usata(self):
+        folder = ROOT / "penny" / "penny" / "characters" / "assets" / "models3d"
+        files = sorted(folder.glob("*.p3d"))
+        self.assertGreaterEqual(len(files), 46)
+        for path in files:
+            raw = path.read_bytes()
+            header_len = struct.unpack_from("<I", raw, 4)[0]
+            header = json.loads(raw[8 : 8 + header_len].decode("utf-8"))
+            who = header["who"]
+            state = header["state"]
+            if header.get("geometry") == "provided_gltf_rig":
+                source = ROOT / header["source_model"]
+                self.assertTrue(source.is_file(), path.name)
+                self.assertEqual(source.name, f"{who.capitalize()}_corpo_coda.glb")
+                self.assertTrue(header["source_clip"].startswith(who.capitalize() + "_"))
+                self.assertEqual(header["material"], "vertex_colors")
+                self.assertTrue(header["vertex_colors"], path.name)
+                self.assertTrue(header["static_pose"], path.name)
+                self.assertFalse(header["source_image"], path.name)
+            else:
+                self.assertEqual(header["original_source"], original_name(who, state), path.name)
+                self.assertTrue(
+                    (folder.parent / "original" / f"{header['original_source']}.png").is_file(),
+                    path.name,
+                )
+
+    def test_stati_senza_tavola_usano_esattamente_la_posa_di_riserva(self):
+        assets = ROOT / "penny" / "penny" / "characters" / "assets"
+        pairs = [
+            ("penny_laugh", "penny_happy"),
+            ("penny_dance", "penny_happy"),
+            ("penny_angry", "penny_thinking"),
+            ("penny_belly", "penny_happy"),
+            ("penny_walk1", "penny_idle"),
+            ("penny_walk2", "penny_idle"),
+            ("penny_walk3", "penny_idle"),
+            ("penny_rear", "penny_idle"),
+        ]
+        for generated, original in pairs:
+            self.assertEqual(
+                (assets / f"{generated}.png").read_bytes(),
+                (assets / f"{original}.png").read_bytes(),
+                generated,
+            )
+
+    def test_nina_e_buddy_usano_davvero_i_modelli_forniti(self):
+        folder = ROOT / "penny" / "penny" / "characters" / "assets" / "models3d"
+        for who in ("nina", "buddy"):
+            seen = []
+            for state in (
+                "base",
+                "blink",
+                "happy",
+                "sad",
+                "thinking",
+                "sleep",
+                "walk1",
+                "walk2",
+                "walk3",
+                "groom",
+                "rear",
+                "play",
+                "dangle",
+                "angry",
+                "laugh",
+                "dance",
+                "belly",
+            ):
+                raw = (folder / f"{who}_{state}.p3d").read_bytes()
+                header_len = struct.unpack_from("<I", raw, 4)[0]
+                header = json.loads(raw[8 : 8 + header_len].decode("utf-8"))
+                self.assertEqual(header["geometry"], "provided_gltf_rig")
+                self.assertTrue(header["vertex_colors"])
+                self.assertTrue(header["static_pose"])
+                seen.append(header["source_clip"])
+            self.assertIn(f"{who.capitalize()}_Idle", seen)
+            self.assertIn(f"{who.capitalize()}_Walk", seen)
+            self.assertIn(f"{who.capitalize()}_Dance_bozza", seen)
+            blink = folder / f"{who}_blink.p3d"
+            base = folder / f"{who}_base.p3d"
+            self.assertNotEqual(blink.read_bytes(), base.read_bytes())
+            # Gli stati non sono più copie della stessa tavola 2D.
+            assets = folder.parent
+            self.assertNotEqual(
+                (assets / f"{who}_laugh.png").read_bytes(),
+                (assets / f"{who}_happy.png").read_bytes(),
+            )
+
+    def test_sito_pubblica_gli_stessi_pixel_e_i_ritratti_originali(self):
+        motion = (ROOT / "penny" / "motion.html").read_text(encoding="utf-8")
+        match = re.search(
+            r"const SPRITE_DATA = Object\.fromEntries\(\s*(\[.*?\])\s*\.map",
+            motion,
+            re.S,
+        )
+        self.assertIsNotNone(match)
+        names = json.loads(match.group(1))
+        for name in names:
+            source = ROOT / "penny" / "penny" / "characters" / "assets" / f"{name}.png"
+            published = ROOT / "docs" / "assets" / "sprites" / f"{name}.png"
+            self.assertEqual(source.read_bytes(), published.read_bytes(), name)
+
+        demo = (ROOT / "penny" / "demo.html").read_text(encoding="utf-8")
+        portraits = json.loads(re.search(r"var PORTRAITS = (\{.*?\});", demo, re.S).group(1))
+        for pet, moods in portraits.items():
+            for mood, uri in moods.items():
+                raw = base64.b64decode(uri.split(",", 1)[1])
+                published = ROOT / "docs" / "assets" / "portraits" / f"{pet}_{mood}.jpg"
+                self.assertEqual(raw, published.read_bytes(), f"{pet}/{mood}")
+
+    def test_penny_non_viene_allargato(self):
+        # La tavola grezza è alta e stretta: il vecchio ripristino la
+        # portava a 145x340 e deformava tutto il personaggio.
+        path = ROOT / "penny" / "penny" / "characters" / "assets" / "original" / "penny_idle.png"
+        header = path.read_bytes()[:24]
+        width, height = struct.unpack(">II", header[16:24])
+        self.assertEqual((width, height), (73, 340))
 
 
 class HoverMelodyTests(unittest.TestCase):

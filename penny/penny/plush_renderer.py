@@ -26,6 +26,7 @@ _BIND_CACHE: Dict[str, Dict[str, np.ndarray]] = {}
 # il movimento globale, ma non deve distorcere di nuovo il disegno.
 STATIC_STATE_MESHES = {
     "angry",
+    "blink",
     "happy",
     "sad",
     "thinking",
@@ -116,6 +117,11 @@ class PlushMesh:
         self.front_faces = front.reshape((-1, 3)).astype(np.int32)
         self.back_faces = back.reshape((-1, 3)).astype(np.int32)
         self.faces = np.concatenate((self.front_faces, self.back_faces)).astype(np.int32)
+        self.has_vertex_colors = bool(self.header.get("vertex_colors"))
+        if self.has_vertex_colors:
+            self.colors = floats(count * 3).reshape((-1, 3))
+        else:
+            self.colors = None
         if self.header.get("orthographic_uvs"):
             self.ortho_uvs = floats(count * 2).reshape((-1, 2))
         else:
@@ -132,17 +138,13 @@ class PlushMesh:
             dict(self.header.get("reference") or {}),
             self.state,
         )
-        self.has_vertex_colors = bool(self.header.get("vertex_colors"))
-        if self.has_vertex_colors:
-            self.colors = floats(count * 3).reshape((-1, 3))
-        else:
-            self.colors = None
         self.front_texture_name = str(self.header.get("front_texture") or "")
         self.back_texture_name = str(self.header.get("back_texture") or "")
         self.blink_texture_name = str(self.header.get("blink_texture") or "")
         self._textures: Dict[str, Optional[QImage]] = {}
         self.who = self.header["who"]
         self.kind = str(self.header.get("kind") or "continuous_plush_mesh")
+        self.static_pose = bool(self.header.get("static_pose"))
 
     def texture(self, name: str) -> Optional[QImage]:
         """Pelle originale associata alla mesh (fronte, retro o blink)."""
@@ -240,7 +242,7 @@ class PlushRenderer:
         mentre occhi, zampe e silhouette non vengono deformati lontano dal
         disegno originale. Riposo e penzolamento restano dinamici.
         """
-        if mesh.state not in STATIC_STATE_MESHES:
+        if mesh.state not in STATIC_STATE_MESHES and not mesh.static_pose:
             return model
         canonical = self._pose_models.get(mesh.state)
         if canonical is None:

@@ -16,6 +16,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+from original_sources import original_name
 from PIL import Image
 from scipy import ndimage
 
@@ -83,7 +84,11 @@ RENDERED_STATES = {
 }
 INTERACTION = ["grab", "lift", "rise", "dangle", "held", "fall"]
 SIDE_STATES = ["lift", "rise", "dangle", "held", "fall"]
-NEW_STATES = ["laugh", "dance", "angry", "belly"]
+# Penny non pubblica un doppione di ``play``: il gioco usa ``doodle``.
+# Nina e Buddy, invece, usano i modelli 3D forniti e hanno uno stato
+# ``play`` proprio, reso dalla clip Bow.
+STALE_RENDERED = ("penny_play",)
+PROVIDED_3D = {"nina", "buddy"}
 
 
 def rgba(path: Path) -> Image.Image:
@@ -122,23 +127,6 @@ def premultiplied_resize(image: Image.Image, size: tuple[int, int]) -> Image.Ima
     return Image.fromarray(out.astype(np.uint8), "RGBA")
 
 
-def despill(image: Image.Image) -> Image.Image:
-    """Riduce solo la dominante verde, senza cancellare pixel di pelo."""
-    arr = np.asarray(image.convert("RGBA"), dtype=np.float32)
-    rgb = arr[:, :, :3]
-    alpha = arr[:, :, 3]
-    # Il verde e' alone solo se supera entrambi gli altri canali: la
-    # vecchia soglia sulla media rovinava anche bianchi e ciano.
-    peak = np.maximum(rgb[:, :, 0], rgb[:, :, 2])
-    limit = peak * 1.04 + 2.0
-    green = rgb[:, :, 1]
-    fix = (alpha > 0) & (green > peak * 1.10 + 4.0)
-    rgb[:, :, 1] = np.where(fix, limit, green)
-    arr[:, :, :3] = np.clip(rgb, 0, 255)
-    arr[alpha <= 2, :3] = 0
-    return Image.fromarray(arr.astype(np.uint8), "RGBA")
-
-
 def paste_floor(image: Image.Image) -> Image.Image:
     box = bbox(image)
     if box is None:
@@ -152,7 +140,10 @@ def paste_floor(image: Image.Image) -> Image.Image:
 
 
 def normalize_original(path: Path) -> Image.Image:
-    image = despill(rgba(path))
+    # La tavola originale è la sorgente autorevole: non va despillerata,
+    # inpaintata o "riparata". Conserviamo i pixel disegnati e cambiamo
+    # soltanto ritaglio, scala e ancoraggio.
+    image = rgba(path)
     box = bbox(image)
     if box is None:
         raise ValueError(f"Sprite vuoto: {path}")
@@ -171,7 +162,7 @@ def normalize_original(path: Path) -> Image.Image:
 
 def normalize_existing(path: Path) -> Image.Image:
     """Ricentra una posa 3D già a 360 senza cambiarne la scala fisica."""
-    image = despill(rgba(path))
+    image = rgba(path)
     box = bbox(image)
     if box is None:
         raise ValueError(f"Sprite vuoto: {path}")
@@ -248,9 +239,18 @@ def clean_published(image: Image.Image, close_all_holes: bool = False) -> Image.
     return Image.fromarray(rgba, "RGBA")
 
 
-def write(path: Path, image: Image.Image, close_all_holes: bool = False) -> None:
+def write(
+    path: Path,
+    image: Image.Image,
+    clean: bool = False,
+    close_all_holes: bool = False,
+) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    image = clean_published(image, close_all_holes=close_all_holes)
+    # Le tavole originali non passano dalla pulizia: buchi anatomici,
+    # trasparenze e colori fanno parte del disegno. La rifinitura serve
+    # soltanto alle rese raster 3D, che possono avere lacune di sampling.
+    if clean:
+        image = clean_published(image, close_all_holes=close_all_holes)
     image.save(path, optimize=True)
 
 
@@ -263,6 +263,9 @@ def main() -> int:
     )
     args = parser.parse_args()
 
+    for stale in STALE_RENDERED:
+        (ASSETS / f"{stale}.png").unlink(missing_ok=True)
+
     report: dict[str, dict] = {}
     for who, base_states in BASE_STATES.items():
         # Unione ordinata: le tavole originali hanno priorità; gli stati
@@ -270,21 +273,28 @@ def main() -> int:
         states = list(dict.fromkeys(base_states + RENDERED_STATES.get(who, [])))
         for state in states:
             name = f"{who}_{state}"
-            src = ORIGINALS / f"{name}.png"
-            close_all_holes = False
-            if src.exists():
+            if name in STALE_RENDERED:
+                continue
+            canonical = original_name(who, state)
+            src = ORIGINALS / f"{canonical}.png"
+            if who not in PROVIDED_3D and src.exists():
                 image = normalize_original(src)
+                rendered = False
             else:
+                # Nina e Buddy arrivano dai GLB allegati: la resa 3D è la
+                # sorgente autorevole anche per gli stati che un tempo
+                # avevano una tavola originale.  Per Penny restano valide
+                # soltanto le pose senza una tavola originale pulita.
                 src = ASSETS / f"{name}.png"
                 if not src.exists():
                     raise FileNotFoundError(f"Sprite sorgente mancante: {name}")
                 image = normalize_existing(src)
-                close_all_holes = True
-            write(ASSETS / f"{name}.png", image, close_all_holes=close_all_holes)
+                rendered = True
+            write(ASSETS / f"{name}.png", image, clean=rendered, close_all_holes=rendered)
             report[name] = {
                 "source": str(src.relative_to(ROOT)),
                 "canvas": [SIZE, SIZE],
-                "rendered_cleanup": close_all_holes,
+                "rendered_cleanup": rendered,
             }
 
     # Le cinque pose di presa/caduta non hanno una tavola originale pulita:
@@ -296,21 +306,21 @@ def main() -> int:
             name = f"{who}_{state}"
             original = ORIGINALS / f"{name}.png"
             current = ASSETS / f"{name}.png"
-            close_all_holes = False
-            if original.exists():
+            rendered = False
+            if who not in PROVIDED_3D and original.exists():
                 image = normalize_original(original)
                 source = str(original.relative_to(ROOT))
             elif current.exists():
                 image = normalize_existing(current)
                 source = str(current.relative_to(ROOT))
-                close_all_holes = True
+                rendered = True
             else:
                 raise FileNotFoundError(f"Pose sorgente mancante: {name}")
-            write(ASSETS / f"{name}.png", image, close_all_holes=close_all_holes)
+            write(ASSETS / f"{name}.png", image, clean=rendered, close_all_holes=rendered)
             report[name] = {
                 "source": source,
                 "canvas": [SIZE, SIZE],
-                "rendered_cleanup": close_all_holes,
+                "rendered_cleanup": rendered,
             }
 
     if not args.keep_generated:
@@ -321,12 +331,12 @@ def main() -> int:
                 for suffix, degrees in (("left", 11), ("right", -11)):
                     name = f"{base_name}_{suffix}"
                     image = rotate_side(base, degrees)
-                    write(ASSETS / f"{name}.png", image, close_all_holes=True)
+                    write(ASSETS / f"{name}.png", image)
                     report[name] = {
                         "source": base_name,
                         "rotation": degrees,
                         "canvas": [SIZE, SIZE],
-                        "rendered_cleanup": True,
+                        "rendered_cleanup": False,
                     }
 
     (ROOT / ".scratch").mkdir(exist_ok=True)

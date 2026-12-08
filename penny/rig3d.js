@@ -734,7 +734,7 @@
 
   const WALK_CYCLE = ["walk1", "walk2", "walk3", "walk2"];
   const STATIC_STATE_MESHES = new Set([
-    "angry", "happy", "sad", "thinking", "sleep", "walk1", "walk2", "walk3",
+    "angry", "blink", "happy", "sad", "thinking", "sleep", "walk1", "walk2", "walk3",
     "groom", "rear", "play", "doodle", "laugh", "dance", "belly"
   ]);
 
@@ -775,6 +775,15 @@
       return availableState(pet, "happy");
     }
     if (s.sad || action === "sad") return availableState(pet, "sad");
+    // Il blink 3D è una mesh con le palpebre chiuse: non dipende più da
+    // una texture 2D e non sovrascrive pose emotive o azioni.
+    const blinkOffset = pet === "penny" ? 0.7 : (pet === "nina" ? 0.3 : 1.8);
+    const blinkPhase = ((s.time || 0) / 1000 + blinkOffset) % 4.7;
+    if (!s.reduced && !s.moving && action === "idle" &&
+        !s.happy && !s.reacting && !s.sad &&
+        (s.blink || (blinkPhase > 4.38 && blinkPhase < 4.60))) {
+      return availableState(pet, "blink");
+    }
     if (s.moving || action === "walk" || action === "run" ||
         action === "follow" || action === "zoom") {
       const raw = s.walk_frame === undefined
@@ -791,7 +800,8 @@
 
   function applyAssetPose(model, state, stateName, asset) {
     applyPose(model, state);
-    if (!STATIC_STATE_MESHES.has(stateName)) return;
+    if (!STATIC_STATE_MESHES.has(stateName) &&
+        !(asset && asset.header && asset.header.static_pose)) return;
     // La mesh contiene già la postura della tavola originale. Conserviamo
     // soltanto il moto globale del pet: inclinazioni e imbardate della
     // postura non devono essere applicate una seconda volta. In particolare
