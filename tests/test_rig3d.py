@@ -295,9 +295,12 @@ class OriginalArtTests(unittest.TestCase):
         self.assertFalse((assets / "rig_parts_meta.json").exists())
 
     def test_varianti_laterali_non_sono_rotazioni_2d(self):
-        import numpy as np
-        from PIL import Image
-        from standardize_sprites import rgba, rotate_side
+        try:
+            import numpy as np
+            from PIL import Image
+            from standardize_sprites import rgba, rotate_side
+        except ImportError:
+            self.skipTest("NumPy/Pillow/OpenCV non installati nella CI leggera")
 
         assets = ROOT / "penny" / "penny" / "characters" / "assets"
         for who in ("nina", "buddy"):
