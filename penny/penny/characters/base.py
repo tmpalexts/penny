@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import math
 import random
+import time
 from enum import Enum
 
 from PySide6.QtCore import Property, QEasingCurve, QPropertyAnimation, Qt, QTimer
@@ -15,6 +16,7 @@ from PySide6.QtGui import (
     QColor,
     QPainter,
     QPainterPath,
+    QPen,
     QPixmap,
     QRadialGradient,
 )
@@ -34,8 +36,10 @@ class Mood(Enum):
 
 # --------------------------------------------------------------------- occhi
 
-def draw_eye(p: QPainter, cx, cy, rx, ry, pupil_r, gaze_scale=1.0,
-             iris: str = "#e8c34a", dizzy: bool = False):
+
+def draw_eye(
+    p: QPainter, cx, cy, rx, ry, pupil_r, gaze_scale=1.0, iris: str = "#e8c34a", dizzy: bool = False
+):
     """Occhio realistico: sclera, iride a gradiente radiale, pupilla,
     luci speculari, rima inferiore e ombra della palpebra."""
     # sclera
@@ -50,27 +54,22 @@ def draw_eye(p: QPainter, cx, cy, rx, ry, pupil_r, gaze_scale=1.0,
     g.setColorAt(0.55, base)
     g.setColorAt(1.0, base.darker(165))
     p.setBrush(QBrush(g))
-    p.drawEllipse(int(cx - rx * 0.94), int(cy - ry * 0.94),
-                  int(rx * 1.88), int(ry * 1.88))
+    p.drawEllipse(int(cx - rx * 0.94), int(cy - ry * 0.94), int(rx * 1.88), int(ry * 1.88))
 
     # pupilla (dilatata se spaventato/girato)
     pr = pupil_r * (1.5 if dizzy else 1.0)
     p.setBrush(QColor("#12100c"))
-    p.drawEllipse(int(cx - pr), int(cy - pr * 1.12),
-                  int(pr * 2), int(pr * 2.24))
+    p.drawEllipse(int(cx - pr), int(cy - pr * 1.12), int(pr * 2), int(pr * 2.24))
 
     # luci speculari
     p.setBrush(QColor(255, 255, 255, 235))
-    p.drawEllipse(int(cx - rx * 0.42), int(cy - ry * 0.5),
-                  int(rx * 0.38), int(ry * 0.42))
+    p.drawEllipse(int(cx - rx * 0.42), int(cy - ry * 0.5), int(rx * 0.38), int(ry * 0.42))
     p.setBrush(QColor(255, 255, 255, 120))
-    p.drawEllipse(int(cx + rx * 0.28), int(cy + ry * 0.22),
-                  int(rx * 0.2), int(ry * 0.22))
+    p.drawEllipse(int(cx + rx * 0.28), int(cy + ry * 0.22), int(rx * 0.2), int(ry * 0.22))
 
     # rima luce inferiore (riflesso caldo sotto l'iride)
     p.setBrush(QColor(255, 255, 255, 60))
-    p.drawEllipse(int(cx - rx * 0.55), int(cy + ry * 0.38),
-                  int(rx * 1.1), int(ry * 0.3))
+    p.drawEllipse(int(cx - rx * 0.55), int(cy + ry * 0.38), int(rx * 1.1), int(ry * 0.3))
 
     # contorno palpebra
     p.setBrush(Qt.BrushStyle.NoBrush)
@@ -178,17 +177,18 @@ class PetWidget(QWidget):
         self._tilt = 0.0
         self._squash = 0.0
         self._pupil_jitter = 0.0
-        self._facing = 1          # 1 = destra, -1 = sinistra
-        self._walking = False     # camminata: ciclo di zampe
-        self._override = None     # sprite forzata (es. "dangle" per la collottola)
-        self._walk_phase = 0.0    # fase continua del ciclo di camminata
+        self._facing = 1  # 1 = destra, -1 = sinistra
+        self._walking = False  # camminata: ciclo di zampe
+        self._override = None  # sprite forzata (es. "dangle" per la collottola)
+        self._walk_phase = 0.0  # fase continua del ciclo di camminata
         self._walk_cadence = 1.6  # "battiti" del passo al secondo
-        self._cat = None          # stato visivo corrente (per il crossfade)
-        self._fade_prev = None    # sprite precedente in dissolvenza
-        self._fade = 1.0          # 0→1 = quanto è già entrato il nuovo stato
+        self._cat = None  # stato visivo corrente (per il crossfade)
+        self._fade_prev = None  # sprite precedente in dissolvenza
+        self._fade = 1.0  # 0→1 = quanto è già entrato il nuovo stato
 
         self._anim_timer = QTimer(self)
         self._anim_timer.timeout.connect(self._tick)
+        self._anim_last = time.monotonic()
         self._anim_timer.start(33)
 
         self._tilt_anim = QPropertyAnimation(self, b"tilt", self)
@@ -259,33 +259,93 @@ class PetWidget(QWidget):
     def freeze(self):
         self._anim_timer.stop()
 
+    def _desired_animation_interval(self) -> int:
+        """Mantiene fluido il gioco e risparmia CPU quando l'amico riposa."""
+        if self._walking or self._mood in (Mood.HAPPY, Mood.TALKING, Mood.WAVE, Mood.DIZZY):
+            return 33
+        if self._blink > 0 or self._pop > 0.02 or self._pupil_jitter > 0.02:
+            return 33
+        return 250 if self._mood == Mood.SLEEP else 100
+
+    def set_animation_active(self, active: bool):
+        if active:
+            self._anim_last = time.monotonic()
+            if not self._anim_timer.isActive():
+                self._anim_timer.start(self._desired_animation_interval())
+            self.update()
+        else:
+            self._anim_timer.stop()
+
     def _tick(self):
-        self._t += 0.045
+        now = time.monotonic()
+        elapsed = min(0.15, max(0.001, now - self._anim_last))
+        self._anim_last = now
+        # Le formule storiche erano calibrate su frame da 33 ms. Mantenere
+        # lo stesso movimento a 15 fps evita scatti o animazioni accelerate.
+        scale = elapsed / 0.033
+        self._t += 0.045 * scale
         self._bob = math.sin(self._t * 2.0) * 2.5
         self._sway = math.sin(self._t * 1.35 + 0.6) * 1.3
-        self._pop *= 0.86
-        self._pupil_jitter *= 0.90
-        self._blink_timer -= 1
+        self._pop *= math.pow(0.86, scale)
+        self._pupil_jitter *= math.pow(0.90, scale)
+        self._blink_timer -= scale
         if self._blink_timer <= 0:
             self._blink = 1.0
             self._blink_timer = random.randint(210, 470)
         if self._blink > 0:
-            self._blink = max(0.0, self._blink - 0.14)
+            self._blink = max(0.0, self._blink - 0.14 * scale)
         gx, gy = self._gaze
         tx, ty = self._gaze_target
-        self._gaze = (gx + (tx - gx) * 0.16, gy + (ty - gy) * 0.16)
+        smoothing = 1.0 - math.pow(1.0 - 0.16, scale)
+        self._gaze = (gx + (tx - gx) * smoothing, gy + (ty - gy) * smoothing)
         if self._mood == Mood.DIZZY:
             self._pupil_jitter = max(self._pupil_jitter, 0.6)
+        interval = self._desired_animation_interval()
+        if self._anim_timer.interval() != interval:
+            self._anim_timer.setInterval(interval)
         self.update()
 
     def enterEvent(self, e):
         self._gaze_target = (0.42, -0.2)
+        hover = getattr(self.window(), "on_pet_hover", None)
+        if hover is not None:
+            hover()
 
     def leaveEvent(self, e):
         self._gaze_target = (0.0, 0.0)
 
     def mousePressEvent(self, e):
         self._gaze_target = (0.6, 0.3)
+        # Il personaggio occupa tutta la finestra: senza inoltro esplicito
+        # la pressione resterebbe qui e il trascinamento non inizierebbe mai.
+        self._forward_mouse("mousePressEvent", e)
+
+    def mouseMoveEvent(self, e):
+        self._forward_mouse("mouseMoveEvent", e)
+
+    def mouseReleaseEvent(self, e):
+        self._forward_mouse("mouseReleaseEvent", e)
+
+    def mouseDoubleClickEvent(self, e):
+        self._forward_mouse("mouseDoubleClickEvent", e)
+
+    def contextMenuEvent(self, e):
+        win = self.window()
+        if win is not self and hasattr(win, "_context_menu"):
+            win._context_menu(e.globalPos())
+            e.accept()
+
+    def _forward_mouse(self, name, event):
+        """Porta il gesto alla finestra, mantenendo coordinate coerenti."""
+        win = self.window()
+        handler = getattr(win, name, None)
+        if win is self or not callable(handler):
+            return False
+        if name == "mousePressEvent" and hasattr(win, "setFocus"):
+            win.setFocus(Qt.FocusReason.MouseFocusReason)
+        handler(event)
+        event.accept()
+        return True
 
     # -------- pittura --------
     def body_transform(self, p: QPainter):
@@ -319,9 +379,26 @@ class PetWidget(QWidget):
         shadow_w = getattr(self, "_shadow_w", None) or self.width() * 0.36
         draw_ground_shadow(p, self.width() / 2, self.height() - 10, shadow_w)
         p.save()
-        self.body_transform(p)
-        self.paint_pet(p, self.width(), self.height())
+        view = getattr(self.window(), "rig3d", None)
+        if view is not None:
+            # Modello volumetrico: la posa la calcola lo scheletro 3D,
+            # non una trasformazione della sprite (niente effetto carta).
+            try:
+                state = self.window().rig3d_state()
+            except Exception:
+                state = {}
+            view.paint(p, self.width(), self.height(), state)
+        else:
+            self.body_transform(p)
+            self.paint_pet(p, self.width(), self.height())
         p.restore()
+        win = self.window()
+        if win is not None and win.hasFocus():
+            from PySide6.QtCore import QRectF
+
+            p.setPen(QPen(QColor("#91b5ff"), 3))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawRoundedRect(QRectF(2, 2, self.width() - 4, self.height() - 4), 13, 13)
 
     def paint_pet(self, p: QPainter, w, h):
         raise NotImplementedError
@@ -414,10 +491,11 @@ class ImagePet(PetWidget):
 
     def __init__(self, parent=None):
         import os
+
         self._dir = os.path.join(os.path.dirname(__file__), "assets")
         self._pix = {}
-        self._resolved = {}   # sprite mancanti → nome reale usato (per la scala)
-        self._scaled_cache = {}   # cache dei ridimensionamenti: pittura fluida!
+        self._resolved = {}  # sprite mancanti → nome reale usato (per la scala)
+        self._scaled_cache = {}  # cache dei ridimensionamenti: pittura fluida!
         idle = self._load("idle")
         h = 290
         w = max(60, int(idle.width() * h / idle.height()))
@@ -476,15 +554,20 @@ class ImagePet(PetWidget):
     # il personaggio NON può aumentare né diminuire, mai.
     SCALE = 290.0 / 340.0
 
-    def _draw_sprite(self, p: QPainter, w: int, h: int, pix: QPixmap,
-                     alpha: float = 1.0, name: str = "idle"):
+    def _draw_sprite(
+        self, p: QPainter, w: int, h: int, pix: QPixmap, alpha: float = 1.0, name: str = "idle"
+    ):
         th = max(1, int(round(pix.height() * self.SCALE)))
         tw = max(1, int(round(pix.width() * self.SCALE)))
         key = (name, tw, th, self._facing)
         target = self._scaled_cache.get(key)
         if target is None:
-            target = pix.scaled(tw, th, Qt.AspectRatioMode.KeepAspectRatio,
-                                Qt.TransformationMode.SmoothTransformation)
+            target = pix.scaled(
+                tw,
+                th,
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            )
             if len(self._scaled_cache) > 32:
                 self._scaled_cache.clear()
             self._scaled_cache[key] = target
@@ -508,8 +591,7 @@ class ImagePet(PetWidget):
         if rig is not None:
             # le ESPRESSIONI restano le sprite frontali; movimenti e pose sono
             # pilotati dallo scheletro 2D (parti raster composte dal rig)
-            expr = self._mood in (Mood.HAPPY, Mood.THINKING, Mood.SAD,
-                                  Mood.DIZZY, Mood.TALKING)
+            expr = self._mood in (Mood.HAPPY, Mood.THINKING, Mood.SAD, Mood.DIZZY, Mood.TALKING)
             if not expr:
                 rig.paint(p, w, h, self._facing)
                 return
@@ -526,11 +608,14 @@ class ImagePet(PetWidget):
             frac = self._walk_phase - int(self._walk_phase)
             self._draw_sprite(p, w, h, self._walk_frames[beats[i0]], alpha=fade, name="walk1")
             if frac > 0.03:
-                self._draw_sprite(p, w, h, self._walk_frames[beats[i1]], alpha=fade * frac, name="walk1")
+                self._draw_sprite(
+                    p, w, h, self._walk_frames[beats[i1]], alpha=fade * frac, name="walk1"
+                )
             return
         name = self._override or self.MOOD_IMAGE.get(self._mood, "idle")
         if not self._override and self._mood != Mood.SLEEP and self._blink > 0.45:
             import os
+
             if os.path.exists(f"{self._dir}/{self.asset_key}_blink.png"):
                 name = "blink"
         self._draw_sprite(p, w, h, self._load(name), alpha=fade, name=name)

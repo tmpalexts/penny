@@ -4,10 +4,13 @@
 Sorgenti:  penny/motion.html e penny/demo.html
 Uscita:    docs/ (pronta per GitHub Pages)
 
-La demo principale non contiene più immagini/audio in base64: gli asset
-vengono copiati in docs/assets, convertiti in WebP quando ImageMagick è
-disponibile e i WAV vengono ricampionati a 22 kHz. La pagina risultante
-non effettua alcuna richiesta a server o API esterne.
+La demo principale non contiene più immagini/audio in base64: gli sprite
+vengono copiati in docs/assets come PNG e i WAV ricampionati a 22 kHz.
+Ritratti, hero, schermate e video sono già stati resi dai modelli 3D e
+incorporati nella demo tascabile da ``build_media``: qui vengono estratti
+byte per byte, senza ricompressione o ritorno alle vecchie tavole.
+Anche gli sprite restano PNG, perché il WebP può alterare i bordi alfa.
+La pagina risultante non effettua alcuna richiesta a server o API esterne.
 
 Uso:
     python3 tools/build_site.py
@@ -21,38 +24,18 @@ import base64
 import json
 import re
 import shutil
-import subprocess
 import sys
 import wave
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MOTION = ROOT / "penny" / "motion.html"
+RIG3D = ROOT / "penny" / "rig3d.js"
 DEMO = ROOT / "penny" / "demo.html"
 ASSET_SRC = ROOT / "penny" / "penny" / "characters" / "assets"
 OUT = ROOT / "docs"
 
 DATA_URI = re.compile(r"data:([^;\"')]+);base64,([^\"')]+)")
-
-
-def optimize_image(src: Path, dest: Path, enabled: bool) -> Path:
-    """PNG/JPEG -> WebP; se convert manca, copia il formato originale."""
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    if enabled and shutil.which("convert"):
-        try:
-            subprocess.run(
-                ["convert", str(src), "-strip", "-quality", "82", str(dest)],
-                check=True,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                timeout=30,
-            )
-            return dest
-        except (OSError, subprocess.SubprocessError):
-            pass
-    fallback = dest.with_suffix(src.suffix.lower())
-    shutil.copyfile(src, fallback)
-    return fallback
 
 
 def optimize_wav(src: Path, dest: Path, enabled: bool) -> None:
@@ -63,6 +46,7 @@ def optimize_wav(src: Path, dest: Path, enabled: bool) -> None:
         return
     try:
         import warnings
+
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", DeprecationWarning)
             import audioop  # rimosso in Python 3.13: fallback alla copia
@@ -91,9 +75,7 @@ def asset_names(text: str, name: str) -> list[str]:
         found = re.findall(r'["\']([a-z0-9_]+)["\']\s*:', embedded.group(1))
         if found:
             return found
-    listed = re.search(
-        rf"const {name} = Object\.fromEntries\(\s*(\[.*?\])\.map", text, re.S
-    )
+    listed = re.search(rf"const {name} = Object\.fromEntries\(\s*(\[.*?\])\s*\.map", text, re.S)
     if listed:
         return json.loads(listed.group(1))
     raise SystemExit(f"Costante {name} non trovata")
@@ -112,26 +94,34 @@ def replace_asset_assignment(text: str, name: str, replacement: str) -> str:
 
 def build_motion(optimize: bool) -> None:
     text = MOTION.read_text(encoding="utf-8")
+    marker = "/*__RIG3D_MODEL__*/"
+    if marker not in text:
+        raise SystemExit("Segnaposto del modello 3D non trovato")
+    text = text.replace(marker, RIG3D.read_text(encoding="utf-8"), 1)
     sprite_names = asset_names(text, "SPRITE_DATA")
     audio_names = asset_names(text, "AUDIO_DATA")
-    use_webp = optimize and bool(shutil.which("convert"))
-    ext = ".webp" if use_webp else ".png"
-
+    # Niente WebP per gli sprite: Chrome/Skia ricampiona in modo diverso
+    # i colori premoltiplicati dei bordi alfa e rovina la pixel-art, anche
+    # quando il file VP8L è dichiarato lossless. Copiamo i PNG sorgente.
+    ext = ".png"
     for name in sprite_names:
         src = ASSET_SRC / f"{name}.png"
         if not src.exists():
             raise SystemExit(f"Asset mancante: {src}")
         dest = OUT / "assets" / "sprites" / f"{name}{ext}"
-        if use_webp:
-            optimize_image(src, dest, True)
-        else:
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(src, dest)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, dest)
+    sounds_dir = OUT / "assets" / "sounds"
+    sounds_dir.mkdir(parents=True, exist_ok=True)
     for name in audio_names:
         src = ASSET_SRC / f"{name}.wav"
         if not src.exists():
             raise SystemExit(f"Audio mancante: {src}")
-        optimize_wav(src, OUT / "assets" / "sounds" / f"{name}.wav", optimize)
+        optimize_wav(src, sounds_dir / f"{name}.wav", optimize)
+    # I vecchi campanelli/registrazioni non devono restare nella build.
+    for old in sounds_dir.glob("*.wav"):
+        if old.stem not in audio_names:
+            old.unlink()
 
     text = replace_asset_assignment(
         text,
@@ -155,6 +145,49 @@ def build_motion(optimize: bool) -> None:
         count=1,
         flags=re.S,
     )
+    # Pelli originali dei peluche applicate alle mesh volumetriche: il
+    # renderer non incorpora tavole ritagliate né pelli 2D per singolo osso.
+    texture_dir = OUT / "assets" / "textures"
+    texture_dir.mkdir(parents=True, exist_ok=True)
+    models_dir = ASSET_SRC / "models3d"
+    if not (ROOT / "penny" / "rig3d_assets.js").exists():
+        raise SystemExit("Bundle 3D mancante: esegui tools/build_plush3d.py")
+    for path in models_dir.glob("*.png"):
+        shutil.copyfile(path, texture_dir / path.name)
+    # Su Pages i bundle sono separati per personaggio e caricati lazy:
+    # la pagina iniziale non deve scaricare i dati dei tre pet. Il bundle
+    # completo resta soltanto nella sorgente per test e strumenti locali.
+    # Una build precedente poteva contenere il bundle completo: non deve
+    # restare pubblicato insieme ai tre caricamenti lazy.
+    full_bundle = OUT / "rig3d_assets.js"
+    if full_bundle.exists():
+        full_bundle.unlink()
+    for who in ("nina", "buddy", "penny"):
+        bundle = ROOT / "penny" / f"rig3d_assets_{who}.js"
+        if not bundle.exists():
+            raise SystemExit(f"Bundle 3D mancante: {bundle.name}")
+        shutil.copyfile(bundle, OUT / bundle.name)
+    texture_pattern = (
+        r"const RIG_TEXTURE_BASE = window\.PENNY_RIG3D_TEXTURE_BASE \|\| ASSET_BASE;\n"
+        r"const RIG_TEXTURE_BASES = window\.PENNY_RIG3D_TEXTURE_BASES \|\| \[\n"
+        r"  RIG_TEXTURE_BASE, ASSET_BASE \+ \"/models3d\", ASSET_BASE \+ \"/textures\"\n"
+        r"\];"
+    )
+    replacement = (
+        'const RIG_TEXTURE_BASE = "assets/textures";\nconst RIG_TEXTURE_BASES = [RIG_TEXTURE_BASE];'
+    )
+    text, replacements = re.subn(texture_pattern, replacement, text, count=1)
+    if replacements != 1:
+        raise SystemExit("Configurazione texture 3D non trovata nella demo")
+    # Il motore è già incorporato nella pagina statica: il piccolo loader
+    # serve soltanto quando si apre direttamente penny/motion.html.
+    text = re.sub(
+        r"<script>\n// Apertura diretta del file sorgente:.*?</script>\n",
+        "",
+        text,
+        count=1,
+        flags=re.S,
+    )
     text = text.replace('<html lang="it">', '<html lang="it" data-static="true">')
     text = text.replace(
         "<title>Penny &amp; Friends — come appare installato</title>",
@@ -171,11 +204,11 @@ def build_motion(optimize: bool) -> None:
     if 'onclick="resetOffline()"' not in text:
         text = text.replace(
             "<button onclick=\"hide('trainPanel')\">Chiudi</button>",
-            "<button onclick=\"resetOffline()\">🗑 Dimentica i dati</button>\n"
+            '<button onclick="resetOffline()">🗑 Dimentica i dati</button>\n'
             "      <button onclick=\"hide('trainPanel')\">Chiudi</button>",
         )
     text = text.replace(
-        '<button class="task" onclick="window.open(\'/\',\'_blank\')">🧠 Profilo &amp; AI</button>',
+        "<button class=\"task\" onclick=\"window.open('/','_blank')\">🧠 Profilo &amp; AI</button>",
         '<button class="task" onclick="location.href=\'pocket.html\'">📱 Versione tascabile</button>',
     )
     text = text.replace(
@@ -204,14 +237,16 @@ def build_motion(optimize: bool) -> None:
     (OUT / "index.html").write_text(text, encoding="utf-8")
 
 
-def build_pocket(optimize: bool) -> None:
+def build_pocket() -> None:
     text = DEMO.read_text(encoding="utf-8")
     match = re.search(r"var PORTRAITS = (\{.*?\});", text, re.S)
     if not match:
         raise SystemExit("PORTRAITS non trovato nella demo tascabile")
     portraits = json.loads(match.group(1))
-    use_webp = optimize and bool(shutil.which("convert"))
-    ext = ".webp" if use_webp else ".jpg"
+    # Ritratti e scene sono le rese 3D incorporate nella demo da
+    # build_media: scriverle byte per byte evita ricompressione e ritorno
+    # alle vecchie immagini 2D.
+    ext = ".jpg"
     mapping: dict[str, dict[str, str]] = {}
     for pet, moods in portraits.items():
         mapping[pet] = {}
@@ -220,12 +255,10 @@ def build_pocket(optimize: bool) -> None:
             if not parsed:
                 raise SystemExit(f"Ritratto non valido: {pet}/{mood}")
             raw = base64.b64decode(parsed.group(2))
-            src = OUT / ".tmp_portrait.jpg"
-            src.write_bytes(raw)
             dest = OUT / "assets" / "portraits" / f"{pet}_{mood}{ext}"
-            actual = optimize_image(src, dest, optimize)
-            src.unlink()
-            mapping[pet][mood] = f"assets/portraits/{actual.name}"
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(raw)
+            mapping[pet][mood] = f"assets/portraits/{dest.name}"
     text = re.sub(
         r"var PORTRAITS = \{.*?\};",
         "var PORTRAITS = " + json.dumps(mapping, ensure_ascii=False) + ";",
@@ -249,12 +282,10 @@ def build_pocket(optimize: bool) -> None:
             return "assets/penny-demo.mp4"
         image_no += 1
         name = "hero" if image_no == 1 else f"shot-{image_no - 1}"
-        src = OUT / f".tmp_{name}.jpg"
-        src.write_bytes(raw)
         dest = OUT / "assets" / "portraits" / f"{name}{ext}"
-        actual = optimize_image(src, dest, optimize)
-        src.unlink()
-        rel = f"assets/portraits/{actual.name}"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(raw)
+        rel = f"assets/portraits/{dest.name}"
         if image_no == 1:
             hero_rel = rel
         return rel
@@ -293,15 +324,26 @@ def main() -> int:
 
     cname = OUT / "CNAME"
     saved_cname = cname.read_text(encoding="utf-8") if cname.exists() else None
+    # Documentazione di release e note manuali vivono accanto al sito
+    # generato: non vanno cancellate a ogni rebuild.
+    saved_markdown = (
+        {path.name: path.read_bytes() for path in OUT.glob("*.md") if path.is_file()}
+        if OUT.exists()
+        else {}
+    )
     if OUT.exists():
         shutil.rmtree(OUT)
     (OUT / "assets").mkdir(parents=True)
     if saved_cname:
         cname.write_text(saved_cname, encoding="utf-8")
+    for name, content in saved_markdown.items():
+        (OUT / name).write_bytes(content)
     (OUT / ".nojekyll").write_text("", encoding="utf-8")
 
     build_motion(not args.no_optimize)
-    build_pocket(not args.no_optimize)
+    # build_pocket estrae ritratti, hero e schermate 3D incorporati nella
+    # demo da build_media; non reintroduce le vecchie tavole.
+    build_pocket()
 
     # La pagina 404 riporta alla demo senza dipendere da percorsi assoluti.
     (OUT / "404.html").write_text(
@@ -310,8 +352,8 @@ def main() -> int:
         "<title>Penny &amp; Friends</title>"
         '<body style="font-family:system-ui;background:#1a1f30;color:#e8eaf2;'
         'display:grid;place-items:center;min-height:100vh;text-align:center">'
-        '<main><h1>Ops, qui non c\'è nessuno 🐾</h1>'
-        '<p><a style="color:#a9b4ff" href="/penny/">Torna da Penny &amp; Friends</a>'
+        "<main><h1>Ops, qui non c'è nessuno 🐾</h1>"
+        '<p><a style="color:#a9b4ff" href="index.html">Torna da Penny &amp; Friends</a>'
         "</p></main></body></html>",
         encoding="utf-8",
     )

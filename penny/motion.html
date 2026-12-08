@@ -2,10 +2,14 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Penny &amp; Friends — come appare installato</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  button:focus-visible, [tabindex]:focus-visible, input:focus-visible {
+    outline: 3px solid #9fc2ff; outline-offset: 3px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
   html, body { margin: 0; height: 100%; overflow: hidden; font-family: system-ui, "Segoe UI", sans-serif;
                user-select: none; touch-action: manipulation; }
   /* ── desktop finto ─────────────────────────────── */
@@ -51,12 +55,51 @@
   #clock { color: #dfe7f6; font-size: 12px; text-align: center; line-height: 1.25; min-width: 58px; }
   /* ── il PET (cammina SULLA barra, mai sotto/dietro) ── */
   #pet { position: fixed; bottom: 62px; z-index: 50; width: 150px; height: 150px;
-    cursor: pointer; will-change: transform;
+    cursor: grab; will-change: transform;
     touch-action: none; -webkit-user-select: none; }
+  #pet:active { cursor: grabbing; }
+  #petShadow { position: fixed; left: 0; bottom: 53px; z-index: 49;
+    width: 118px; height: 19px; border-radius: 50%; pointer-events: none;
+    background: radial-gradient(ellipse, rgba(7,12,22,.48) 0%, rgba(7,12,22,0) 70%);
+    transform-origin: center; will-change: transform, opacity; }
+  #pet.safe-sprite #petImg { filter: drop-shadow(0 8px 8px rgba(10,14,24,.28)); }
   #petImg { position: absolute; inset: 0; width: 100%; height: 100%;
     object-fit: contain; object-position: bottom center;
     filter: drop-shadow(0 10px 10px rgba(10,14,24,.35));
-    transform: scaleX(1); transition: transform .18s ease; }
+    transform: scaleX(1); transition: transform .18s ease, opacity .2s ease; }
+  #pet3d { display: none; position: absolute; width: 190px; height: 210px;
+    left: -20px; bottom: -2px; pointer-events: none; z-index: 2; }
+  #pet.rig3d #pet3d { display: block; }
+  #pet.rig3d #petImg { opacity: 0; }
+  #petImg, #pet3d { -webkit-user-drag: none; user-select: none; }
+  /* Effetti delle azioni: restano leggibili anche con il modello 3D. */
+  .action-fx { position: absolute; z-index: 5; left: 105px; top: 2px;
+    pointer-events: none; font-size: 24px; filter: drop-shadow(0 2px 3px #26304988);
+    animation: actionFx .9s ease-out forwards; }
+  @keyframes actionFx {
+    0% { transform: translate(0, 8px) scale(.55) rotate(-10deg); opacity: 0; }
+    18% { opacity: 1; }
+    100% { transform: translate(30px, -56px) scale(1.12) rotate(12deg); opacity: 0; }
+  }
+  /* La rabbia deve leggersi anche quando il modello 3D è attivo. */
+  #pet.angry #pet3d { filter: drop-shadow(0 0 10px rgba(255,90,65,.85)); }
+  #pet.angry #petInner { animation: angryShake .12s ease-in-out 10; }
+  #pet.angry #moodFx { display: block; }
+  #moodFx { display: none; position: absolute; z-index: 6; right: -5px; top: -16px;
+    font-size: 30px; pointer-events: none; animation: angerPop .45s ease-in-out infinite alternate;
+    filter: drop-shadow(0 2px 4px #7d170f88); }
+  @keyframes angerPop {
+    from { transform: scale(.82) rotate(-10deg); }
+    to { transform: scale(1.15) rotate(10deg); }
+  }
+  @keyframes angryShake {
+    0%,100% { transform: translateX(0); }
+    25% { transform: translateX(-3px) rotate(-1deg); }
+    75% { transform: translateX(3px) rotate(1deg); }
+  }
+  /* Il dondolio del sollevamento è nello scheletro 3D, non una rotazione
+     della tela: niente effetto carta quando il modello è disponibile. */
+  #pet.rig3d.lifted #petInner { animation: none; }
   #pet.bob #petImg { animation: bob .5s ease-in-out infinite; }
   @keyframes bob { 0%,100% { transform: translateY(0) scaleX(var(--sx,1)); }
                    50% { transform: translateY(-5px) scaleX(var(--sx,1)); } }
@@ -80,9 +123,15 @@
   #menu button { background: #232a3f; color: #eaf0ff; border: 1px solid rgba(255,255,255,.14);
     border-radius: 11px; padding: 9px 4px; font-size: 11px; cursor: pointer; line-height: 1.25; }
   #menu button:hover { background: #2e3a5c; }
+  #menu button.on { background: #3f68d8; border-color: #9fc2ff; color: white; }
   #menu .wide { grid-column: span 3; font-size: 12px; padding: 10px; }
+  #menu a.wide { display: block; text-decoration: none; text-align: center;
+    background: #232a3f; color: #eaf0ff; border: 1px solid rgba(255,255,255,.14);
+    border-radius: 11px; line-height: 1.25; cursor: pointer; }
+  #menu a.wide:hover { background: #2e3a5c; }
   /* ── pannelli (Addestramento / Rinomina) ───────── */
   .panel { position: fixed; z-index: 85; right: 14px; bottom: 76px; width: 330px; max-width: 92vw;
+    max-height: 82vh; overflow-y: auto; overscroll-behavior: contain;
     background: #171c2bf2; color: #eef2ff; border: 1px solid rgba(255,255,255,.16);
     border-radius: 16px; padding: 14px; box-shadow: 0 24px 60px rgba(4,8,18,.55); display: none; }
   .panel h3 { margin: 0 0 6px; font-size: 14px; }
@@ -123,6 +172,16 @@
     to { transform: translate(var(--dx), calc(-1 * var(--dy))) scale(1.05); opacity: 0 } }
   .lifted #petInner { animation: sway 1.3s ease-in-out infinite; }
   @keyframes sway { 0%,100% { transform: rotate(-3.5deg) } 50% { transform: rotate(3.5deg) } }
+  .wag #petInner { animation: wag .22s ease-in-out 7; }
+  @keyframes wag { 0%,100% { transform: rotate(-2.5deg) translateY(0) }
+                   50% { transform: rotate(2.5deg) translateY(-3px) } }
+  #purrTag.show { filter: drop-shadow(0 0 8px rgba(255,215,150,.7)); }
+  .toy { position: fixed; z-index: 55; font-size: 34px; pointer-events: none;
+    filter: drop-shadow(0 7px 6px rgba(8,12,24,.3)); will-change: transform; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .001ms !important;
+      animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+  }
   #hint { max-width: 78vw; line-height: 1.45; }
   #hint .x { float: right; margin-left: 10px; cursor: pointer; opacity: .8;
     font-size: 15px; padding: 0 4px; }
@@ -150,28 +209,36 @@
 </div>
 
 <div id="hint"><span class="x" onclick="document.getElementById('hint').style.display='none'">✕</span>
-  🖥️ <b>tocca</b> = coccole · <b>trascina in alto</b> = sollevalo ·
+  🖥️ <b>tocca</b> = coccole · <b>trascina in alto</b> = <b> Presa per la collottola</b> ·
   <b>tieni premuto</b> = menù · <b>scuotilo</b> = si arrabbia 💢
   <span id="offTag" style="display:none; color:#ffd9a0">⚠️ <b>Modalità offline</b> (profilo locale).</span></div>
 
-<div id="bubble"></div>
+<div id="bubble" role="status" aria-live="polite"></div>
 <div id="purrTag">p r r r …</div>
 
-<div id="pet"><div id="petInner"><img id="petImg" alt="pet"></div></div>
+<div id="petShadow" aria-hidden="true"></div>
+<div id="pet" role="button" tabindex="0" aria-label="Nina: premi Invio per una coccola, M per il menù, frecce per muoverla" aria-haspopup="menu">
+  <div id="petInner"><img id="petImg" alt="Nina" draggable="false"><canvas id="pet3d" aria-hidden="true"></canvas></div>
+  <span id="moodFx" aria-hidden="true">💢</span>
+</div>
 
 <div id="menu">
   <h4 id="menuTitle">✨ Penny &amp; Friends</h4>
   <div class="grid">
     <button onclick="doAct('pet')">😻<br>Coccole</button>
-    <button onclick="doAct('sound')">🐾<br>Verso</button>
+    <button id="soundToggle" onclick="toggleHoverSound()">🎵<br>Melodia: sì</button>
     <button onclick="doAct('zoom')">⚡<br>Corri</button>
     <button onclick="doAct('jump')">🦘<br>Salta</button>
     <button onclick="doAct('dance')">🎵<br>Balla</button>
     <button onclick="doAct('sleep')">💤<br>Dormi</button>
     <button onclick="doAct('ball')">🎾<br>Palla</button>
     <button onclick="doAct('groom')">🫧<br>Pulisci</button>
-    <button onclick="doAct('follow')">🖱️<br>Segui</button>
+    <button id="followBtn" onclick="doAct('follow')" aria-pressed="false">🖱️<br>Segui</button>
+    <a class="wide" href="https://duck.ai/" target="_blank" rel="noopener noreferrer"
+       onclick="hide('menu')">💬 Chat duck.ai ↗</a>
     <button class="wide" onclick="openTrain()">🎓 Addestramento — domande con risposte cliccabili</button>
+    <button class="wide" onclick="openWellbeing()">🌿 Momenti per te — respiro, pause, gratitudine</button>
+    <button class="wide" onclick="goHome()">🏠 Torna a casa</button>
     <button class="wide" onclick="openRename()">✏️ Cambia nome…</button>
   </div>
 </div>
@@ -184,7 +251,7 @@
   <div class="opts" id="topts"></div>
   <input id="ttext" placeholder="…oppure scrivi la tua risposta">
   <div class="rowb">
-    <button class="primary" onclick="trainSend()">Rispondi</button>
+    <button class="primary" id="trainSendBtn" onclick="trainSend()">Rispondi</button>
     <button onclick="trainNext()">↻ Altra domanda</button>
     <button onclick="resetOffline()">🗑 Dimentica i dati</button>
     <button onclick="hide('trainPanel')">Chiudi</button>
@@ -202,6 +269,29 @@
   </div>
 </div>
 
+<div class="panel" id="wellPanel" role="dialog" aria-modal="false" aria-labelledby="wellTitle">
+  <h3 id="wellTitle">🌿 Un momento per te</h3>
+  <div class="muted">Solo se ti va. Niente obiettivi, classifiche o serie da mantenere:
+    ogni cosa resta in questo browser e puoi cancellarla quando vuoi.</div>
+  <div class="opts" id="wellHome">
+    <button onclick="wellCheckin()">💛 Come stai?</button>
+    <button onclick="wellBreathe()">🌬️ Un respiro lento</button>
+    <button onclick="wellFocus()">⏳ Concentrazione e pause</button>
+    <button onclick="wellRoutine()">🌤️ Una routine gentile</button>
+    <button onclick="wellGratitude()">🌻 Un ricordo bello</button>
+    <button onclick="wellMemories()">📖 I tuoi ricordi locali</button>
+  </div>
+  <div id="wellContent" aria-live="polite"></div>
+  <div class="rowb">
+    <button id="wellBack" onclick="wellHome_show()" style="display:none">← Indietro</button>
+    <button onclick="closeWellbeing()">Chiudi</button>
+  </div>
+  <label class="muted" style="display:flex; gap:7px; align-items:center; margin-top:10px">
+    <input id="familyMode" type="checkbox" style="width:auto; margin:0" onchange="toggleFamily(this.checked)">
+    👨‍👩‍👧 Modalità famiglia: solo risposte guidate e contenuti leggeri
+  </label>
+</div>
+
 <div id="bar">
   <button id="start">🐧 Penny &amp; Friends</button>
   <button class="task on">📁 Documenti</button>
@@ -216,22 +306,95 @@
 </div>
 
 <script>
+// Il bundle geometrico è separato per personaggio: su una connessione
+// mobile non si scaricano subito anche i pet non selezionati. Il caricamento
+// è differito, così sprite, menu e interazioni compaiono al primo frame.
+window.PENNY_RIG3D_ASSET_DATA = window.PENNY_RIG3D_ASSET_DATA || {};
+const RIG3D_BUNDLE_BASE = window.PENNY_RIG3D_BUNDLE_BASE || "";
+const RIG3D_BUNDLES = {
+  nina: "rig3d_assets_nina.js",
+  buddy: "rig3d_assets_buddy.js",
+  penny: "rig3d_assets_penny.js"
+};
+const rig3dBundleLoads = {};
+function loadRig3DBundle(who) {
+  if (window.PENNY_RIG3D_ASSET_DATA[`${who}_base`]) return Promise.resolve(true);
+  if (rig3dBundleLoads[who]) return rig3dBundleLoads[who];
+  const file = RIG3D_BUNDLES[who];
+  if (!file) return Promise.resolve(false);
+  rig3dBundleLoads[who] = new Promise(resolve => {
+    const script = document.createElement("script");
+    script.src = RIG3D_BUNDLE_BASE + file;
+    script.async = true;
+    script.onload = () => resolve(true);
+    script.onerror = () => {
+      delete rig3dBundleLoads[who];
+      resolve(false);
+    };
+    document.head.appendChild(script);
+  });
+  return rig3dBundleLoads[who];
+}
+</script>
+<script>
+// Apertura diretta del file sorgente: il motore sta nel file accanto.
+// Nel sito e nel demo server il segnaposto qui sotto viene già sostituito.
+if (location.protocol === "file:" && !window.PennyRig3D) {
+  document.write('<script src="rig3d.js"><\/script>');
+}
+</script>
+<script>
 // Gli asset restano file separati: la pagina pesa pochi KB e funziona
 // sia aprendo il file, sia con demo_server.py, sia su GitHub Pages.
 const ASSET_BASE = window.PENNY_ASSET_BASE ||
   (location.protocol === "file:" ? "penny/characters/assets" : "/assets");
 const SPRITE_EXT = window.PENNY_SPRITE_EXT || ".png";
+// Tavole originali usate come pelle del modello volumetrico. La sorgente
+// locale le tiene in assets/ o assets/models3d; la build Pages in textures.
+const RIG_TEXTURE_BASE = window.PENNY_RIG3D_TEXTURE_BASE || ASSET_BASE;
+const RIG_TEXTURE_BASES = window.PENNY_RIG3D_TEXTURE_BASES || [
+  RIG_TEXTURE_BASE, ASSET_BASE + "/models3d", ASSET_BASE + "/textures"
+];
 const SPRITE_DATA = Object.fromEntries(
-  ["nina_idle", "nina_walk1", "nina_walk2", "nina_walk3", "nina_happy", "nina_blink", "nina_rear", "nina_groom", "nina_sleep", "nina_thinking", "buddy_idle", "buddy_walk1", "buddy_walk2", "buddy_walk3", "buddy_happy", "buddy_blink", "buddy_rear", "buddy_play", "buddy_sleep", "buddy_thinking", "penny_idle", "penny_happy", "penny_blink", "penny_doodle", "penny_sleep", "penny_thinking"].map(n => [n, `${ASSET_BASE}/${n}${SPRITE_EXT}`]));
+  ["nina_idle", "nina_walk1", "nina_walk2", "nina_walk3", "nina_happy",
+   "nina_blink", "nina_rear", "nina_groom", "nina_play", "nina_sleep",
+   "nina_thinking", "nina_sad", "nina_angry", "nina_laugh", "nina_dance",
+   "nina_belly",
+   "nina_grab", "nina_lift", "nina_lift_left", "nina_lift_right",
+   "nina_rise", "nina_rise_left", "nina_rise_right", "nina_dangle",
+   "nina_dangle_left", "nina_dangle_right", "nina_held", "nina_held_left",
+   "nina_held_right", "nina_fall", "nina_fall_left", "nina_fall_right",
+   "buddy_idle", "buddy_walk1", "buddy_walk2", "buddy_walk3", "buddy_happy",
+   "buddy_blink", "buddy_rear", "buddy_play", "buddy_sleep", "buddy_thinking",
+   "buddy_sad", "buddy_angry", "buddy_laugh", "buddy_dance", "buddy_belly",
+   "buddy_grab", "buddy_lift", "buddy_lift_left",
+   "buddy_lift_right", "buddy_rise", "buddy_rise_left", "buddy_rise_right",
+   "buddy_dangle", "buddy_dangle_left", "buddy_dangle_right", "buddy_held",
+   "buddy_held_left", "buddy_held_right", "buddy_fall", "buddy_fall_left",
+   "buddy_fall_right",
+   "penny_idle", "penny_happy", "penny_blink", "penny_doodle", "penny_sleep",
+   "penny_thinking", "penny_sad", "penny_angry", "penny_laugh", "penny_dance",
+   "penny_belly", "penny_walk1", "penny_walk2", "penny_walk3", "penny_rear",
+   "penny_grab", "penny_lift",
+   "penny_lift_left", "penny_lift_right", "penny_rise", "penny_rise_left",
+   "penny_rise_right", "penny_dangle", "penny_dangle_left",
+   "penny_dangle_right", "penny_held", "penny_held_left",
+   "penny_held_right", "penny_fall", "penny_fall_left", "penny_fall_right"]
+   .map(n => [n, `${ASSET_BASE}/${n}${SPRITE_EXT}`]));
+// Niente campanelli o registrazioni: l'unico audio è una breve melodia
+// sintetizzata al passaggio del mouse, dopo un gesto di consenso.
 const AUDIO_DATA = Object.fromEntries(
-  ["purr", "meow", "bark", "pant", "chime", "hiss", "growl"].map(n => [n, `${ASSET_BASE}/${n}.wav`]));
+  [].map(n => [n, `${ASSET_BASE}/${n}.wav`]));
 const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare mentre lavori o studi? 🎵", "options": [{"label": "🎵 Musica sempre, anche forte", "topics": ["musica"]}, {"label": "Solo di sottofondo", "topics": ["musica"]}, {"label": "Meglio il silenzio", "topics": []}, {"label": "Dipende dal momento", "topics": []}]}, {"id": "q_mare", "question": "Sei più mare o montagna? 🏖️⛰️", "options": [{"label": "🏖️ Mare!", "topics": ["mare", "natura"]}, {"label": "⛰️ Montagna!", "topics": ["montagna", "natura"]}, {"label": "🏕️ Entrambi, basta natura", "topics": ["natura"]}, {"label": "🏙️ Città tutta la vita", "topics": ["citta"]}]}, {"id": "q_food", "question": "Cosa hai mangiato di buono ultimamente? 🍝", "options": [{"label": "🍝 Pasta fatta in casa", "topics": ["cucina", "cibo"]}, {"label": "🍕 Pizza o sushi da asporto", "topics": ["cibo", "ristoranti"]}, {"label": "🥗 Qualcosa di leggero", "topics": ["sano", "cibo"]}, {"label": "🍰 Un dolce buono", "topics": ["dolci", "cibo"]}]}, {"id": "q_color", "question": "Qual è il tuo colore preferito? 🎨", "options": [{"label": "🔴 Rosso o corallo", "topics": ["colori"]}, {"label": "🔵 Blu o azzurro", "topics": ["colori"]}, {"label": "🌿 Verde natura", "topics": ["colori", "natura"]}, {"label": "🌈 Cambia sempre", "topics": ["colori"]}]}, {"id": "q_pet", "question": "Hai un animaletto a casa? Raccontami! 🐾", "options": [{"label": "🐶 Sì, un cane", "topics": ["animali", "cani"]}, {"label": "🐱 Sì, un gatto", "topics": ["animali", "gatti"]}, {"label": "🐢 Altri animali", "topics": ["animali"]}, {"label": "No, per ora", "topics": []}]}, {"id": "q_free", "question": "Cosa ami fare nel tempo libero? 🌟", "options": [{"label": "📚 Leggere", "topics": ["libri", "tempo_libero"]}, {"label": "🎬 Film e serie", "topics": ["film", "tempo_libero"]}, {"label": "🚶 Stare all'aria aperta", "topics": ["natura", "passeggiate", "tempo_libero"]}, {"label": "🎮 Giochi e divertimento", "topics": ["giochi", "tempo_libero"]}]}, {"id": "q_morning", "question": "Sei più mattiniero o nottambulo? 🌅🌙", "options": [{"label": "🌅 Mattiniero", "topics": ["mattina", "routine"]}, {"label": "🌙 Nottambulo", "topics": ["sera", "notte", "routine"]}, {"label": "🔄 Dipende dal giorno", "topics": []}, {"label": "😴 Amo dormire", "topics": ["sonno"]}]}, {"id": "q_book", "question": "Ultimo libro o film che ti è piaciuto? 📚🎬", "options": [{"label": "📚 Un libro", "topics": ["libri"]}, {"label": "🎬 Un film", "topics": ["film"]}, {"label": "📺 Una serie TV", "topics": ["serie-tv"]}, {"label": "Non ricordo… 😅", "topics": []}]}, {"id": "q_travel", "question": "Qual è il viaggio dei tuoi sogni? ✈️", "options": [{"label": "🏝️ Isole e mare", "topics": ["viaggi", "mare"]}, {"label": "🗾 Città d'arte", "topics": ["viaggi", "arte"]}, {"label": "🏔️ Montagna e natura", "topics": ["viaggi", "montagna", "natura"]}, {"label": "🚀 Viaggi lunghi nel mondo", "topics": ["viaggi"]}]}, {"id": "q_laugh", "question": "Cosa ti fa ridere di più? 😂", "options": [{"label": "😂 Le battute", "topics": ["umorismo"]}, {"label": "🐶 Gli animali buffi", "topics": ["umorismo", "animali"]}, {"label": "🎬 Le commedie", "topics": ["umorismo", "film"]}, {"label": "👥 Gli amici", "topics": ["umorismo", "amici"]}]}, {"id": "q_sport", "question": "Fai qualche sport o attività fisica? ⚽", "options": [{"label": "🏃 Corsa o passeggiate", "topics": ["sport", "passeggiate"]}, {"label": "🧘 Palestra o yoga", "topics": ["sport", "yoga"]}, {"label": "⚽ Sport di squadra", "topics": ["sport"]}, {"label": "😅 Niente per ora", "topics": []}]}, {"id": "q_season", "question": "La tua stagione preferita dell'anno? 🍂☀️", "options": [{"label": "☀️ Estate", "topics": ["estate"]}, {"label": "❄️ Inverno", "topics": ["inverno"]}, {"label": "🌸 Primavera", "topics": ["primavera"]}, {"label": "🍂 Autunno", "topics": ["autunno"]}]}, {"id": "q_game", "question": "Giochi a videogiochi, giochi da tavolo o carte? 🎲", "options": [{"label": "🎮 Videogiochi", "topics": ["giochi", "videogiochi"]}, {"label": "🎲 Giochi da tavolo", "topics": ["giochi", "tavolo"]}, {"label": "♠️ Carte", "topics": ["giochi", "carte"]}, {"label": "Nessun gioco", "topics": []}]}, {"id": "q_cook", "question": "Ti piace cucinare? Qual è la tua specialità? 👨‍🍳", "options": [{"label": "👨‍🍳 Sì, è la mia passione", "topics": ["cucina"]}, {"label": "🍕 Solo piatti semplici", "topics": ["cucina", "cibo"]}, {"label": "🍣 Meglio ordinare", "topics": ["cibo", "ristoranti"]}, {"label": "🍰 Solo i dolci", "topics": ["cucina", "dolci"]}]}, {"id": "q_dream", "question": "Da bambino cosa sognavi di fare da grande? 🚀", "options": [{"label": "🚀 Astronauta", "topics": ["sogni"]}, {"label": "🎨 Artista", "topics": ["sogni", "arte"]}, {"label": "🏅 Sportivo", "topics": ["sogni", "sport"]}, {"label": "📚 Non mi ricordo", "topics": []}]}, {"id": "q_friend", "question": "Cosa ami di più degli amici? 💛", "options": [{"label": "💬 Le chiacchierate", "topics": ["amicizia"]}, {"label": "🎉 Le feste insieme", "topics": ["amicizia", "feste"]}, {"label": "🤝 La fiducia", "topics": ["amicizia"]}, {"label": "😂 Il divertimento", "topics": ["amicizia", "umorismo"]}]}, {"id": "q_weekend", "question": "Il tuo weekend ideale com'è? 🛋️🌳", "options": [{"label": "🛋️ Relax totale", "topics": ["riposo", "tempo_libero"]}, {"label": "🌳 Natura e passeggiate", "topics": ["natura", "passeggiate", "tempo_libero"]}, {"label": "🎉 Divertimento", "topics": ["tempo_libero", "feste"]}, {"label": "👥 Amici", "topics": ["amici", "tempo_libero"]}]}, {"id": "q_tech", "question": "Che cosina tecnologica non potresti mai abbandonare? 📱", "options": [{"label": "📱 Lo smartphone", "topics": ["tecnologia"]}, {"label": "💻 Il computer", "topics": ["tecnologia", "computer"]}, {"label": "🎧 Cuffie e musica", "topics": ["tecnologia", "musica"]}, {"label": "Niente, vivo offline 😌", "topics": []}]}, {"id": "q_sweet", "question": "Dolce o salato? 🍰🧂", "options": [{"label": "🍰 Dolce", "topics": ["dolci"]}, {"label": "🧂 Salato", "topics": ["salato"]}, {"label": "😋 Entrambi", "topics": ["cibo"]}, {"label": "🥗 Mangio sano", "topics": ["sano"]}]}, {"id": "q_emoji", "question": "Qual è la tua emoji preferita? 😊", "options": [{"label": "😂", "topics": ["umorismo", "colori"]}, {"label": "❤️", "topics": []}, {"label": "🌟", "topics": ["colori"]}, {"label": "🐱", "topics": ["animali"]}]}, {"id": "q_plant", "question": "Hai piante a casa? Le curi bene? 🌱", "options": [{"label": "🌱 Sì, tante!", "topics": ["natura", "piante"]}, {"label": "🪴 Qualcuna", "topics": ["natura", "piante"]}, {"label": "💀 Le faccio seccare…", "topics": []}, {"label": "Nessuna", "topics": []}]}, {"id": "q_sound", "question": "Qual è il suono che ti rilassa di più? 🌊🔥", "options": [{"label": "🌊 Il mare", "topics": ["natura", "mare"]}, {"label": "🔥 Il camino", "topics": ["natura"]}, {"label": "🌧️ La pioggia", "topics": ["natura"]}, {"label": "🎵 La musica", "topics": ["musica"]}]}, {"id": "q_party", "question": "Sei più festa con gli amici o serata tranquilla? 🎉🕯️", "options": [{"label": "🎉 Festa con gli amici!", "topics": ["feste", "amici"]}, {"label": "🕯️ Serata tranquilla", "topics": ["riposo"]}, {"label": "🎬 Film e divano", "topics": ["film", "casa"]}, {"label": "Dipende dal giorno", "topics": []}]}, {"id": "q_learn", "question": "Cosa ti piacerebbe imparare questo anno? 📖", "options": [{"label": "📖 Lingue", "topics": ["lingue"]}, {"label": "💻 Tecnologia", "topics": ["tecnologia"]}, {"label": "🎨 Arte o cucina", "topics": ["arte", "cucina"]}, {"label": "🔧 Cose pratiche", "topics": []}]}];
 
 </script>
 <script>
+/*__RIG3D_MODEL__*/
+</script>
+<script>
 /* ═══════════════ Penny & Friends — motore interazioni v2 ═══════════════
-   · tocchi con reazione VISIBLE (rimbalzo + particelle + versi reali)
-   · audio da registrazioni reali incorporate (fusa, miagolio, abbaiare)
+   · tocchi con reazione VISIBILE: rimbalzo, particelle e testo
+   · unica eccezione sonora: la melodia richiesta dal passaggio del mouse
    · respiro del pet (soprattutto il cane) + ansito dopo le corse
    · punta-eventi unificati (mouse + touch)                          */
 
@@ -239,20 +402,27 @@ const CHARS = {
   nina:  { name: "Nina",  kind: "cat", idle: "nina_idle",
            walk: ["nina_walk1","nina_walk2","nina_walk3","nina_walk2"],
            happy: "nina_happy", blink: "nina_blink", rear: "nina_rear",
-           groom: "nina_groom", sleep: "nina_sleep", think: "nina_thinking",
+           groom: "nina_groom", play: "nina_play", sleep: "nina_sleep",
+           think: "nina_thinking",
+           angry: "nina_angry", dance: "nina_dance", laugh: "nina_laugh",
+           belly: "nina_belly",
            lines: { pet: ["prrr… 😽 Ecco, proprio lì.", "Mmmh, che coccole perfette…",
                           "Ronf… mi sciogli come il burro."],
                     zoom: ["Zoom! 🐈‍⬛", "Ti prendo! Corroooo!", "Uh, che energia oggi!"],
                     jump: ["Hop! 🐱", "Guarda come salto!", "Un bel balzo!"],
                     dance: ["Balla con me! 🎵", "Muovi la coda… ehm, il corpo!"],
-                    groom: ["Devo sistemarmi il pelo… 🫧", "Un gatto sempre in ordine!"],
+                    groom: ["Mi lavo il musetto… 🫧", "Un attimo di pulizia, poi si gioca!"],
                     sleep: ["Pisolino serio… 💤", "Non svegliarmi, sto sognando i topi."],
                     ball: ["La palla! La palla! 🎾", "Riprendila, dai!"],
-                    sound: ["Miao! 🐱", "Miaooo…", "Miao miao!"] } },
+                    angry: ["Ssss! 😾 Lasciami respirare!", "Miao! Non mi piace! 😾",
+                            "Basta così, eh! 😾"],
+                    sound: ["Fusa leggere 🐱", "Un miagolio gentile…", "Mrrp! 🎵"] } },
   buddy: { name: "Buddy", kind: "dog", idle: "buddy_idle",
            walk: ["buddy_walk1","buddy_walk2","buddy_walk3","buddy_walk2"],
            happy: "buddy_happy", blink: "buddy_blink", rear: "buddy_rear",
            groom: "buddy_play", sleep: "buddy_sleep", think: "buddy_thinking",
+           angry: "buddy_angry", dance: "buddy_dance", laugh: "buddy_laugh",
+           belly: "buddy_belly",
            lines: { pet: ["*scodinzola* 🐶 Mi fai sciogliere!", "Bau! Coccole, le migliori!",
                           "Ancora! Ancora! 🐾"],
                     zoom: ["Bau bau! Corriamo! 🐕", "Che corsa, che corsa!"],
@@ -261,25 +431,121 @@ const CHARS = {
                     groom: ["Bau! Che palla! La prendo! 🎾", "Gioco? SEMPRE pronto!"],
                     sleep: ["Zzz… 🦴 soggno l'osso…", "Un pisolino e si riparte."],
                     ball: ["LA PALLA! 🎾", "Rilancio! Baaau!"],
-                    sound: ["Bau! Bau! 🐶", "Bau!", "Bau bau bau!"] } },
+                    sound: ["Un bau gentile 🐶", "Wuff! 🎵", "La coda a tempo… 🎵"] } },
   penny: { name: "Penny", kind: "pen", idle: "penny_idle",
-           walk: ["penny_idle","penny_happy","penny_idle"],
-           happy: "penny_happy", blink: "penny_blink", rear: "penny_thinking",
+           walk: ["penny_walk1","penny_walk2","penny_walk3","penny_walk2"],
+           happy: "penny_happy", blink: "penny_blink", rear: "penny_rear",
            groom: "penny_doodle", sleep: "penny_sleep", think: "penny_thinking",
+           angry: "penny_angry", dance: "penny_dance", laugh: "penny_laugh",
+           belly: "penny_belly",
            lines: { pet: ["✨ Mi fai brillare ancora di più!", "Che bella giornata per scrivere storie.",
                           "Un sorriso in più, e vado!"],
                     zoom: ["Vado a tutta pennella! ✍️", "Seguimi, segniamo la strada!"],
                     jump: ["Hop! ✨", "Un salto tra le nuvole!"],
                     dance: ["Girotondo di stelle! 🌟", "Balla con la mia stella!"],
-                    groom: ["Disegno qualcosa di carino… 🎨", "Un doodle per te!"],
+                    groom: ["Mi do una lucidata… ✨", "Pennino pulito, idee brillanti!"],
                     sleep: ["Cappuccio e riposo… 💤", "Mi riposo sul cuscino giallo."],
-                    ball: ["Non ho zampe… ma ti lancio un pensiero! ✨", "Che divertimento!"],
-                    sound: ["Tililin! ✨", "Ding! 🌟", "Brillilin!"] } },
+                    ball: ["Ti lancio una stella! ⭐", "Che traiettoria brillante!"],
+                    angry: ["Ehi, piano! 😤", "Non è per niente carino! ✖️",
+                            "Adesso mi hai proprio seccata! 💢"],
+                    sound: ["Una notina per te ✨", "Che bella melodia! 🎵", "La la la… 🎵"] } },
 };
-const img = n => SPRITE_DATA[n] || ("/sprite/" + n + ".png");
-CHARS.nina.dangle = "nina_dangle";   CHARS.nina.angry = "nina_rear";
-CHARS.buddy.dangle = "buddy_dangle"; CHARS.buddy.angry = "buddy_sad";
-CHARS.penny.dangle = "penny_thinking"; CHARS.penny.angry = "penny_sad";
+/* Mai un percorso assoluto di riserva: su GitHub Pages darebbe 404 e
+   l'amico sparirebbe. Se una posa manca, si usa quella di riposo; se anche
+   quella non si carica, resta una zampina disegnata qui (nessuna rete). */
+const SAFE_SPRITE = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">' +
+  '<rect x="8" y="8" width="144" height="144" rx="42" fill="#334563"/>' +
+  '<ellipse cx="80" cy="101" rx="35" ry="29" fill="#f6d9ae"/>' +
+  '<circle cx="47" cy="65" r="14" fill="#f6d9ae"/>' +
+  '<circle cx="73" cy="49" r="14" fill="#f6d9ae"/>' +
+  '<circle cx="101" cy="51" r="14" fill="#f6d9ae"/>' +
+  '<circle cx="121" cy="73" r="13" fill="#f6d9ae"/>' +
+  '<circle cx="68" cy="95" r="4" fill="#253047"/>' +
+  '<circle cx="94" cy="95" r="4" fill="#253047"/>' +
+  '<path d="M72 111 Q80 119 89 110" fill="none" stroke="#253047" ' +
+  'stroke-width="4" stroke-linecap="round"/></svg>');
+const img = n => SPRITE_DATA[n] || (C() && SPRITE_DATA[C().idle]) ||
+                 Object.values(SPRITE_DATA)[0] || SAFE_SPRITE;
+CHARS.nina.dangle = "nina_dangle";
+CHARS.buddy.dangle = "buddy_dangle";
+CHARS.penny.dangle = "penny_dangle";
+for (const [key, prefix] of [["nina", "nina"], ["buddy", "buddy"], ["penny", "penny"]]) {
+  CHARS[key].grab = `${prefix}_grab`;
+  CHARS[key].lift = `${prefix}_lift`;
+  CHARS[key].liftLeft = `${prefix}_lift_left`;
+  CHARS[key].liftRight = `${prefix}_lift_right`;
+  CHARS[key].rise = `${prefix}_rise`;
+  CHARS[key].riseLeft = `${prefix}_rise_left`;
+  CHARS[key].riseRight = `${prefix}_rise_right`;
+  CHARS[key].dangleLeft = `${prefix}_dangle_left`;
+  CHARS[key].dangleRight = `${prefix}_dangle_right`;
+  CHARS[key].held = `${prefix}_held`;
+  CHARS[key].heldLeft = `${prefix}_held_left`;
+  CHARS[key].heldRight = `${prefix}_held_right`;
+  CHARS[key].fall = `${prefix}_fall`;
+  CHARS[key].fallLeft = `${prefix}_fall_left`;
+  CHARS[key].fallRight = `${prefix}_fall_right`;
+}
+let heldHappyUntil = 0;
+let liftedAt = 0;
+/* Un'unica scelta guida sia la risorsa di riserva sia il modello 3D:
+   impossibile mostrare una posa diversa da quella che si sta muovendo.
+   La fase dipende da altezza e velocità reali, non da un cronometro cieco:
+   presa, distacco, risalita, penzolamento, braccio e caduta hanno sagome
+   diverse. La felicità vale solo se nasce da una carezza in braccio. */
+function currentLiftPose() {
+  const now = performance.now();
+  const side = dragTilt < -7 ? "left" : (dragTilt > 7 ? "right" : "");
+  const sided = base => side ? `${base}_${side}` : base;
+  if (falling) {
+    // In caduta si apre sempre il corpo: mai un'immagine di penzolamento.
+    if (Math.abs(throwVX) > 260) return throwVX < 0 ? "fall_left" : "fall_right";
+    return "fall";
+  }
+  if (!lifting) return "dangle";
+  const elapsed = Math.max(0, now - liftedAt);
+  if (now < heldHappyUntil) {
+    if (side === "left") return "held_left";
+    if (side === "right") return "held_right";
+    return "held";
+  }
+  const ascending = liftVelocity > 70 || dragTargetLift > liftY + 10;
+  const descending = liftVelocity < -70 || dragTargetLift < liftY - 10;
+  // Primo contatto: il corpo è ancora quasi orizzontale e vicino al suolo.
+  if (elapsed < 75 && liftY < 42) return side ? sided("lift") : "grab";
+  if (ascending) {
+    if (liftY < 54) return sided("lift");
+    return sided("rise");
+  }
+  // Se il dito scende, non si mostra una falsa risalita. Vicino al suolo
+  // resta la posa di presa; più in alto il corpo penzola naturalmente.
+  if (liftY < 34) return sided("lift");
+  if (liftY < 64 && elapsed < 650 && !descending) return sided("lift");
+  return sided("dangle");
+}
+function currentLiftSprite() {
+  const c = C();
+  const poses = {
+    grab: c.grab,
+    lift: c.lift,
+    lift_left: c.liftLeft,
+    lift_right: c.liftRight,
+    rise: c.rise,
+    rise_left: c.riseLeft,
+    rise_right: c.riseRight,
+    dangle: c.dangle,
+    dangle_left: c.dangleLeft,
+    dangle_right: c.dangleRight,
+    held: c.held,
+    held_left: c.heldLeft,
+    held_right: c.heldRight,
+    fall: c.fall,
+    fall_left: c.fallLeft,
+    fall_right: c.fallRight
+  };
+  return poses[currentLiftPose()] || c.dangle;
+}
 CHARS.nina.lines.angry = ["Ssss! 😾 Lasciami respirare!", "Miao! Non mi piace! 😾",
                           "Basta così, eh! 😾"];
 CHARS.buddy.lines.angry = ["Bau! Non mi piace! 😾", "Grrr… piano, eh! 🐶",
@@ -287,64 +553,213 @@ CHARS.buddy.lines.angry = ["Bau! Non mi piace! 😾", "Grrr… piano, eh! 🐶",
 CHARS.penny.lines.angry = ["Ehi, piano! 😤", "Non è per niente carino! ✖️",
                            "Mi gira la testa! 😤"];
 
-/* ── audio reale (registrazioni incorporate) ─────────────────────── */
-const SND = {};
-const lastSnd = {};
-function playSnd(name, vol) {
-  const now = performance.now();
-  const gap = name === "purr" ? 9500
-            : (name === "hiss" || name === "growl") ? 4500
-            : 3200;
-  if (lastSnd[name] && now - lastSnd[name] < gap) return null;  // UNA volta, poi attesa
-  lastSnd[name] = now;
-  try {
-    if (!SND[name]) { SND[name] = new Audio(AUDIO_DATA[name]); SND[name].preload = "auto"; }
-    const a = SND[name].cloneNode();
-    a.volume = vol === undefined ? 1 : vol;
-    a.play().catch(() => {});
-    return a;
-  } catch (e) { return null; }
+/* ── audio discreto: SOLO una melodia al passaggio del mouse ─────────
+   Niente campanelli, versi automatici o suoni a tempo. Il browser sblocca
+   l'audio dopo il primo tocco; senza quel consenso non parte nulla. */
+let hoverCtx = null;
+let hoverUnlocked = false;
+let hoverLast = -1000000;
+let lastPointerMoveAt = -1000000;
+const HOVER_COOLDOWN = 25000; // al massimo una breve melodia ogni 25 secondi
+
+function hoverSoundEnabled() {
+  return !(typeof OFF !== "undefined" && OFF.prefs && OFF.prefs.hoverSound === false);
 }
-function startPurrReal() {
-  if (C().kind !== "cat") return;
-  const a = playSnd("purr", 0.9);   // UNA riproduzione (playSnd gestisce la pausa)
-  if (a) {
-    document.getElementById("purrTag").classList.add("show");
-    setTimeout(() => document.getElementById("purrTag").classList.remove("show"), 3400);
+function unlockHoverAudio() {
+  if (hoverCtx) {
+    if (hoverCtx.state === "suspended") hoverCtx.resume().catch(() => {});
+    return;
   }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  try {
+    hoverCtx = new AC();
+    hoverUnlocked = true;
+    if (hoverCtx.state === "suspended") hoverCtx.resume().catch(() => {});
+  } catch (e) { hoverCtx = null; hoverUnlocked = false; }
+}
+function updateSoundToggle() {
+  const b = document.getElementById("soundToggle");
+  if (!b) return;
+  const on = hoverSoundEnabled();
+  b.innerHTML = on ? "🎵<br>Melodia: sì" : "🔇<br>Melodia: no";
+  b.setAttribute("aria-pressed", on ? "true" : "false");
+  b.title = on ? "Solo quando passi sul personaggio" : "Audio disattivato";
+}
+function toggleHoverSound() {
+  OFF.prefs.hoverSound = !hoverSoundEnabled();
+  saveOff();
+  if (OFF.prefs.hoverSound) unlockHoverAudio();
+  updateSoundToggle();
+  say(OFF.prefs.hoverSound
+    ? "Una melodia leggera solo quando passi su di me. 🎵"
+    : "Va bene: resto in silenzio. 🔇");
+}
+function hoverMelody() {
+  // Solo un vero passaggio di mouse/penna. Se è il pet a camminare sotto
+  // un cursore fermo, il pointerenter non deve produrre alcun suono.
+  const event = arguments[0];
+  if (event && event.pointerType && event.pointerType !== "mouse" &&
+      event.pointerType !== "pen") return;
+  if (!hoverSoundEnabled() || !hoverUnlocked || !hoverCtx) return;
+  if (typeof ptr !== "undefined" && ptr.down) return;
+  if (document.hidden) return;
+  const nowMs = performance.now();
+  if (nowMs - lastPointerMoveAt > 400) return;
+  if (nowMs - hoverLast < HOVER_COOLDOWN) return;
+  if (hoverCtx.state !== "running") return;
+  hoverLast = nowMs;
+  try {
+    const ctx = hoverCtx;
+    const start = ctx.currentTime + 0.015;
+    const melodies = {
+      nina: [[523.25, .24], [659.25, .24], [783.99, .42]],
+      buddy: [[440.00, .24], [523.25, .24], [659.25, .42]],
+      penny: [[587.33, .24], [698.46, .24], [880.00, .42]]
+    };
+    const notes = melodies[pet] || melodies.penny;
+    const total = notes.reduce((sum, n) => sum + n[1], 0) + 0.16;
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(0.0001, start);
+    master.gain.exponentialRampToValueAtTime(0.045, start + 0.045);
+    master.gain.setValueAtTime(0.045, start + total - 0.24);
+    master.gain.exponentialRampToValueAtTime(0.0001, start + total);
+    master.connect(ctx.destination);
+    let at = start;
+    notes.forEach(([freq, len], i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, at);
+      gain.gain.setValueAtTime(0.0001, at);
+      gain.gain.exponentialRampToValueAtTime(0.72, at + 0.045);
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + len);
+      osc.connect(gain); gain.connect(master);
+      osc.start(at); osc.stop(at + len + 0.02);
+      osc.onended = () => { try { osc.disconnect(); gain.disconnect(); } catch (e) {} };
+      at += len * 0.88;
+    });
+    setTimeout(() => { try { master.disconnect(); } catch (e) {} },
+               Math.ceil((total + 0.2) * 1000));
+  } catch (e) { /* un browser può negare l'audio: la demo resta silenziosa */ }
+}
+
+function startPurrReal() {
+  /* Le fusa sono un segnale visivo: nessun audio automatico. */
+  const tag = document.getElementById("purrTag");
+  tag.classList.add("show");
+  clearTimeout(startPurrReal._t);
+  startPurrReal._t = setTimeout(() => tag.classList.remove("show"), 3400);
 }
 function stopPurrReal() {
   document.getElementById("purrTag").classList.remove("show");
 }
 
+/* ── modello 3D: scheletro e movimenti propri di ogni personaggio ──── */
+let rig3d = null;
+let rig3dReady = false;
+function initRig3D() {
+  loadRig3DBundle(pet).then(ok => {
+    if (ok && rig3d) rig3d._preloadTextures();
+  });
+  if (!window.PennyRig3D) return;
+  const canvas = document.getElementById("pet3d");
+  if (!canvas) return;
+  rig3d = window.PennyRig3D.create(canvas, pet,
+    { textureBase: RIG_TEXTURE_BASE, textureBases: RIG_TEXTURE_BASES });
+  // La sprite resta visibile finché mesh e texture dello stato non sono
+  // pronte: mai un modello nudo o una texture della posa sbagliata.
+  rig3dReady = false;
+  petEl.classList.remove("rig3d");
+}
+
 /* ── stato ───────────────────────────────────────────────────────── */
+function viewW() {
+  return Math.max(280, Math.round((window.visualViewport &&
+    window.visualViewport.width) || window.innerWidth || 1024));
+}
+function viewH() {
+  return Math.max(240, Math.round((window.visualViewport &&
+    window.visualViewport.height) || window.innerHeight || 768));
+}
 let pet = "nina";
-let X = Math.round(innerWidth * 0.35), dir = 1, vel = 0;
+let X = Math.round(viewW() * 0.35), dir = 1, vel = 0;
 let action = "idle", actUntil = 0, frame = 0, lastFrame = 0, blinkAt = 0;
 let history = [];
 let follow = false, sleepMode = false;
+let followJumpY = 0, followJumpV = 0, followJumpAt = 0;
+let sleepGuardUntil = 0, actionFxAt = 0, hasMouse = false;
 let reactUntil = 0, pantUntil = 0, tapCount = 0;
 let liftY = 0, lifting = false, falling = false, fallV = 0;
-let targetVel = 0, turning = 0, turnNewDir = 1, rotYdeg = 0, turnHop = 0, lean = 0;
+let targetVel = 0, turning = 0, turnNewDir = 1, turnHop = 0, lean = 0;
+let rigYaw = -0.25, rigTurnFrom = -0.25, rigTurnTo = -0.25;
+let dragTargetX = X, dragTargetLift = 0, liftVelocity = 0;
+let throwVX = 0, landingBounces = 0, homeTarget = null;
+let lastTickAt = 0;
+let reduceMotion = false;
+try {
+  const motionQuery = matchMedia("(prefers-reduced-motion: reduce)");
+  reduceMotion = motionQuery.matches;
+  const motionChanged = e => { reduceMotion = e.matches; };
+  if (motionQuery.addEventListener) motionQuery.addEventListener("change", motionChanged);
+  else if (motionQuery.addListener) motionQuery.addListener(motionChanged);
+} catch (e) {}
 const TURN_MS = 880;
 
-/* SVOLTA REALE: decelerare, pivotare col corpo (rotateY 3D + balzo),
-   girarsi nel punto edge-on e ripartire — mai il flip istantaneo. */
+/* SVOLTA 3D: il modello volumetrico ruota davvero sul proprio scheletro.
+   Niente rotazioni CSS della sprite e niente effetto carta che sparisce. */
+function yawForDir(d) { return d > 0 ? -0.25 : Math.PI + 0.25; }
+function angleDelta(a, b) {
+  return Math.atan2(Math.sin(b - a), Math.cos(b - a));
+}
 function startTurn(newDir) {
   if (turning || lifting || falling || sleepMode) return;
   turning = performance.now();
   turnNewDir = newDir;
+  rigTurnFrom = rigYaw;
+  rigTurnTo = yawForDir(newDir);
   targetVel = 0;
 }
 let angryUntil = 0, dragFlips = 0, lastDragX = 0, lastFlipT = 0;
 const tapTimes = [];
 const petImg = document.getElementById("petImg");
 const petEl  = document.getElementById("pet");
+const petShadow = document.getElementById("petShadow");
+let lastSpriteRequest = null;
+const brokenSprites = new Set();
 function C() { return CHARS[pet]; }
 function setSprite(name) {
-  const s = img(name);
+  if (petImg.dataset.safeSprite === "1") return;
+  let actual = name;
+  if (brokenSprites.has(actual)) actual = C().idle;
+  if (brokenSprites.has(actual)) { useSafeSprite(); return; }
+  lastSpriteRequest = actual;
+  const s = img(actual);
   if (!petImg.src.endsWith(s)) petImg.src = s;
 }
+function useSafeSprite() {
+  petImg.dataset.safeSprite = "1";
+  petImg.src = SAFE_SPRITE;
+  petEl.classList.add("safe-sprite");
+}
+function recoverSprites() {
+  delete petImg.dataset.safeSprite;
+  petEl.classList.remove("safe-sprite");
+  lastSpriteRequest = null;
+  brokenSprites.clear();
+}
+petImg.addEventListener("error", () => {
+  if (petImg.dataset.safeSprite === "1") return;
+  const failed = lastSpriteRequest;
+  if (failed) brokenSprites.add(failed);
+  const idle = C().idle;
+  if (failed !== idle && !brokenSprites.has(idle)) {
+    lastSpriteRequest = idle;
+    const fallback = img(idle);
+    if (!petImg.src.endsWith(fallback)) { petImg.src = fallback; return; }
+  }
+  useSafeSprite();
+});
 
 /* ── PRNG temporale: mosse mai prevedibili ───────────────────────── */
 function seedNow() {
@@ -362,12 +777,20 @@ setInterval(() => { rngState = seedNow() + (rngState % 997); }, 60000);
 function pickAction() {
   const h = new Date().getHours();
   const night = h >= 23 || h < 6;
+  if (reduceMotion) {
+    const calm = [["idle", 5], ["look", 2], ["groom", 1.2]];
+    if (night) calm.push(["sleep", 3]);
+    return calm[Math.floor(rng() * calm.length)][0];
+  }
   let pool = [
     ["walk", night ? 2 : 5], ["idle", 4], ["zoom", night ? 1 : 2.2],
     ["jump", 1.6], ["groom", C().kind === "cat" ? 2 : 1], ["dance", 1.2],
     ["look", 1.8],
   ];
   if (night) pool.push(["sleep", 4]);
+  if (performance.now() < sleepGuardUntil) {
+    pool = pool.filter(([a]) => a !== "sleep");
+  }
   pool = pool.filter(([a]) => !history.includes(a));
   if (!pool.length) pool = [["walk", 1], ["idle", 1]];
   let total = pool.reduce((s, [, w]) => s + w, 0), r = rng() * total;
@@ -378,6 +801,7 @@ function pickAction() {
 function startAction(a) {
   action = a; history.unshift(a); history = history.slice(0, 3);
   const now = performance.now();
+  if (a !== "dance") petEl.classList.remove("bobd");
   if (a === "walk") {
     targetVel = (52 + rng() * 30) * dir;
     actUntil = now + 2800 + rng() * 3600;
@@ -388,15 +812,16 @@ function startAction(a) {
     sayLine("zoom");
   } else if (a === "jump") {
     targetVel = 0; actUntil = now + 1250; sayLine("jump");
-    petEl.classList.remove("bounce"); void petEl.offsetWidth;
-    petEl.classList.add("bounce");
+    if (!reduceMotion) {
+      petEl.classList.remove("bounce"); void petEl.offsetWidth;
+      petEl.classList.add("bounce");
+    }
   } else if (a === "groom") {
     targetVel = 0; actUntil = now + 2400; sayLine("groom");
     if (C().kind === "cat") startPurrReal();
   } else if (a === "dance") {
     targetVel = 0; actUntil = now + 2400; sayLine("dance");
-    petEl.classList.add("bobd");
-    playSnd("chime", 0.4);
+    if (!reduceMotion) petEl.classList.add("bobd");
   } else if (a === "sleep") {
     targetVel = 0; actUntil = now + 6000 + rng() * 6000; sayLine("sleep");
   } else if (a === "look") {
@@ -409,35 +834,112 @@ function startAction(a) {
 }
 
 function tick(t) {
-  const dt = 1 / 30;
-  if (t > actUntil && !sleepMode && !lifting && !falling && !turning) {
+  const rawDt = lastTickAt ? (t - lastTickAt) / 1000 : 1 / 30;
+  const dt = Math.min(0.045, Math.max(0.008, rawDt || 1 / 30));
+  lastTickAt = t;
+
+  /* 🏠 Il comando “torna a casa” ha priorità sulle passeggiate libere. */
+  if (homeTarget !== null) {
+    const dx = homeTarget - X;
+    if (Math.abs(dx) < 9) {
+      X = homeTarget; homeTarget = null;
+      targetVel = 0; action = "idle"; actUntil = t + 2200;
+      say("Eccomi a casa! 🏠");
+    } else {
+      targetVel = clampN(dx * 4, -240, 240) * (reduceMotion ? 0.55 : 1);
+      dir = targetVel >= 0 ? 1 : -1;
+      action = "walk"; actUntil = t + 700;
+    }
+  } else if (t > actUntil && !sleepMode && !lifting && !falling && !turning && !follow) {
     petEl.classList.remove("bobd");
     startAction(pickAction());
   }
   if (sleepMode && action !== "sleep") { action = "sleep"; vel = 0; }
 
-  /* ── SVOLTA: fermo → pivot 3D col corpo → flip edge-on → ripartenza ── */
+  /* ── SVOLTA: il corpo decelera, ruota in 3D e riparte. ────────────── */
   turnHop = 0;
   if (turning) {
-    const p = (t - turning) / TURN_MS;
-    targetVel = 0;
-    if (p < 0.30) {
-      vel *= 0.85;                                     // frenata di scorrimento prima del pivot
-      rotYdeg = -(p / 0.30) * 9;                       // si "appoggia" fermandosi
-    } else if (p < 0.72) {
-      const q = (p - 0.30) / 0.42;
-      if (q >= 0.5 && dir !== turnNewDir) dir = turnNewDir;   // flip nel punto edge-on
-      rotYdeg = Math.sin(q * Math.PI) * 86;            // pivot visibile
-      turnHop = Math.sin(q * Math.PI) * 9;             // piccolo balzo durante la svolta
-    } else {
-      const q = (p - 0.72) / 0.28;
-      rotYdeg = (1 - q) * 5 * dir;
-    }
-    if (p >= 1) {
-      turning = 0; rotYdeg = 0;
+    if (reduceMotion) {
+      dir = turnNewDir; turning = 0; rigYaw = rigTurnTo;
       if (action === "walk" || action === "zoom")
-        targetVel = (action === "zoom" ? 250 : 62) * dir;
+        targetVel = (action === "zoom" ? 130 : 55) * dir;
+    } else {
+      const p = (t - turning) / TURN_MS;
+      targetVel = 0;
+      if (p < 0.30) {
+        vel *= 0.85;
+      } else if (p < 0.72) {
+        const q = (p - 0.30) / 0.42;
+        if (q >= 0.5 && dir !== turnNewDir) dir = turnNewDir;
+        turnHop = Math.sin(q * Math.PI) * 9;
+      }
+      const q = clampN(p, 0, 1);
+      const smooth = q * q * (3 - 2 * q);
+      rigYaw = rigTurnFrom + angleDelta(rigTurnFrom, rigTurnTo) * smooth;
+      if (p >= 1) {
+        turning = 0; rigYaw = rigTurnTo;
+        if (action === "walk" || action === "zoom")
+          targetVel = (action === "zoom" ? 250 : 62) * dir;
+      }
     }
+  } else {
+    const targetYaw = yawForDir(dir);
+    rigYaw += angleDelta(rigYaw, targetYaw) * (1 - Math.exp(-dt * 10));
+  }
+
+  /* ── SEGUI: raggiunge davvero il puntatore e saltella. ───────────── */
+  const followActive = follow && !sleepMode && !lifting && !falling && !ptr.down;
+  if (followActive) {
+    if (!hasMouse) {
+      targetVel = 0;
+      if (!turning) { action = "idle"; actUntil = t + 500; }
+    } else {
+      const targetX = clampN(mouseX - 75, 8, Math.max(8, viewW() - 158));
+      const dx = targetX - X;
+      if (Math.abs(dx) > 22) {
+        const nd = dx > 0 ? 1 : -1;
+        if (nd !== dir && !turning) startTurn(nd);
+        if (!turning) {
+          action = "walk"; actUntil = t + 650;
+          targetVel = nd * clampN(Math.abs(dx) * 3.8, 90, reduceMotion ? 150 : 260);
+        }
+      } else {
+        targetVel = 0;
+        if (!turning) { action = "idle"; actUntil = t + 500; }
+      }
+      if (!reduceMotion && followJumpY <= 0 && t >= followJumpAt &&
+          (Math.abs(vel) > 30 || Math.abs(dx) <= 22)) {
+        followJumpV = Math.abs(dx) <= 22 ? 220 : 315;
+        followJumpAt = t + (Math.abs(dx) <= 22 ? 1550 : 980);
+        action = "jump";
+        actUntil = t + 650;
+      }
+    }
+  }
+  if (followJumpY > 0 || followJumpV > 0) {
+    followJumpY += followJumpV * dt;
+    followJumpV -= 920 * dt;
+    if (followJumpY <= 0) {
+      followJumpY = 0; followJumpV = 0;
+      if (followActive && !reduceMotion) {
+        petEl.classList.remove("bounce"); void petEl.offsetWidth;
+        petEl.classList.add("bounce");
+      }
+    }
+  }
+
+  /* ── Molla morbida mentre lo tieni: il dito guida, il corpo segue. ── */
+  if (ptr.down && ptr.dragged) {
+    const spring = reduceMotion ? 320 : 175;
+    const damping = reduceMotion ? 36 : 20;
+    liftVelocity += ((dragTargetLift - liftY) * spring - liftVelocity * damping) * dt;
+    liftY += liftVelocity * dt;
+    const ceiling = maxLift();
+    if (liftY < 0) { liftY = 0; liftVelocity = 0; }
+    if (liftY > ceiling) { liftY = ceiling; liftVelocity = Math.min(0, liftVelocity); }
+    if (!lifting && dragTargetLift <= 6) { liftY = 0; liftVelocity = 0; }
+    X += (dragTargetX - X) * (1 - Math.exp(-dt * (reduceMotion ? 35 : 24)));
+    vel = 0;
   }
 
   /* ── accelerazione/decelerazione: mai cambi istantanei ── */
@@ -445,57 +947,87 @@ function tick(t) {
   if (vel < targetVel) vel = Math.min(targetVel, vel + accel * dt);
   else if (vel > targetVel) vel = Math.max(targetVel, vel - accel * dt);
 
-  /* la velocità del passo oscilla leggermente: mai meccanica */
-  if (action === "walk" && !turning) {
+  if (action === "walk" && !turning && homeTarget === null && !lifting && !falling) {
     targetVel = dir * (56 + 22 * Math.sin(t / 1700) + 12 * Math.sin(t / 613));
+    if (reduceMotion) targetVel = dir * 42;
   }
 
-  X += vel * dt;
-  const lo = 8, hi = innerWidth - 8;
-  if (X < lo) { X = lo; if (!turning && !lifting) startTurn(1); }
-  if (X > hi - 130) { X = hi - 130; if (!turning && !lifting) startTurn(-1); }
+  if (!lifting && !ptr.down) X += vel * dt;
+  else if (ptr.down && !ptr.dragged) X += vel * dt;
+  const maxX = Math.max(8, viewW() - 158);
+  if (X < 8) {
+    X = 8;
+    if (!turning && !lifting && !falling && homeTarget === null) startTurn(1);
+  }
+  if (X > maxX) {
+    X = maxX;
+    if (!turning && !lifting && !falling && homeTarget === null) startTurn(-1);
+  }
 
-  /* caduta con gravità + rimbalzo sul pavimento (barra) */
+  /* ── Rilascio: gravità, piccolo rimbalzo e atterraggio morbido. ── */
   if (falling) {
-    fallV += 2300 * dt;
+    fallV += (reduceMotion ? 1900 : 2300) * dt;
     liftY -= fallV * dt;
+    if (!ptr.down) {
+      X += throwVX * dt;
+      throwVX *= Math.pow(0.22, dt);
+    }
+    if (X < 8 || X > maxX) {
+      X = clampN(X, 8, maxX);
+      throwVX *= -0.45;
+    }
     if (liftY <= 0) {
-      liftY = 0; falling = false; fallV = 0;
-      petEl.classList.remove("bounce"); void petEl.offsetWidth;
-      petEl.classList.add("bounce");
-      if (navigator.vibrate) { try { navigator.vibrate(22); } catch (e) {} }
-      reactUntil = t + 1300;
-      say(C().kind === "cat" ? "Oof! 😸" : C().kind === "dog" ? "Uffa! 🐶" : "Oplà! ✨");
+      const impact = Math.abs(fallV);
+      liftY = 0;
+      if (!reduceMotion && landingBounces < 1 && impact > 560) {
+        landingBounces++;
+        liftY = 0.6;
+        fallV = -impact * 0.27;
+        throwVX *= 0.58;
+      } else {
+        falling = false; fallV = 0; throwVX = 0;
+        petEl.classList.remove("bounce");
+        if (!reduceMotion) { void petEl.offsetWidth; petEl.classList.add("bounce"); }
+        if (navigator.vibrate) { try { navigator.vibrate(18); } catch (e) {} }
+        reactUntil = t + (impact > 750 ? 1500 : 700);
+        if (impact > 520) {
+          say(C().kind === "cat" ? "Oof! Atterraggio morbido 😸"
+              : C().kind === "dog" ? "Uffa! Sono qui 🐶" : "Oplà! ✨");
+        }
+      }
     }
   }
   if (lifting) { vel = 0; }
 
   petEl.style.transform =
-    `translateX(${Math.round(X - 8)}px) translateY(${-Math.round(liftY + turnHop)}px)`;
+    `translateX(${Math.round(X - 8)}px) translateY(${-Math.round(liftY + turnHop + followJumpY)}px)`;
 
   const moving = Math.abs(vel) > 4;
-  /* il corpo si inclina in accelerazione — dettaglio da animale vero */
-  const leanTarget = Math.max(-5, Math.min(5, (targetVel - vel) / 90));
-  lean += (leanTarget - lean) * 0.12;
+  const leanTarget = lifting
+    ? dragTilt
+    : Math.max(-5, Math.min(5, (targetVel - vel) / 90));
+  lean += (leanTarget - lean) * (lifting ? 0.24 : Math.min(1, dt * 7));
+  if (!lifting) dragTilt *= Math.pow(0.16, dt);
 
   /* sprite: rabbia > sospeso in mano > reazione > movimento > azioni > idle */
   if (t < angryUntil) {
     setSprite(C().angry);
   } else if (lifting || falling) {
-    setSprite(C().dangle);
-  } else if (turning && rotYdeg > 55) {
-    setSprite(C().rear);          // al culmine del pivot: posa frontale (maschera il flip)
+    setSprite(currentLiftSprite());
+  } else if (turning && Math.sin(clampN((t - turning) / TURN_MS, 0, 1) * Math.PI) > 0.72) {
+    setSprite(C().rear);
   } else if (t < reactUntil) {
     setSprite(C().happy);
   } else if (moving && t - lastFrame > Math.max(70, Math.min(210, 8600 / Math.max(24, Math.abs(vel))))) {
-    /* passo sincronizzato con la velocità → i piedi NON slittano */
     frame = (frame + 1) % C().walk.length;
     setSprite(C().walk[frame]);
     lastFrame = t;
   } else if (!moving) {
     if (action === "jump") setSprite(C().rear);
     else if (action === "groom") setSprite(C().groom);
-    else if (action === "dance") setSprite(C().happy);
+    else if (action === "dance") setSprite(C().dance);
+    else if (action === "laugh") setSprite(C().laugh);
+    else if (action === "belly") setSprite(C().belly);
     else if (action === "sleep" || sleepMode) setSprite(C().sleep);
     else if (action === "think") setSprite(C().think);
     else {
@@ -509,56 +1041,114 @@ function tick(t) {
     }
   }
 
-  /* RESPIRO: il pet respira (più visibile nel cane) + bob della penna */
+  /* Effetti scenici legati all'azione, non soltanto un cambio di etichetta. */
+  const angryNow = t < angryUntil;
+  petEl.classList.toggle("angry", angryNow);
+  if (!reduceMotion && t >= actionFxAt && !lifting && !falling) {
+    if (action === "groom") {
+      actionFxAt = t + 430; showActionFx("🫧");
+    } else if (action === "dance") {
+      actionFxAt = t + 360; showActionFx(rng() < .5 ? "🎵" : "🎶");
+    } else if (action === "play") {
+      actionFxAt = t + 520; showActionFx(C().kind === "dog" ? "🐾" : "✨");
+    }
+  }
+
+  /* Sguardo discreto verso il puntatore + respiro. Se WebGL è attivo
+     disegniamo il modello volumetrico; la sprite resta come riserva. */
   const bx = dir < 0 ? -1 : 1;
   let extra = "";
-  const rot3d = rotYdeg ? ` perspective(700px) rotateY(${rotYdeg.toFixed(1)}deg)` : "";
-  const leanS = ` rotate(${lean.toFixed(2)}deg)`;
-  if (C().kind === "pen") {
-    extra = ` translateY(${(moving ? Math.sin(t / 210) * 3 : Math.sin(t / 900) * 2).toFixed(2)}px)`;
-    const glow = 1 + 0.012 * Math.sin(t / 800);
-    petImg.style.transform = `scaleX(${bx})${leanS}${rot3d} scale(${glow})` + extra;
-  } else {
-    const rate = (C().kind === "dog" ? (t < pantUntil ? 380 : 760) : 620);
-    const br = 1 + (C().kind === "dog" ? 0.016 : 0.011) * Math.sin(t / rate);
-    petImg.style.transform = `scaleX(${bx})${leanS}${rot3d} scaleY(${br.toFixed(4)})` + extra;
+  let gaze = 0;
+  if (!reduceMotion && !sleepMode && !lifting && !turning) {
+    gaze = clampN((mouseX - (X + 75)) / 240, -1, 1) * 4.5;
+  }
+  const rigState = {
+    time: t, who: pet, action, yaw: rigYaw, gaze: gaze / 4.5,
+    moving, walk_frame: frame, speed: vel, lifting, falling, turning: !!turning,
+    lift_pose: (lifting || falling) ? currentLiftPose() : null,
+    lift_progress: Math.max(0, Math.min(1, liftY / 90)),
+    sleeping: sleepMode, happy: t < reactUntil,
+    reacting: t < reactUntil, angry: angryNow,
+    jumping: followJumpY > 0, follow,
+    lean: lean * Math.PI / 180, reduced: reduceMotion
+  };
+  if (rig3d && !rig3dReady && rig3d.isReady &&
+      rig3d.isReady(rigState)) {
+    rig3dReady = true;
+    petEl.classList.add("rig3d");
+  }
+  if (rig3dReady) {
+    const ok = rig3d.render(rigState);
+    if (!ok) {
+      rig3dReady = false;
+      petEl.classList.remove("rig3d");
+    }
+  }
+  if (!rig3dReady) {
+    const leanS = ` rotate(${lean.toFixed(2)}deg)`;
+    if (C().kind === "pen") {
+      const bob = reduceMotion ? 0
+        : (moving ? Math.sin(t / 210) * 3 : Math.sin(t / 900) * 2);
+      extra = ` translateY(${bob.toFixed(2)}px)`;
+      const glow = reduceMotion ? 1 : 1 + 0.012 * Math.sin(t / 800);
+      petImg.style.transform = `scaleX(${bx})${leanS} scale(${glow})` + extra;
+    } else {
+      const rate = (C().kind === "dog" ? (t < pantUntil ? 380 : 760) : 620);
+      const br = reduceMotion ? 1
+        : 1 + (C().kind === "dog" ? 0.016 : 0.011) * Math.sin(t / rate);
+      petImg.style.transform = `scaleX(${bx})${leanS} scaleY(${br.toFixed(4)})` + extra;
+    }
   }
 
   /* ansito del cane dopo lo sprint */
   if (C().kind === "dog" && pantUntil && t > pantUntil - 5000 && t > pantUntil - 4900 && !panting) {
     panting = true;
-    playSnd("pant", 0.55);
     say("*pant pant* 🐶");
     setTimeout(() => panting = false, 5200);
   }
 
+  /* L'ombra resta a terra e si allarga/schiarisce con l'altezza. */
+  const liftRatio = clampN((liftY + followJumpY) / Math.max(1, maxLift()), 0, 1);
+  petShadow.style.transform =
+    `translateX(${Math.round(X + 15)}px) scale(${(1 - liftRatio * 0.46).toFixed(3)}, ` +
+    `${(1 - liftRatio * 0.34).toFixed(3)})`;
+  petShadow.style.opacity = (0.86 - liftRatio * 0.60).toFixed(2);
 
-  /* fumetto e indicatore seguono il pet */
+  /* fumetto, fusa e particelle seguono il pet, senza uscire dallo schermo */
   const b = document.getElementById("bubble");
   if (b.classList.contains("show")) {
-    b.style.left = Math.min(Math.max(X + 40, 8), innerWidth - 270) + "px";
-    b.style.bottom = 218 + "px";
+    b.style.left = Math.min(Math.max(X + 40, 8), Math.max(8, viewW() - 270)) + "px";
+    b.style.bottom = Math.min(Math.max(70, viewH() - 100), 218 + liftY) + "px";
   }
   const p = document.getElementById("purrTag");
-  p.style.left = (X + 46) + "px"; p.style.bottom = 194 + "px";
+  p.style.left = Math.min(Math.max(X + 46, 8), Math.max(8, viewW() - 100)) + "px";
+  p.style.bottom = Math.min(Math.max(64, viewH() - 76), 194 + liftY) + "px";
 
-  if (follow && !sleepMode && !moving && !turning) {
-    const nd = (mouseX > X + 75) ? 1 : -1;
-    if (nd !== dir) startTurn(nd);
-  }
   requestAnimationFrame(tick);
 }
 let panting = false;
 
+/* ── effetti delle azioni, ancorati al pet ───────────────────────── */
+function showActionFx(symbol) {
+  const s = document.createElement("span");
+  s.className = "action-fx";
+  s.textContent = symbol;
+  s.style.left = (70 + Math.random() * 65) + "px";
+  s.style.top = (5 + Math.random() * 45) + "px";
+  petEl.appendChild(s);
+  setTimeout(() => s.remove(), 950);
+}
+
 /* ── particelle della reazione (cuori / zampe / scintille) ───────── */
 function particles(kind) {
+  if (reduceMotion) return;
   const emo = kind === "cat" ? "❤️" : kind === "dog" ? "🐾" : "✨";
   for (let i = 0; i < 8; i++) {
     const s = document.createElement("div");
     s.className = "ptc";
     s.textContent = emo;
     s.style.left = (X + 55 + (Math.random() * 80 - 40)) + "px";
-    s.style.bottom = (150 + Math.random() * 70) + "px";
+    s.style.bottom = (150 + liftY + Math.random() * 70) + "px";
     s.style.setProperty("--dx", (Math.random() * 70 - 35) + "px");
     s.style.setProperty("--dy", (70 + Math.random() * 80) + "px");
     s.style.animationDelay = (Math.random() * 0.2) + "s";
@@ -569,12 +1159,13 @@ function particles(kind) {
 
 /* ── RABBIA: scuotimento, troppe coccole o cadute → si arrabbia ──── */
 function particlesAngry() {
+  if (reduceMotion) return;
   for (let i = 0; i < 6; i++) {
     const s = document.createElement("div");
     s.className = "ptc";
     s.textContent = "💢";
     s.style.left = (X + 55 + (Math.random() * 80 - 40)) + "px";
-    s.style.bottom = (175 + Math.random() * 60) + "px";
+    s.style.bottom = (175 + liftY + Math.random() * 60) + "px";
     s.style.setProperty("--dx", (Math.random() * 60 - 30) + "px");
     s.style.setProperty("--dy", (45 + Math.random() * 55) + "px");
     s.style.animationDelay = (Math.random() * 0.15) + "s";
@@ -588,21 +1179,24 @@ function makeAngry() {
   if (now < angryUntil) return;
   angryUntil = now + 3400;
   reactUntil = 0;
+  sleepMode = false;
+  petEl.classList.add("angry");
   stopPurrReal();
-  lifting = false; falling = false; liftY = 0;
-  petEl.classList.remove("lifted");
+  if (!lifting) { falling = false; liftY = 0; }
+  petEl.classList.toggle("lifted", lifting);
   petEl.classList.remove("bounce"); void petEl.offsetWidth;
   petEl.classList.add("bounce");
   if (navigator.vibrate) { try { navigator.vibrate([35, 45, 35]); } catch (e) {} }
   particlesAngry();
-  if (C().kind === "cat") playSnd("hiss", 0.95);        // sibilo vero
-  else if (C().kind === "dog") playSnd("growl", 0.95);  // ringhio vero
-  else playSnd("chime", 0.5);
   sayLine("angry");
   const nd = (mouseX > X + 75) ? -1 : 1;   // si volta (svolta vera) e si allontana
-  if (nd !== dir) startTurn(nd);
-  targetVel = 95 * nd;
-  action = "walk";
+  if (lifting) {
+    targetVel = 0;                         // in braccio non scappa via
+  } else {
+    if (nd !== dir) startTurn(nd);
+    targetVel = 95 * nd;
+    action = "walk";
+  }
   actUntil = now + 3200 + TURN_MS;
 }
 
@@ -625,6 +1219,63 @@ function say(text) {
   say._t = setTimeout(() => b.classList.remove("show"), 3400);
 }
 
+/* ── giochi ed esercizi di compagnia ─────────────────────────────── */
+function playGame() {
+  const kind = C().kind;
+  const toy = kind === "cat" ? "🧶" : kind === "dog" ? "🎾" : "⭐";
+  startAction("zoom");
+  sayLine("ball");
+  if (kind === "dog") {
+    pantUntil = performance.now() + 5200;
+  }
+  if (reduceMotion) {
+    reactUntil = performance.now() + 1700;
+    setTimeout(() => say(kind === "cat" ? "Gomitolo al sicuro! 🧶" :
+                         kind === "dog" ? "Palla presa! 🎾" : "Stella disegnata! ⭐"), 700);
+    return;
+  }
+  const el = document.createElement("div");
+  el.className = "toy";
+  el.textContent = toy;
+  el.style.left = (X + 55) + "px";
+  el.style.bottom = (78 + liftY) + "px";
+  document.body.appendChild(el);
+  const direction = X < viewW() / 2 ? 1 : -1;
+  const travel = direction * Math.min(viewW() * 0.42, 260 + Math.random() * 130);
+  const spin = direction * (500 + Math.random() * 360);
+  if (el.animate) {
+    const anim = el.animate([
+      { transform: "translate(0,0) rotate(0deg)", offset: 0 },
+      { transform: `translate(${travel * 0.55}px, ${-90 - Math.random() * 70}px) rotate(${spin * .55}deg)`, offset: .46 },
+      { transform: `translate(${travel}px, 0) rotate(${spin}deg)`, offset: 1 }
+    ], { duration: 1450 + Math.random() * 500, easing: "cubic-bezier(.2,.7,.3,1)", fill: "forwards" });
+    anim.onfinish = () => { el.remove(); say(kind === "dog" ? "Palla presa! 🎾" :
+                                             kind === "cat" ? "Gomitolo mio! 🧶" : "Che bella traiettoria! ⭐"); };
+  } else {
+    setTimeout(() => el.remove(), 1800);
+  }
+  targetVel = direction * (220 + Math.random() * 90);
+  dir = direction;
+  action = "play";
+  actUntil = performance.now() + 1900;
+  reactUntil = performance.now() + 2200;
+  setTimeout(() => particles(kind), 900);
+  setTimeout(() => { if (el.parentNode) el.remove(); }, 3000);
+}
+
+function goHome() {
+  hide("menu");
+  clearTimeout(ptr.hold);
+  ptr.down = false; ptr.id = null; ptr.dragged = false;
+  lifting = false; falling = false; fallV = 0; throwVX = 0;
+  liftY = 0; liftVelocity = 0;
+  petEl.classList.remove("lifted", "bounce", "bobd");
+  dragTilt = 0; sleepMode = false;
+  homeTarget = clampN(Math.round(viewW() * 0.35), 8, Math.max(8, viewW() - 158));
+  actUntil = 0;
+  say("Torno a casa! 🏠");
+}
+
 /* ── azioni ──────────────────────────────────────────────────────── */
 function doAct(kind) {
   hide("menu");
@@ -637,67 +1288,91 @@ function doAct(kind) {
     /* TOCCO = reazione completa: rimbalzo + particelle + versi reali */
     action = "idle"; targetVel = 0; actUntil = now + 2000;
     reactUntil = now + 2100;
-    petEl.classList.remove("bounce"); void petEl.offsetWidth;
-    petEl.classList.add("bounce");
+    if (!reduceMotion) {
+      petEl.classList.remove("bounce"); void petEl.offsetWidth;
+      petEl.classList.add("bounce");
+    }
     if (navigator.vibrate) { try { navigator.vibrate(18); } catch (e) {} }
     particles(C().kind);
     sayLine("pet");
     if (C().kind === "cat") {
-      if (playSnd("purr", 0.9)) {          // fusa UNA volta, poi attesa
-        document.getElementById("purrTag").classList.add("show");
-        setTimeout(() => document.getElementById("purrTag").classList.remove("show"), 3400);
-      } else playSnd("meow", 0.8);         // in attesa delle fusa: un miagolio
+      startPurrReal();                     // fusa visibili, mai audio automatico
     } else if (C().kind === "dog") {
-      if (!playSnd("bark", 0.5)) playSnd("pant", 0.55);   // mai due versi di fila
+      if (!reduceMotion) {
+        petEl.classList.remove("wag"); void petEl.offsetWidth;
+        petEl.classList.add("wag");
+        setTimeout(() => petEl.classList.remove("wag"), 1700);
+      }
     } else {
-      playSnd("chime", 0.85);
     }
     api("/api/action", { kind: "pet", pet });
   } else if (kind === "sound") {
     reactUntil = now + 1400;
     sayLine("sound");
-    if (C().kind === "cat") playSnd("meow", 1);
-    else if (C().kind === "dog") playSnd("bark", 1);
-    else playSnd("chime", 1);
     api("/api/action", { kind: "sound", pet });
   } else if (kind === "zoom") {
     startAction("zoom");
-    if (C().kind === "dog") { playSnd("bark", 0.6); pantUntil = now + 5000; }
+    if (C().kind === "dog") { pantUntil = now + 5000; }
   }
   else if (kind === "jump") {
+    sleepGuardUntil = now + 8000;
     startAction("jump");
-    playSnd(C().kind === "dog" ? "bark" : C().kind === "cat" ? "meow" : "chime", 0.6);
   }
-  else if (kind === "dance") { startAction("dance"); }
+  else if (kind === "dance") {
+    sleepGuardUntil = now + 12000;
+    sleepMode = false; actionFxAt = 0;
+    startAction("dance");
+  }
   else if (kind === "sleep") {
     sleepMode = !sleepMode;
+    if (sleepMode) {
+      follow = false; followJumpY = 0; followJumpV = 0;
+      updateFollowButton();
+    }
     if (!sleepMode) { action = "idle"; actUntil = 0; say("Mi sono svegliato! ☀️"); }
     else sayLine("sleep");
   }
-  else if (kind === "ball") {
-    sayLine("ball");
-    startAction("zoom");
-    if (C().kind === "dog") {
-      playSnd("bark", 0.9);
-      setTimeout(() => playSnd("bark", 0.7), 380);
-      pantUntil = now + 5200;
-    }
+  else if (kind === "ball" || kind === "play") {
+    sleepGuardUntil = now + 12000;
+    sleepMode = false; actionFxAt = 0;
+    petEl.classList.remove("bobd");
+    playGame();
     api("/api/action", { kind: "play", pet });
   }
   else if (kind === "groom") {
+    // Pulizia vera: niente sonno automatico nei secondi successivi.
+    sleepGuardUntil = now + 14000;
+    sleepMode = false; actionFxAt = 0;
+    petEl.classList.remove("bobd");
     startAction("groom");
-    if (C().kind !== "cat") playSnd("chime", 0.5);
   }
   else if (kind === "follow") {
     follow = !follow;
-    say(follow ? "Ti seguo con lo sguardo! 🖱️" : "Va bene, resto dove sono.");
+    followJumpY = 0; followJumpV = 0;
+    if (follow) {
+      sleepMode = false; homeTarget = null; actUntil = 0;
+      petEl.classList.remove("bobd");
+      followJumpAt = now + 500;
+    } else {
+      targetVel = 0; action = "idle";
+    }
+    updateFollowButton();
+    say(follow ? "Ti seguo, ti raggiungo e salto con te! 🖱️" :
+                 "Va bene, resto dove sono.");
   }
+}
+
+function updateFollowButton() {
+  const button = document.getElementById("followBtn");
+  if (!button) return;
+  button.classList.toggle("on", follow);
+  button.setAttribute("aria-pressed", follow ? "true" : "false");
 }
 
 /* ── menù rapido ─────────────────────────────────────────────────── */
 function openMenuAt() {
   const m = document.getElementById("menu");
-  m.style.left = Math.min(Math.max(X, 8), innerWidth - 302) + "px";
+  m.style.left = Math.min(Math.max(X, 8), viewW() - 302) + "px";
   m.style.bottom = "232px";
   m.style.display = "block";
   document.getElementById("menuTitle").textContent = `${C().name} — menù rapido`;
@@ -706,23 +1381,68 @@ function hide(id) { document.getElementById(id).style.display = "none"; }
 
 /* ── punta-eventi unificati: tap = reazione, premiuto = menù, drag = sposta ── */
 let mouseX = 0;
-addEventListener("mousemove", e => { mouseX = e.clientX; });
+addEventListener("mousemove", e => { mouseX = e.clientX; hasMouse = true; });
 
-const ptr = { down: false, dragged: false, x0: 0, y0: 0, hold: null };
+const ptr = { down: false, dragged: false, id: null, x0: 0, y0: 0,
+              lift0: 0, lastX: 0, lastY: 0, lastT: 0, vx: 0, vy: 0,
+              hold: null, petTravel: 0, lastSgn: 0 };
 let lastTapT = 0;
+let dragTilt = 0;
+let pettingCooldown = 0;
+const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/* L'amico resta SEMPRE dentro la finestra: in orizzontale o su schermi
+   bassi non può più finire fuori dal visibile. */
+function maxLift() {
+  return Math.max(0, viewH() - 62 - petEl.offsetHeight - 12);
+}
+
+function pettingMoment() {
+  const now = performance.now();
+  if (now < pettingCooldown) return;
+  pettingCooldown = now + 1150;
+  reactUntil = now + 1500;
+  heldHappyUntil = now + 1600;
+  particles(C().kind);
+  if (C().kind === "cat") {
+    startPurrReal();
+    say(Math.random() < .5 ? "prrr… proprio lì 😽" : "Che mano gentile… 🐱");
+  } else if (C().kind === "dog") {
+    if (!reduceMotion) {
+      petEl.classList.remove("wag"); void petEl.offsetWidth;
+      petEl.classList.add("wag");
+      setTimeout(() => petEl.classList.remove("wag"), 1700);
+    }
+    say(Math.random() < .5 ? "Sììì, grattini! 🐶" : "La coda non si ferma! 🐾");
+  } else {
+    say(Math.random() < .5 ? "Mi fai brillare! ✨" : "Che coccole creative! 🖊️");
+  }
+}
 
 function onDown(e) {
-  if (e.button === 2) return;
+  if (e.button === 2 || ptr.down) return;
+  if (e.pointerType === "touch" && e.isPrimary === false) return;
   e.preventDefault();
+  // Se una posa era mancante, un tocco riprova gli sprite originali.
+  if (petImg.dataset.safeSprite === "1") recoverSprites();
   ptr.down = true; ptr.dragged = false;
+  ptr.id = e.pointerId === undefined ? null : e.pointerId;
   ptr.x0 = e.clientX; ptr.y0 = e.clientY;
   ptr.lift0 = liftY || 0;
+  ptr.lastX = e.clientX; ptr.lastY = e.clientY;
+  ptr.lastT = performance.now();
+  ptr.vx = 0; ptr.vy = 0; ptr.petTravel = 0;
   ptr.lastSgn = 0;
+  dragTargetX = X; dragTargetLift = liftY;
+  liftVelocity = 0; throwVX = 0; landingBounces = 0;
+  homeTarget = null;
+  /* Se lo prendi mentre cade, lo "acchiappi" subito. */
+  falling = false; fallV = 0;
   try { petEl.setPointerCapture(e.pointerId); } catch (er) {}
   clearTimeout(ptr.hold);
   ptr.hold = setTimeout(() => {
     if (ptr.down && !ptr.dragged) {
-      ptr.down = false;
+      ptr.down = false; ptr.id = null;
       if (navigator.vibrate) { try { navigator.vibrate(25); } catch (er) {} }
       openMenuAt();
     }
@@ -730,53 +1450,99 @@ function onDown(e) {
 }
 function onMove(e) {
   mouseX = e.clientX;
+  hasMouse = true;
+  lastPointerMoveAt = performance.now();
   if (!ptr.down) return;
+  if (ptr.id !== null && e.pointerId !== undefined && e.pointerId !== ptr.id) return;
   const dx = e.clientX - ptr.x0, dy = e.clientY - ptr.y0;
-  if (Math.abs(dx) > 9 || Math.abs(dy) > 9) {
+  if (!ptr.dragged && (Math.abs(dx) > 9 || Math.abs(dy) > 9)) {
     ptr.dragged = true;
     clearTimeout(ptr.hold);
-    X = Math.min(Math.max(e.clientX - 75, 8), innerWidth - 140);
-    /* SOLLEVAMENTO: il pet si alza col dito e penzola */
-    const want = Math.min(Math.max(ptr.lift0 - dy, 0), 235);
-    lifting = want > 6;
-    liftY = want;
-    vel = 0; action = lifting ? "held" : "idle";
-    actUntil = performance.now() + 1200;
-    petEl.classList.toggle("lifted", lifting);
-    /* scuotimento rapido = si arrabbia */
-    const now = performance.now();
-    const sgn = Math.sign(e.clientX - lastDragX || 1);
-    if (ptr.lastSgn && sgn !== ptr.lastSgn && now - lastFlipT < 420) dragFlips++;
-    else if (now - lastFlipT > 600) dragFlips = 0;
-    ptr.lastSgn = sgn; lastFlipT = now;
-    if (dragFlips >= 4) { dragFlips = 0; makeAngry(); }
-    lastDragX = e.clientX;
   }
+  if (!ptr.dragged) return;
+  e.preventDefault();
+
+  const now = performance.now();
+  const dt = clampN((now - ptr.lastT) / 1000, 0.008, 0.08);
+  const vx = (e.clientX - ptr.lastX) / dt;
+  const vy = (e.clientY - ptr.lastY) / dt;
+  ptr.vx = ptr.vx * 0.62 + vx * 0.38;
+  ptr.vy = ptr.vy * 0.62 + vy * 0.38;
+  ptr.lastX = e.clientX; ptr.lastY = e.clientY; ptr.lastT = now;
+
+  /* Destinazione del trascinamento: la fisica a molla la raggiunge nel
+     fotogramma successivo, senza scatti e senza mai uscire dal visibile. */
+  dragTargetX = clampN(e.clientX - 75, 8, Math.max(8, viewW() - 158));
+  const want = clampN(ptr.lift0 - dy, 0, maxLift());
+  dragTargetLift = want;
+  const wasLifting = lifting;
+  lifting = want > 6;
+  if (lifting && !wasLifting) liftedAt = now;
+  vel = 0;
+  action = lifting ? "held" : "idle";
+  actUntil = now + 1200;
+  dragTilt = clampN(ptr.vx * 0.032, -18, 18);
+  petEl.classList.toggle("lifted", lifting);
+
+  /* Una carezza lenta mentre è in braccio: cuore, fusa o scodinzolio. */
+  if (lifting && Math.abs(vx) > 35 && Math.abs(vy) < 500) {
+    ptr.petTravel += Math.abs(vx) * dt;
+    if (ptr.petTravel > 125) { ptr.petTravel = 0; pettingMoment(); }
+  }
+
+  /* scuotimento rapido = si arrabbia (ma non sparisce né cade di colpo) */
+  const sgn = Math.sign(e.clientX - lastDragX || 1);
+  if (ptr.lastSgn && sgn !== ptr.lastSgn && now - lastFlipT < 420) dragFlips++;
+  else if (now - lastFlipT > 600) dragFlips = 0;
+  ptr.lastSgn = sgn; lastFlipT = now;
+  if (dragFlips >= 4) { dragFlips = 0; makeAngry(); }
+  lastDragX = e.clientX;
 }
-function onUp() {
+function releasePet(e, cancelled) {
   clearTimeout(ptr.hold);
+  if (ptr.id !== null && e && e.pointerId !== undefined && e.pointerId !== ptr.id) return;
   if (!ptr.down) return;
-  ptr.down = false;
-  if (ptr.dragged) {
-    if (lifting) {
-      lifting = false;
-      petEl.classList.remove("lifted");
-      if (liftY > 8) { falling = true; fallV = 0; }  // cade e rimbalza
+  const wasDragged = ptr.dragged;
+  ptr.down = false; ptr.id = null;
+  if (wasDragged || lifting || liftY > 8) {
+    lifting = false;
+    targetVel = 0;
+    vel = 0;
+    petEl.classList.remove("lifted");
+    dragTilt = 0;
+    if (liftY > 8 || dragTargetLift > 8) {
+      liftY = Math.max(liftY, Math.min(dragTargetLift, 24));
+      falling = true;
+      landingBounces = 0;
+      fallV = cancelled ? 0 : clampN(ptr.vy * 0.24, -380, 420);
+      throwVX = cancelled ? 0 : clampN(ptr.vx * 0.42, -760, 760);
+    } else {
+      liftY = 0; liftVelocity = 0; action = "idle";
     }
     return;
   }
+  if (cancelled) return;
   const now = performance.now();
   const wasDouble = now - lastTapT < 320;
   lastTapT = now;
   if (wasDouble) doAct(C().kind === "dog" ? "ball" : "zoom");
   else doAct("pet");
 }
+function onUp(e) { releasePet(e, false); }
 petEl.addEventListener("pointerdown", onDown);
+petEl.addEventListener("pointerenter", hoverMelody);
+petEl.addEventListener("pointerdown", unlockHoverAudio);
+// Il browser consente l'audio solo dopo un gesto: lo sblocchiamo al primo
+// tocco o tasto, mai con una riproduzione automatica.
+addEventListener("pointerdown", unlockHoverAudio);
+addEventListener("keydown", unlockHoverAudio);
 addEventListener("pointermove", onMove);
 addEventListener("pointerup", onUp);
-addEventListener("pointercancel", () => {
-  ptr.down = false; clearTimeout(ptr.hold);
+addEventListener("pointercancel", e => releasePet(e, true));
+petEl.addEventListener("lostpointercapture", e => {
+  if (ptr.down) releasePet(e, true);
 });
+addEventListener("blur", () => { if (ptr.down) releasePet(null, true); });
 petEl.addEventListener("contextmenu", e => { e.preventDefault(); openMenuAt(); });
 addEventListener("mousedown", e => {
   const m = document.getElementById("menu");
@@ -800,17 +1566,21 @@ const STATIC_WEB = document.documentElement.dataset.static === "true" ||
 const OFF_KEY = "penny_web_profile_v1";
 function freshOff() {
   return { interests: {}, asked: [], answers: 0,
-           names: { nina: "Nina", buddy: "Buddy", penny: "Penny" } };
+           names: { nina: "Nina", buddy: "Buddy", penny: "Penny" },
+           moments: [], prefs: { family: false, reminders: false, hoverSound: true } };
 }
 function loadOff() {
   try {
     const saved = JSON.parse(localStorage.getItem(OFF_KEY) || "null");
     if (saved && typeof saved === "object") {
       const base = freshOff();
+      const prefs = Object.assign(base.prefs, saved.prefs || {});
       return { interests: saved.interests || base.interests,
                asked: Array.isArray(saved.asked) ? saved.asked : [],
                answers: Number(saved.answers) || 0,
-               names: Object.assign(base.names, saved.names || {}) };
+               names: Object.assign(base.names, saved.names || {}),
+               moments: Array.isArray(saved.moments) ? saved.moments.slice(-40) : [],
+               prefs: prefs };
     }
   } catch (e) { /* storage non disponibile: la demo funziona lo stesso */ }
   return freshOff();
@@ -908,7 +1678,6 @@ async function openTrain() {
 async function trainAnswer(text, topics) {
   const d = await api("/api/train", { qid: (window._train || {}).qid, text, topics: topics || [] });
   say(d.reaction);
-  playSnd("chime", 0.5);
   if (d.next) drawTrain(d.next);
   renderChips(d.state.interests);
 }
@@ -932,11 +1701,324 @@ function renderChips(interests) {
 }
 
 function resetOffline() {
-  if (!confirm("Dimenticare nomi e risposte salvati in questo browser?")) return;
+  if (!confirm("Dimenticare nomi, risposte, preferenze e ricordi salvati in questo browser?")) return;
   try { localStorage.removeItem(OFF_KEY); } catch (e) {}
   Object.assign(OFF, freshOff());
+  clearInterval(focusTimer); focusTimer = null;
+  Object.keys(CHARS).forEach(k => { CHARS[k].name = OFF.names[k]; });
+  petImg.alt = CHARS[pet].name;
+  petEl.setAttribute("aria-label",
+    `${CHARS[pet].name}: premi Invio per una coccola, M per il menù, frecce per muoverla`);
+  applyFamilyMode();
+  applyReminderSchedule();
+  wellHome_show();
   renderChips({});
   say("Memoria locale cancellata. Ricominciamo! 🌱");
+}
+
+/* ── Momenti di compagnia: locali, facoltativi, senza streak ──────── */
+let breathTimer = null, focusTimer = null, reminderTimer = null;
+function wellNode(tag, text, className) {
+  const el = document.createElement(tag);
+  if (text !== undefined) el.textContent = text;
+  if (className) el.className = className;
+  return el;
+}
+function openWellbeing() {
+  hide("menu");
+  document.getElementById("wellPanel").style.display = "block";
+  wellHome_show();
+  const first = document.querySelector("#wellHome button");
+  if (first) first.focus();
+}
+function closeWellbeing() {
+  clearInterval(breathTimer); breathTimer = null;
+  hide("wellPanel");
+}
+function wellHome_show() {
+  clearInterval(breathTimer); breathTimer = null;
+  const home = document.getElementById("wellHome");
+  const content = document.getElementById("wellContent");
+  if (home) home.style.display = "";
+  if (content) content.textContent = "";
+  const back = document.getElementById("wellBack");
+  if (back) back.style.display = "none";
+}
+function wellShow() {
+  clearInterval(breathTimer); breathTimer = null;
+  document.getElementById("wellHome").style.display = "none";
+  document.getElementById("wellContent").textContent = "";
+  document.getElementById("wellBack").style.display = "";
+}
+function saveMoment(moment) {
+  OFF.moments.push(moment);
+  OFF.moments = OFF.moments.slice(-40);
+  saveOff();
+}
+function wellCheckin() {
+  wellShow();
+  const c = document.getElementById("wellContent");
+  c.appendChild(wellNode("p", "Come ti senti in questo momento? Puoi anche non rispondere.", "q"));
+  const box = wellNode("div", undefined, "opts");
+  ["😊 Sereno", "😴 Stanco", "🌧️ Un po' giù", "😣 Agitato", "😐 Così così"].forEach(label => {
+    const b = wellNode("button", label);
+    b.onclick = () => wellMood(label.replace(/^\S+\s/, ""));
+    box.appendChild(b);
+  });
+  c.appendChild(box);
+}
+function wellMood(mood) {
+  saveMoment({ kind: "checkin", mood: mood, at: Date.now() });
+  const c = document.getElementById("wellContent");
+  c.textContent = "";
+  const replies = {
+    "Sereno": "Che bello! Goditi questo momento, senza dover fare altro. 🌤️",
+    "Stanco": "Allora andiamo piano. Una pausa breve o un bicchiere d'acqua possono bastare. 💛",
+    "Un po' giù": "Mi dispiace. Non devi risolverlo adesso: posso starti vicino con un respiro o un ricordo.",
+    "Agitato": "Facciamo spazio a un attimo di calma. Piedi per terra e respiro lento, se ti va. 🍃",
+    "Così così": "Va bene anche così. Non serve essere sempre al top per meritare una pausa. 🌤️"
+  };
+  c.appendChild(wellNode("p", replies[mood] || "Grazie per avermelo detto. Sono qui con te. 💛", "q"));
+  const box = wellNode("div", undefined, "opts");
+  const breathe = wellNode("button", "🌬️ Respiriamo insieme");
+  breathe.onclick = wellBreathe;
+  const thanks = wellNode("button", "🌻 Pensa a una cosa bella");
+  thanks.onclick = wellGratitude;
+  box.appendChild(breathe); box.appendChild(thanks);
+  c.appendChild(box);
+  say(replies[mood] || "Sono qui con te. 💛");
+}
+function wellBreathe() {
+  wellShow();
+  const c = document.getElementById("wellContent");
+  c.appendChild(wellNode("p", "Tre giri lenti: inspira 4, trattieni 2, espira 6. " +
+                         "Se non è comodo, torna al tuo respiro normale.", "q"));
+  const phase = wellNode("div", "", "q");
+  phase.style.textAlign = "center";
+  phase.style.fontSize = "18px";
+  c.appendChild(phase);
+  const start = Date.now();
+  const cycle = 12000, total = cycle * 3;
+  function update() {
+    const elapsed = Date.now() - start;
+    if (elapsed >= total) {
+      clearInterval(breathTimer); breathTimer = null;
+      phase.textContent = "Finito 🌿";
+      saveMoment({ kind: "respiro", at: Date.now() });
+      const again = wellNode("button", "↻ Ancora una volta");
+      again.onclick = wellBreathe;
+      c.appendChild(again);
+      return;
+    }
+    const at = elapsed % cycle;
+    let name, left;
+    if (at < 4000) { name = "Inspira"; left = Math.ceil((4000 - at) / 1000); }
+    else if (at < 6000) { name = "Trattieni"; left = Math.ceil((6000 - at) / 1000); }
+    else { name = "Espira"; left = Math.ceil((cycle - at) / 1000); }
+    phase.textContent = `${name}… ${left}`;
+  }
+  update();
+  clearInterval(breathTimer);
+  breathTimer = setInterval(update, 200);
+}
+function wellFocus() {
+  wellShow();
+  const c = document.getElementById("wellContent");
+  c.appendChild(wellNode("p", "Un timer discreto: niente notifiche, niente obiettivi. " +
+                         "Alla fine te lo dico solo se Penny è ancora aperta.", "q"));
+  const box = wellNode("div", undefined, "opts");
+  [[10, "🎯 10 minuti per una cosa"], [25, "🎯 25 minuti di concentrazione"],
+   [5, "☕ 5 minuti di pausa"]].forEach(([minutes, label]) => {
+    const b = wellNode("button", label);
+    b.onclick = () => startFocus(minutes, label.replace(/^\S+\s/, ""));
+    box.appendChild(b);
+  });
+  const water = wellNode("button", "💧 Acqua e movimento adesso");
+  water.onclick = () => say("Un sorso d'acqua e due spalle all'indietro: fatto con calma. 💧");
+  box.appendChild(water);
+  c.appendChild(box);
+  const label = wellNode("label", undefined, "muted");
+  label.style.display = "flex"; label.style.gap = "7px"; label.style.alignItems = "center";
+  const check = wellNode("input");
+  check.type = "checkbox"; check.style.width = "auto"; check.style.margin = "0";
+  check.checked = !!OFF.prefs.reminders;
+  check.onchange = () => toggleReminders(check.checked);
+  label.appendChild(check);
+  label.appendChild(document.createTextNode(" Promemoria gentili ogni 45 minuti, solo a pagina aperta"));
+  c.appendChild(label);
+  const status = wellNode("p", "", "muted");
+  status.id = "focusStatus";
+  c.appendChild(status);
+  updateFocusStatus();
+}
+function startFocus(minutes, label) {
+  clearInterval(focusTimer);
+  const end = Date.now() + minutes * 60000;
+  function update() {
+    const left = Math.max(0, end - Date.now());
+    const status = document.getElementById("focusStatus");
+    if (left <= 0) {
+      clearInterval(focusTimer); focusTimer = null;
+      if (status) status.textContent = `${label}: finito. Fai come ti senti adesso. 🌿`;
+      say(`${label}: è passato il tempo. Puoi continuare o fare una pausa, come preferisci. 🌿`);
+      return;
+    }
+    if (status) {
+      const sec = Math.ceil(left / 1000);
+      status.textContent = `${label}: ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")} rimanenti`;
+    }
+  }
+  update();
+  focusTimer = setInterval(update, 1000);
+  say(`${label}: timer avviato. Io resto qui, senza disturbare.`);
+}
+function updateFocusStatus() {
+  const status = document.getElementById("focusStatus");
+  if (status && !focusTimer) status.textContent = "Nessun timer in corso.";
+}
+function toggleReminders(on) {
+  OFF.prefs.reminders = !!on;
+  saveOff();
+  applyReminderSchedule();
+  say(on ? "Va bene: un promemoria leggero ogni tanto, solo mentre sono aperta."
+         : "Promemoria spenti. Nessun problema. 🌿");
+}
+function applyReminderSchedule() {
+  clearInterval(reminderTimer); reminderTimer = null;
+  if (!OFF.prefs.reminders) return;
+  reminderTimer = setInterval(() => {
+    if (document.hidden || sleepMode) return;
+    const messages = ["Un sorso d'acqua? 💧", "Due spalle morbide e un respiro: come va? 🌿",
+                      "Se ti va, appoggia i piedi per terra un momento. 🦶"];
+    say(messages[Math.floor(Math.random() * messages.length)]);
+  }, 45 * 60 * 1000);
+}
+function wellRoutine() {
+  wellShow();
+  const c = document.getElementById("wellContent");
+  c.appendChild(wellNode("p", "Scegli un momento. Non devi completare nulla: " +
+                         "è solo un promemoria leggero.", "q"));
+  const box = wellNode("div", undefined, "opts");
+  const morning = wellNode("button", "🌅 Mattino");
+  morning.onclick = () => showRoutine("mattino");
+  const evening = wellNode("button", "🌙 Sera");
+  evening.onclick = () => showRoutine("sera");
+  box.appendChild(morning); box.appendChild(evening);
+  c.appendChild(box);
+}
+function showRoutine(kind) {
+  const c = document.getElementById("wellContent");
+  c.textContent = "";
+  const steps = kind === "mattino" ? [
+    "Un respiro lento e un sorso d'acqua 💧",
+    "Guarda fuori e trova una cosa bella 🌤️",
+    "Scegli una sola priorità per oggi 🎯"
+  ] : [
+    "Abbassa un po' le luci e rallenta 🌙",
+    "Pensa a una cosa buona di oggi 🌻",
+    "Prepara il necessario per domani, poi stacca 🧺"
+  ];
+  c.appendChild(wellNode("p", kind === "mattino" ? "Mattino leggero" : "Sera tranquilla", "q"));
+  const list = wellNode("div", undefined, "opts");
+  steps.forEach(text => {
+    const b = wellNode("button", text);
+    b.onclick = () => {
+      const done = b.dataset.done === "1";
+      b.dataset.done = done ? "0" : "1";
+      b.textContent = (done ? "" : "✅ ") + text;
+    };
+    list.appendChild(b);
+  });
+  c.appendChild(list);
+  const done = wellNode("button", "Grazie, basta così 💛");
+  done.onclick = () => { say("Va bene così. Ci vediamo quando ti va! 💛"); wellHome_show(); };
+  c.appendChild(done);
+}
+function wellGratitude() {
+  wellShow();
+  const c = document.getElementById("wellContent");
+  c.appendChild(wellNode("p", "Una cosa piccola e bella di oggi. Resta solo nel tuo browser.", "q"));
+  if (OFF.prefs.family) {
+    const box = wellNode("div", undefined, "opts");
+    ["Un momento con qualcuno 💛", "Qualcosa di buono 🍓", "Un gioco o una risata 😄",
+     "Un posto tranquillo 🌳"].forEach(text => {
+      const b = wellNode("button", text);
+      b.onclick = () => saveGratitude(text);
+      box.appendChild(b);
+    });
+    c.appendChild(box);
+    return;
+  }
+  const input = wellNode("input");
+  input.maxLength = 160;
+  input.placeholder = "Per esempio: il sole sul tavolo…";
+  input.setAttribute("aria-label", "Un ricordo bello");
+  input.onkeydown = e => { if (e.key === "Enter") saveGratitude(input.value); };
+  c.appendChild(input);
+  const row = wellNode("div", undefined, "rowb");
+  const save = wellNode("button", "Conserva", "primary");
+  save.onclick = () => saveGratitude(input.value);
+  row.appendChild(save);
+  c.appendChild(row);
+  input.focus();
+}
+function saveGratitude(text) {
+  const clean = String(text || "").trim().slice(0, 160);
+  if (!clean) return;
+  saveMoment({ kind: "gratitudine", text: clean, at: Date.now() });
+  say("Conservato fra i tuoi ricordi locali. 🌻");
+  wellMemories();
+}
+function wellMemories() {
+  wellShow();
+  const c = document.getElementById("wellContent");
+  c.appendChild(wellNode("p", "Solo su questo dispositivo. Puoi eliminare una voce o tutto.", "q"));
+  if (!OFF.moments.length) {
+    c.appendChild(wellNode("p", "Ancora nessun momento conservato. Va benissimo così. 🌱", "muted"));
+  } else {
+    const list = wellNode("div", undefined, "opts");
+    OFF.moments.map((m, index) => ({ m, index })).reverse().forEach(({ m, index }) => {
+      const row = wellNode("div");
+      row.style.display = "flex"; row.style.gap = "6px"; row.style.alignItems = "center";
+      const date = new Date(m.at || Date.now()).toLocaleDateString("it-IT",
+        { day: "2-digit", month: "short" });
+      const what = m.kind === "gratitudine" ? `🌻 ${m.text}`
+                 : m.kind === "checkin" ? `💛 Mi sentivo: ${m.mood}`
+                 : "🌬️ Un momento di respiro";
+      const label = wellNode("span", `${date} · ${what}`);
+      label.style.flex = "1";
+      const del = wellNode("button", "✕", "task");
+      del.setAttribute("aria-label", "Elimina questo ricordo");
+      del.onclick = () => {
+        OFF.moments.splice(index, 1); saveOff(); wellMemories();
+      };
+      row.appendChild(label); row.appendChild(del);
+      list.appendChild(row);
+    });
+    c.appendChild(list);
+  }
+  const row = wellNode("div", undefined, "rowb");
+  const wipe = wellNode("button", "🗑 Dimentica tutti i dati");
+  wipe.onclick = resetOffline;
+  row.appendChild(wipe);
+  c.appendChild(row);
+}
+function toggleFamily(on) {
+  OFF.prefs.family = !!on;
+  saveOff();
+  applyFamilyMode();
+  wellHome_show();  // niente campi liberi rimasti aperti da prima
+  say(on ? "Modalità famiglia attiva: solo scelte guidate e contenuti leggeri. 👨‍👩‍👧"
+         : "Modalità famiglia disattivata. Le scelte restano sempre tue.");
+}
+function applyFamilyMode() {
+  document.body.classList.toggle("family", !!OFF.prefs.family);
+  const free = document.getElementById("ttext");
+  const send = document.getElementById("trainSendBtn");
+  const check = document.getElementById("familyMode");
+  if (free) free.style.display = OFF.prefs.family ? "none" : "";
+  if (send) send.style.display = OFF.prefs.family ? "none" : "";
+  if (check) check.checked = !!OFF.prefs.family;
 }
 
 /* ── rinomina ────────────────────────────────────────────────────── */
@@ -953,23 +2035,88 @@ async function renameGo() {
   CHARS[pet].name = d.name;
   hide("renamePanel");
   say(d.reaction);
-  playSnd("chime", 0.6);
 }
 
 /* ── cambio personaggio ──────────────────────────────────────────── */
 function switchChar(p) {
   pet = p;
+  recoverSprites();
+  petImg.alt = CHARS[p].name;
+  petEl.setAttribute("aria-label",
+    `${CHARS[p].name}: premi Invio per una coccola, M per il menù, frecce per muoverla`);
   document.querySelectorAll(".sw").forEach(b => b.classList.remove("on"));
   document.getElementById("sw-" + p).classList.add("on");
   lineBag = {};
   action = "idle"; vel = 0; targetVel = 0;
-  turning = 0; rotYdeg = 0; actUntil = 0; sleepMode = false;
+  turning = 0; rigYaw = yawForDir(dir); actUntil = 0; sleepMode = false;
+  lifting = false; falling = false; fallV = 0; liftY = 0; dragTilt = 0;
+  throwVX = 0; liftVelocity = 0; landingBounces = 0;
+  followJumpY = 0; followJumpV = 0; angryUntil = 0;
+  petEl.classList.remove("lifted", "bounce", "angry");
   stopPurrReal();
+  loadRig3DBundle(p).then(ok => {
+    if (ok && rig3d && rig3d.who === p) rig3d._preloadTextures();
+  });
+  if (rig3d) {
+    rig3d.setCharacter(p);
+    rig3dReady = false;
+    petEl.classList.remove("rig3d");
+  } else initRig3D();
   say(`Sono ${CHARS[p].name}! ${p === "nina" ? "🐱" : p === "buddy" ? "🐶" : "✨"}`);
-  if (p === "nina") playSnd("meow", 0.9);
-  else if (p === "buddy") playSnd("bark", 0.9);
-  else playSnd("chime", 0.9);
 }
+
+/* Rotazione, zoom, barra del browser o cambio schermo: nessuno sparisce. */
+function keepPetVisible() {
+  X = clampN(X, 8, Math.max(8, viewW() - 158));
+  dragTargetX = clampN(dragTargetX, 8, Math.max(8, viewW() - 158));
+  liftY = Math.min(liftY, maxLift());
+  if (homeTarget !== null)
+    homeTarget = clampN(homeTarget, 8, Math.max(8, viewW() - 158));
+  if (!lifting && liftY <= 0) falling = false;
+}
+addEventListener("resize", keepPetVisible);
+if (window.visualViewport && window.visualViewport.addEventListener)
+  window.visualViewport.addEventListener("resize", keepPetVisible);
+
+/* Tastiera: stessi giochi e coccole senza mouse o touch. */
+petEl.addEventListener("keydown", e => {
+  const step = e.shiftKey ? 42 : 18;
+  if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault(); doAct("pet");
+  } else if (e.key === "m" || e.key === "M" || e.key === "ContextMenu") {
+    e.preventDefault(); openMenuAt();
+  } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+    e.preventDefault();
+    homeTarget = null; sleepMode = false;
+    X = clampN(X + (e.key === "ArrowLeft" ? -step : step), 8,
+               Math.max(8, viewW() - 158));
+    dir = e.key === "ArrowLeft" ? -1 : 1;
+  } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+    e.preventDefault();
+    homeTarget = null; sleepMode = false; falling = false;
+    const wasLifting = lifting;
+    liftY = clampN(liftY + (e.key === "ArrowUp" ? step : -step), 0, maxLift());
+    lifting = liftY > 0;
+    if (lifting && !wasLifting) liftedAt = performance.now();
+    dragTargetLift = liftY;
+    liftVelocity = 0;
+    petEl.classList.toggle("lifted", lifting);
+    action = lifting ? "held" : "idle";
+  } else if (e.key === "Escape") {
+    hide("menu"); closeWellbeing(); hide("trainPanel"); hide("renamePanel");
+    petEl.focus();
+  }
+});
+petEl.addEventListener("keyup", e => {
+  if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+  e.preventDefault();
+  if (!lifting) return;
+  lifting = false;
+  petEl.classList.remove("lifted");
+  if (liftY > 0) {
+    falling = true; fallV = 0; throwVX = 0; landingBounces = 0;
+  } else action = "idle";
+});
 
 /* ── orologio ────────────────────────────────────────────────────── */
 function clockTick() {
@@ -981,10 +2128,16 @@ function clockTick() {
 clockTick(); setInterval(clockTick, 15000);
 
 /* ── avvio ───────────────────────────────────────────────────────── */
+recoverSprites();
 setSprite(C().idle);
+initRig3D();
+updateSoundToggle();
 petEl.style.transform = `translateX(${X - 8}px)`;
+petShadow.style.transform = `translateX(${X + 15}px)`;
 requestAnimationFrame(tick);
 if (STATIC_WEB) setOfflineTag(true);
+applyFamilyMode();
+applyReminderSchedule();
 setTimeout(() => say("Ciao! Sono Nina 🐱 — toccami per le coccole!"), 700);
 setTimeout(trainNext, 1200);
 </script>

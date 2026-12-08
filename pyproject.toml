@@ -25,13 +25,32 @@ classifiers = [
   "Topic :: Games/Entertainment",
 ]
 dependencies = [
-  "PySide6>=6.5",
+  # Qt viene distribuito in due pacchetti: Essentials evita WebEngine,
+  # Addons contiene QtMultimedia per la melodia locale. PyInstaller include
+  # soltanto i moduli effettivamente usati.
+  "PySide6-Essentials>=6.5",
+  "PySide6-Addons>=6.5",
   "html5lib>=1.1",
+  # Motore JavaScript leggero per la verifica anti-bot di duck.ai:
+  # la chat funziona anche senza Node.js di sistema.
+  "quickjs>=1.19",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0"]
+dev = [
+  "pytest>=8.0",
+  "ruff>=0.6",
+  "build>=1.2",
+  "pre-commit>=3.7",
+  "tomli>=1.1.0",
+  "exceptiongroup>=1",
+  "typing-extensions>=4.6",
+]
 js = ["mini-racer>=0.12"]
+packaging = [
+  "pyinstaller>=6.10",
+  "pillow>=10",
+]
 
 [project.scripts]
 penny = "penny.__main__:main"
@@ -46,9 +65,28 @@ where = ["penny"]
 include = ["penny*"]
 
 [tool.setuptools.package-data]
-penny = ["stubs.js"]
-"penny.characters" = ["assets/*.png", "assets/*.wav", "assets/*.json"]
+penny = ["stubs.js", "rig3d_model.json"]
+"penny.characters" = ["assets/*.png", "assets/*.wav", "assets/*.json",
+                     "assets/models3d/*.p3d", "assets/models3d/*.png"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+extend-exclude = [".scratch", "research", "docs", "penny/.scratch"]
+
+[tool.ruff.lint]
+# La base esistente adotta prima regole deterministiche e a basso rumore.
+# La formattazione viene verificata sui file Python modificati (vedi CI).
+select = ["E4", "E7", "E9", "F", "I"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["penny"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+docstring-code-format = true

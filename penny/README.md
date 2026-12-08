@@ -55,18 +55,25 @@ penny --reset-pos         # riporta tutti in basso a destra
   (lo mangiano!), o attiva il 🖱️ "segui il cursore" per farti compagnia
 - **Cercano curiosità su duck.ai** nei tempi morti e te le raccontano
   (con privacy al primo posto 👇)
-- **Prendili per la collottola** — penzolano piano piano, con dolcezza
+- **Prendili per la collottola** — penzolano piano piano, con dolcezza;
+  rilasciali o lanciali e atterrano con ombra, gravità e un rimbalzo leggero
+- **Passano da un monitor all'altro** — il trascinamento usa tutta la
+  scrivania virtuale; il comando 🏠 li riporta a casa
 - **Scuotili** — si girano la testa! 🌀 Occhi a spirale e frasi buffe
-- **Accarezzali** — più coccole, più allegria (hanno davvero un umore!)
+- **Accarezzali** — il movimento lento della mano fa le fusa a Nina e
+  scodinzolare Buddy, con reazioni e versi coerenti
 - **Chiacchierano** — con duck.ai (gratis, senza account) o con la loro
-  personalità locale, sempre pronta
+  personalità locale, sempre pronta; streaming, Stop, Riprova e stato
+  della connessione nella chat
+- **Momenti per te** — check-in, respiro, timer, routine, gratitudine e
+  ricordi locali; promemoria facoltativi e modalità famiglia offline
+- **Accessibili** — tastiera, focus visibile e movimento ridotto
 - **Mai ripetitivi** — un sacchetto di frasi senza ripetizioni
 - **Mai prevedibili** — il "ritmo vitale" decide tutto: vedi sotto 👇
 - **Vivono sulla barra delle finestre** — il loro pavimento: dimensione
   sempre uguale, non navigano mai sullo schermo
-- **Si muovono davvero** — uno scheletro 2D invisibile con zampe a
-  cinematica inversa: passo, trotto e galoppo senza scivolare, coda e
-  orecchie a molla, sguardo che segue il cursore (vedi sotto 👇)
+- **Hanno un corpo 3D** — scheletro volumetrico, pose e movimenti
+  personalizzati: quando si voltano non spariscono come carte
 
 ## 🧠 Comportamento imprevedibile — il ritmo vitale
 
@@ -80,7 +87,7 @@ Un vero animale non fa mai due volte la stessa cosa. Il motore `rhythm.py`
 | 🔗 **Catena di Markov** | Ogni azione pesa la successiva: dopo una camminata viene una pausa, dopo un salto un gesto… |
 | 🧠 **Memoria anti-ripetizione** | Bigrammi e trigrammi recenti vengono penalizzati: la stessa trama non torna mai |
 | 🐾 **Momento** | La marcia ha inerzia e sbandate: il percorso è organico, come quello di un animale che esplora |
-| 🎁 **Sorprese** | Eventi rari e irripetibili: le *zoomie*, un verso al mondo, una giravolta |
+| 🎁 **Sorprese** | Eventi rari e irripetibili: le *zoomie*, una capriola, una giravolta |
 
 Ogni personaggio ha anche un **temperamento** proprio (coraggio, socievolezza,
 curiosità, vivacità) che modula ogni scelta.
@@ -89,22 +96,23 @@ La **curiosità su duck.ai** è parte del carattere: ciò che imparano lo
 ricordano ("Pensa che…"), e a volte l'apprendimento li rende così felici
 da saltare di gioia!
 
-## 🦴 Lo scheletro 2D invisibile
+## 🦴 Il modello 3D e lo scheletro
 
-Nina e Buddy non sono animazioni a fotogrammi: sono pilotati da uno
-**scheletro 2D con cinematica inversa (IK)** che composita le loro stesse
-parti raster (corpo, testa, zampe, coda, orecchie — tutte immagini!).
-
-- **Zampe a 2 ossa** con IK analitica: i piedi si piantano nel mondo e non
-  scivolano mai, alla qualunque velocità
-- **Passo, trotto e galoppo** scelti in base alla velocità reale della finestra
-- **Coda e orecchie a molla** con fisica smorzata: si muovono da sole
-- **Testa e sguardo** seguono il cursore (disattivabile, vedi Privacy)
-- **Pose credibili**: seduti, sdraiati, a dormire, presa per la collottola
-  (penzolone con pendolino), lavaggio muso, inchino di gioco, salto
-
-La grafica resta **100% raster**, con le immagini originali: lo scheletro è
-solo un mezzo tecnico per farle muovere meglio. Nessun vettoriale.
+Tutti e tre hanno un **modello 3D volumetrico** guidato da uno scheletro
+gerarchico. Nina e Buddy usano le mesh, i materiali e le clip dei GLB
+forniti: gli sprite di riserva sono rese di quei modelli e non restano
+vecchie sprite, texture per osso o tavole sorgente 2D. Anche le venti
+varianti laterali di presa/caduta vengono renderizzate dal volume con yaw e
+inclinazione reali, non ruotando una tavola in 2D. Penny, che non ha un GLB
+allegato, conserva la propria tavola originale gonfiata in una superficie
+chiusa. Ogni osso possiede posizione e rotazione nello spazio: fianchi,
+muso, zampe e coda restano visibili da ogni lato. Nina ha un appoggio
+felpato e la coda lenta, Buddy un molleggio allegro e lo scodinzolio rapido,
+Penny braccia e gesti propri.
+Le pose di sollevamento distinguono presa,
+oscillazioni, pausa e caduta. Quando li prendi, il punto della collottola
+resta sotto il cursore e il corpo pende verso il basso, con le orecchie
+che cedono. Sul web il renderer è WebGL; sul desktop usa QPainter.
 
 ## 🔒 Privacy
 
@@ -125,8 +133,10 @@ per due motivi: lo sguardo dei personaggi che ti segue e la funzione
 "segui il cursore". Nessun dato va su internet. Se non ti piace, disattiva
 "🖱️ Segui il cursore" dal menù tasto destro o da quello rapido.
 
-La chat vera e propria invia a duck.ai **solo** i messaggi che scrivi tu,
-come in qualsiasi chat.
+La chat vera e propria invia a duck.ai **solo** i messaggi che scrivi tu
+(più il nome del personaggio), come in qualsiasi chat. Interessi, risposte
+all'addestramento, check-in e ricordi restano nel profilo locale e non
+entrano nel prompt online.
 
 ## 🖱️ Comandi
 
@@ -145,12 +155,20 @@ come in qualsiasi chat.
    alla volta, come una chiacchierata!
 2. **Clic sinistro** → la chat completa, per conversazioni lunghe.
 
-Le 9 azioni del menù rapido (💡 suggerimento, 😄 battuta, 👋 ciao, 🐾 verso,
-🎵 ballo, 💤 pisolino, 🎾 palla, 🍪 biscotto, 🖱️ segui) sono **offline**:
-funzionano sempre, anche senza internet!
+Le 12 azioni del menù rapido (💡 suggerimento, 😄 battuta, 👋 ciao, 🎵 melodia,
+🎵 ballo, 💤 pisolino, 🎾 palla, 🍪 biscotto, 🖱️ segui, 🏠 a casa,
+🌿 momenti, 🎓 addestramento) sono **offline**: funzionano sempre, anche
+senza internet!
 
 Dal **tasto destro** trovi anche: 🎾 lancia la palla, 🍪 dai un biscotto,
-🖱️ segui il cursore (interruttore), 🔍 curiosità da duck.ai, 🔒 privacy.
+🖱️ segui il cursore, 🌿 Momenti per te, 👨‍👩‍👧 modalità famiglia,
+💡 suggerimenti spontanei (facoltativi), 🔍 curiosità da duck.ai,
+🔒 privacy e 🌿 movimento ridotto.
+
+I **Momenti per te** non usano obiettivi o streak: check-in, respiro,
+concentrazione/pause, routine, gratitudine e ricordi locali. I promemoria
+acqua/movimento sono spenti finché non li attivi; **Dimentica tutti i
+dati** cancella il profilo locale.
 
 Guarda la demo completa: apri `demo.html` (funziona anche dal cellulare!).
 
@@ -162,9 +180,11 @@ penny/
 │   ├── app.py            # mondo multi-pet, chat, vassoio, menù rapido
 │   ├── behavior.py       # cervellino Tamagotchi (cammina, dorme, gioca)
 │   ├── rhythm.py         # ritmo vitale imprevedibile (minuti + ora)
-│   ├── rig.py            # scheletro 2D con IK (pilota le sprite raster)
+│   ├── rig3d.py          # rendering 3D volumetrico
+│   ├── rig3d_core.py     # scheletro e movimenti personalizzati
+│   ├── hover_audio.py    # melodia solo al passaggio del mouse
 │   ├── quickmenu.py      # menù rapido a pressione lunga
-│   ├── characters/       # Penny, Nina, Buddy + sprite realistici
+│   ├── characters/       # Penny, Nina, Buddy e asset runtime
 │   ├── bubble.py         # fumetto dei personaggi
 │   ├── chatpanel.py      # pannello chat
 │   ├── engine.py         # chat AI + personalità offline
@@ -199,16 +219,44 @@ python3 tools/build_site.py
 python3 -m unittest discover -s tests -v
 ```
 
-La build separa immagini e audio dall'HTML, li ottimizza e attiva la
-modalità `data-static`: la demo non chiama `/api/*` né servizi esterni.
-I nomi e le risposte restano nel browser e si cancellano dal pulsante
-«Dimentica i dati».
+La build separa le immagini dall'HTML, le ottimizza e attiva la modalità
+`data-static`: la demo non chiama `/api/*` né servizi esterni e non
+scarica audio. La melodia viene sintetizzata solo al passaggio del mouse.
+Include tutte le pose di sollevamento, un fallback grafico locale, fisica
+a molla, ombra a terra e controlli da tastiera. Nomi, risposte, check-in e
+ricordi restano nel browser e si cancellano dal pulsante «Dimentica i
+dati».
+
+I test verificano anche il gesto reale di sollevamento/trascinamento,
+il multi-touch, la caduta, gli asset mancanti e la sintassi JavaScript.
+
+Per la chat ci sono due verifiche distinte:
+
+```bash
+# flusso completo contro un server locale: sfida JS, HTTP, payload, SSE,
+# due turni e riuso della sfida ricevuta nella risposta
+python3 -m unittest tests.test_duckai_e2e_local -v
+
+# conversazione reale con duck.ai, da eseguire sulla propria rete
+PENNY_DUCKAI_LIVE=1 python3 -m unittest tests.test_duckai_live -v
+```
+
+Il test live non contiene dati del profilo; usa solo due frasi di prova.
+Non viene eseguito automaticamente perché richiede accesso a un servizio
+esterno e può essere soggetto a limiti di utilizzo. Se duck.ai non è
+raggiungibile, l'interfaccia segnala «modalità locale» e offre «Riprova».
 
 ## ❓ FAQ
 
 **Su GNOME il vassoio non si vede?**
-`sudo apt install gnome-shell-extension-appindicator`. Le finestre funzionano
-comunque senza vassoio.
+`sudo apt install gnome-shell-extension-appindicator`. In alternativa si apre
+automaticamente il **centro di controllo**, con chat, amici, impostazioni e
+uscita. Le finestre funzionano comunque anche senza vassoio.
+
+**Dove cambio le preferenze?**
+Dal menu di ogni amico o dal centro di controllo, in **Impostazioni**:
+modello, modalità famiglia, curiosità, suoni, movimento ridotto, promemoria
+e avvio automatico facoltativo.
 
 **Posso farli parlare con un'IA?**
 Sì: usano duck.ai gratis, senza account. Senza internet passano alla loro

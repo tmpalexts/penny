@@ -1,9 +1,10 @@
 # Requisiti principali di Penny & Friends
-PySide6>=6.5
+# Qt evita il pacchetto PySide6 completo: WebEngine non è necessario.
+PySide6-Essentials>=6.5
+PySide6-Addons>=6.5
 
-# Opzionale: risoluzione della sfida JS di duck.ai senza Node.js
-# (Node.js è sufficiente: sudo apt install nodejs)
-# mini-racer>=0.12 ; oppure: quickjs>=1.19
+# Risoluzione della sfida JS di duck.ai anche senza Node.js di sistema.
+quickjs>=1.19
 
-# Opzionale: normalizzazione HTML per la sfida (consigliato)
+# Normalizzazione HTML per la sfida (consigliato)
 html5lib>=1.1

@@ -13,8 +13,15 @@ from .buddy import BuddyWidget
 from .nina import NinaWidget
 from .penny import PennyWidget
 
-__all__ = ["ImagePet", "Mood", "PetWidget", "CHARACTERS", "DEFAULT_CHARACTER",
-           "get_character", "create_pet"]
+__all__ = [
+    "ImagePet",
+    "Mood",
+    "PetWidget",
+    "CHARACTERS",
+    "DEFAULT_CHARACTER",
+    "get_character",
+    "create_pet",
+]
 
 CHARACTERS = {
     "penny": {
