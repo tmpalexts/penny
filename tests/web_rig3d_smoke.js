@@ -49,13 +49,19 @@ for (const who of ["nina", "buddy", "penny"]) {
   if (!renderer) throw new Error(`${who}: renderer non creato`);
   const model = context.PennyRig3D.buildModel(who);
   const textured = Object.values(model.bones).filter(b => b.mesh && b.mesh.texture);
-  if (textured.length < (who === "penny" ? 8 : 19)) {
-    throw new Error(`${who}: pelle originale non assegnata alle ossa`);
-  }
-  for (const b of textured) {
-    if (!b.mesh.texture.source || !b.mesh.texture.rect) {
-      throw new Error(`${who}/${b.name}: texture incompleta`);
+  if (who === "penny") {
+    if (textured.length < 8) {
+      throw new Error("penny: pelle originale non assegnata alle ossa");
     }
+    for (const b of textured) {
+      if (!b.mesh.texture.source || !b.mesh.texture.rect) {
+        throw new Error(`penny/${b.name}: texture incompleta`);
+      }
+    }
+  } else if (textured.length) {
+    // Nina e Buddy non devono conservare nemmeno un riferimento alle
+    // vecchie texture 2D per osso.
+    throw new Error(`${who}: texture 2D storica ancora agganciata al modello`);
   }
   if (who !== "penny") {
     if (!model.bones.scruff || model.bones.head.parent !== model.bones.scruff) {

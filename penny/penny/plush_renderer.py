@@ -251,6 +251,14 @@ class PlushRenderer:
         reference = dict(mesh.header.get("reference") or {})
         canonical.apply(reference)
         canonical.root.p = list(model.root.p)
+        # Le varianti laterali di presa/caduta conservano il volume della
+        # mesh, ma devono reagire all'inclinazione: senza questo termine
+        # ``fall_left`` e ``fall_right`` uscirebbero identici.
+        canonical.root.r = (
+            canonical.root.r[0],
+            canonical.root.r[1],
+            canonical.root.r[2] + float(state.get("lean", 0.0)) * 0.35,
+        )
         # La mesh contiene già postura e rollio della tavola.  Lo yaw del
         # pet è una rotazione globale applicata alla posa completa: non va
         # ricomposta con il rollio dentro gli angoli di Eulero del root.

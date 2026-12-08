@@ -1093,26 +1093,24 @@ def main() -> int:
     for pattern in ("*.png", "*.p3d"):
         for stale in OUT.glob(pattern):
             stale.unlink()
-    # Nina e Buddy usano i modelli GLB forniti dall'utente, con i loro
-    # materiali e le loro clip.  Le vecchie tavole restano soltanto come
-    # riserva storica e per Penny, che non ha un GLB allegato.
-    provided = set()
-    from import_gltf_assets import STATE_CLIPS, build_character
+    # Nina e Buddy hanno come unica sorgente i GLB forniti: non esiste più un
+    # fallback alle vecchie tavole 2D.  Se un modello manca la build si
+    # interrompe, invece di ripubblicare silenziosamente immagini superate.
+    from import_gltf_assets import build_character
 
     for who in ("nina", "buddy"):
         source = ROOT / "assets_src" / "models" / f"{who.capitalize()}_corpo_coda.glb"
-        if source.exists():
-            print(f"Modello fornito per {who}: {source.name}")
-            build_character(who, STATES)
-            provided.add(who)
-    for who in ("nina", "buddy", "penny"):
-        if who in provided:
-            continue
+        if not source.exists():
+            raise FileNotFoundError(f"Modello 3D fornito mancante: {source}")
+        print(f"Modello fornito per {who}: {source.name}")
+        build_character(who, STATES)
+    # Penny non ha un GLB allegato: conserva la propria tavola originale.
+    for who in ("penny",):
         pad_texture(aligned_blink(who)).save(OUT / f"{who}_blink_aligned.png")
         for state_name in STATES:
             if state_available(who, state_name):
                 spacing = args.spacing
-                if who == "penny" and state_name in PENNY_FINE_STATES:
+                if state_name in PENNY_FINE_STATES:
                     spacing = min(spacing, 2.2)
                 build_asset(who, state_name, spacing)
     write_js_bundle()

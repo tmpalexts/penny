@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Porta le tavole pulite alla convenzione unica degli sprite.
+"""Porta gli sprite alla convenzione unica di tela, scala e pavimento.
 
-Le sorgenti autorevoli restano ``characters/assets/original``.  Le tavole
-base vengono soltanto ritagliate, scalate con un rapporto fisico comune e
-ancorate al pavimento: nessuno sfondo croma e nessuna erosione dell'alpha.
-Le pose di interazione già renderizzate dal modello 3D vengono ricentrate
-sulla stessa tela; le varianti laterali sono rotazioni di ±11°.
+Nina e Buddy hanno come unica sorgente le rese dei rispettivi GLB forniti:
+nessuna tavola 2D, rotazione planare o vecchia texture può rientrare nella
+pubblicazione.  Per Penny restano invece valide le tavole originali.
+Le pose di interazione e le varianti laterali sono già renderizzate dal
+modello volumetrico e vengono soltanto ricentrate sulla tela comune.
 """
 
 from __future__ import annotations
@@ -327,17 +327,37 @@ def main() -> int:
         for who in ("nina", "buddy", "penny"):
             for state in SIDE_STATES:
                 base_name = f"{who}_{state}"
-                base = rgba(ASSETS / f"{base_name}.png")
                 for suffix, degrees in (("left", 11), ("right", -11)):
                     name = f"{base_name}_{suffix}"
-                    image = rotate_side(base, degrees)
-                    write(ASSETS / f"{name}.png", image)
-                    report[name] = {
-                        "source": base_name,
-                        "rotation": degrees,
-                        "canvas": [SIZE, SIZE],
-                        "rendered_cleanup": False,
-                    }
+                    if who in PROVIDED_3D:
+                        # Le varianti laterali sono già state renderizzate
+                        # dal GLB con uno yaw reale in render_sprites3d.
+                        # Non ruotare in 2D una tavola: si perderebbe il
+                        # volume e si reintrodurrebbe un asset non 3D.
+                        src = ASSETS / f"{name}.png"
+                        image = normalize_existing(src)
+                        write(
+                            ASSETS / f"{name}.png",
+                            image,
+                            clean=True,
+                            close_all_holes=True,
+                        )
+                        report[name] = {
+                            "source": str(src.relative_to(ROOT)),
+                            "yaw_degrees": degrees,
+                            "canvas": [SIZE, SIZE],
+                            "rendered_cleanup": True,
+                        }
+                    else:
+                        base = rgba(ASSETS / f"{base_name}.png")
+                        image = rotate_side(base, degrees)
+                        write(ASSETS / f"{name}.png", image)
+                        report[name] = {
+                            "source": base_name,
+                            "rotation": degrees,
+                            "canvas": [SIZE, SIZE],
+                            "rendered_cleanup": False,
+                        }
 
     (ROOT / ".scratch").mkdir(exist_ok=True)
     (ROOT / ".scratch" / "sprite_build_report.json").write_text(

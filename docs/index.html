@@ -511,14 +511,9 @@ const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare 
     return { shape, scale, color, offset: offset || [0, 0, 0],
              texture: texture || null };
   }
-  // Le texture non sono immagini di terzi: sono ritagli delle tavole
-  // originali già disegnate per Nina, Buddy e Penny. Ogni osso conserva
-  // anche il colore anatomico di base, così il pelo bianco/crema resta tale.
-  function RT(who, part, rect, fur) {
-    return { source: `rig_${who}_${part}`,
-             rect: rect || [0.16, 0.12, 0.84, 0.88],
-             fur: fur === undefined ? 1 : fur, tint: 1 };
-  }
+  // Nina e Buddy arrivano dai GLB con colori per vertice: le vecchie
+  // texture 2D per osso non fanno più parte del modello né del runtime.
+  // Penny conserva invece la propria tavola originale sul volume.
   function PT(rect, fur) {
     return { source: "penny_idle", rect: rect || [0.20, 0.10, 0.80, 0.90],
              fur: fur || 0, tint: 0 };
@@ -543,19 +538,19 @@ const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare 
     const root = makeBone("root", null, [0, 0, 0], [0, 0, 0], null, bones);
     const hips = makeBone("hips", root, [0, 0.95, 0], [0, 0, 0],
       M("sphere", cat ? [0.46, 0.58, 0.37] : [0.52, 0.60, 0.42], body,
-        null, RT(who, "body", FUR_BODY, 1)), bones);
+        null, null), bones);
     const spine = makeBone("spine", hips, [0, 0.32, 0], [0, 0, 0], null, bones);
     const chest = makeBone("chest", spine, [0, 0.32, 0], [0, 0, 0],
       M("sphere", cat ? [0.44, 0.46, 0.35] : [0.50, 0.48, 0.41], body,
-        null, RT(who, "body", [0.20, 0.10, 0.84, 0.78], 1)), bones);
+        null, null), bones);
     const neck = makeBone("neck", chest, [0, 0.30, 0], [0, 0, 0], null, bones);
     const scruff = makeBone("scruff", neck, [0, 0.17, 0], [0, 0, 0], null, bones);
     const head = makeBone("head", scruff, [0, 0.14, 0], [0, 0, 0],
       M("sphere", cat ? [0.55, 0.50, 0.48] : [0.58, 0.53, 0.50], body,
-        null, RT(who, "head", FUR_HEAD, 1)), bones);
+        null, null), bones);
     makeBone("muzzle", head, [cat ? 0.52 : 0.53, cat ? -0.25 : -0.20, cat ? 0.10 : 0], [0, 0, 0],
       M("sphere", cat ? [0.30, 0.20, 0.27] : [0.34, 0.22, 0.30], light,
-        null, RT(who, "head", FUR_MUZZLE, 1)), bones);
+        null, null), bones);
     makeBone("nose", head, [cat ? 0.88 : 0.90, cat ? -0.16 : -0.17, cat ? 0.10 : 0], [0, 0, 0],
       M("sphere", cat ? [0.09, 0.07, 0.10] : [0.10, 0.075, 0.11], nose), bones);
     makeBone("mouth", head, [cat ? 0.82 : 0.84, cat ? -0.42 : -0.40, cat ? 0.10 : 0], [0, 0, 0],
@@ -567,7 +562,7 @@ const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare 
         cat ? [-0.08, 0.52, side * 0.34] : [-0.06, -0.04, side * 0.51],
         [0, 0, side * (cat ? 0.12 : 0.40)],
         M("sphere", cat ? [0.25, 0.32, 0.18] : [0.25, 0.46, 0.18],
-          dark, null, RT(who, "ear", FUR_EAR, 1)), bones);
+          dark, null, null), bones);
       const eye = makeBone("eye_" + tag, head,
         [cat ? 0.57 : 0.60, cat ? -0.03 : 0.12, side < 0 ? (cat ? -0.242 : -0.359) : (cat ? 0.494 : 0.332)], [0, 0, 0],
         M("sphere", [0.100, 0.130, 0.078], iris), bones);
@@ -579,34 +574,34 @@ const OFFLINE_Q = [{"id": "q_music", "question": "Che musica ti piace ascoltare 
       makeBone("front_" + tag, chest,
         [0, 0, side * (cat ? 0.40 : 0.43)], [0, 0, 0],
         M("sphere", [0.14, 0.24, 0.14], body, null,
-          RT(who, "leg_fu", FUR_LEG_U, 1)), bones);
+          null), bones);
       makeBone("fore_" + tag, bones["front_" + tag], [0, -0.38, 0], [0, 0, 0],
         M("sphere", [0.12, 0.22, 0.12], body, null,
-          RT(who, "leg_fl", FUR_LEG_L, 1)), bones);
+          null), bones);
       makeBone("front_" + tag + "_paw", bones["fore_" + tag], [0.04, -0.32, 0],
         [0, 0, 0], M("sphere", [0.17, 0.14, 0.17], light, null,
-          RT(who, "leg_fl", FUR_PAW, 1)), bones);
+          null), bones);
 
       makeBone("hind_" + tag, hips,
         [0, -0.22, side * (cat ? 0.25 : 0.28)], [0, 0, 0],
         M("sphere", [0.20, 0.25, 0.18], body, null,
-          RT(who, "leg_fu", FUR_LEG_U, 1)), bones);
+          null), bones);
       makeBone("shin_" + tag, bones["hind_" + tag], [0, -0.38, 0], [0, 0, 0],
         M("sphere", [0.14, 0.22, 0.14], body, null,
-          RT(who, "leg_fl", FUR_LEG_L, 1)), bones);
+          null), bones);
       makeBone("hind_" + tag + "_paw", bones["shin_" + tag], [0.10, -0.22, 0],
         [0, 0, 0], M("sphere", [0.24, 0.12, 0.19], light, null,
-          RT(who, "leg_hl", FUR_PAW, 1)), bones);
+          null), bones);
     }
     makeBone("tail_0", hips, [-0.25, 0.15, -0.08], [0, 0, 0],
-      M("sphere", [0.20, 0.14, 0.14], body, null, RT(who, "tail_base", FUR_TAIL, 1)), bones);
+      M("sphere", [0.20, 0.14, 0.14], body, null, null), bones);
     makeBone("tail_1", bones.tail_0, [-0.25, 0.16, -0.12], [0, 0, 0],
-      M("sphere", [0.18, 0.12, 0.12], body, null, RT(who, "tail_base", FUR_TAIL, 1)), bones);
+      M("sphere", [0.18, 0.12, 0.12], body, null, null), bones);
     makeBone("tail_2", bones.tail_1, [-0.20, 0.18, -0.14], [0, 0, 0],
-      M("sphere", [0.16, 0.10, 0.10], body, null, RT(who, "tail_base", FUR_TAIL, 1)), bones);
+      M("sphere", [0.16, 0.10, 0.10], body, null, null), bones);
     if (cat) {
       makeBone("tail_3", bones.tail_2, [-0.14, 0.18, -0.10], [0, 0, 0],
-        M("sphere", [0.13, 0.085, 0.085], light, null, RT(who, "tail_tip", FUR_TAIL, 1)), bones);
+        M("sphere", [0.13, 0.085, 0.085], light, null, null), bones);
     }
     return { who, root, bones, kind: "plush_biped" };
   }

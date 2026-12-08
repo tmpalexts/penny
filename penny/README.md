@@ -98,14 +98,17 @@ da saltare di gioia!
 
 ## 🦴 Il modello 3D e lo scheletro
 
-Tutti e tre hanno un **modello 3D volumetrico** costruito gonfiando la
-silhouette originale e guidato da uno scheletro gerarchico. Ogni osso
-possiede posizione e rotazione nello spazio: fianchi, muso, zampe e coda
-restano visibili da ogni lato. Nina ha un appoggio felpato e la coda lenta,
-Buddy un molleggio allegro e lo scodinzolio rapido, Penny braccia e gesti
-propri. La mesh continua conserva la texture originale completa, con pelo,
-rilievo e ciuffi; nel sollevamento e nella rabbia usa le tavole `dangle` e
-`sad`/`rear`, così occhi ed espressione restano quelli disegnati.
+Tutti e tre hanno un **modello 3D volumetrico** guidato da uno scheletro
+gerarchico. Nina e Buddy usano le mesh, i materiali e le clip dei GLB
+forniti: gli sprite di riserva sono rese di quei modelli e non restano
+vecchie sprite, texture per osso o tavole sorgente 2D. Anche le venti
+varianti laterali di presa/caduta vengono renderizzate dal volume con yaw e
+inclinazione reali, non ruotando una tavola in 2D. Penny, che non ha un GLB
+allegato, conserva la propria tavola originale gonfiata in una superficie
+chiusa. Ogni osso possiede posizione e rotazione nello spazio: fianchi,
+muso, zampe e coda restano visibili da ogni lato. Nina ha un appoggio
+felpato e la coda lenta, Buddy un molleggio allegro e lo scodinzolio rapido,
+Penny braccia e gesti propri.
 Le pose di sollevamento distinguono presa,
 oscillazioni, pausa e caduta. Quando li prendi, il punto della collottola
 resta sotto il cursore e il corpo pende verso il basso, con le orecchie
@@ -181,7 +184,7 @@ penny/
 │   ├── rig3d_core.py     # scheletro e movimenti personalizzati
 │   ├── hover_audio.py    # melodia solo al passaggio del mouse
 │   ├── quickmenu.py      # menù rapido a pressione lunga
-│   ├── characters/       # Penny, Nina, Buddy + sprite realistici
+│   ├── characters/       # Penny, Nina, Buddy e asset runtime
 │   ├── bubble.py         # fumetto dei personaggi
 │   ├── chatpanel.py      # pannello chat
 │   ├── engine.py         # chat AI + personalità offline

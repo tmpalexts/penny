@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""Ricostruisce le tavole originali dalle sorgenti chroma-key.
+"""Ricostruisce le sole tavole originali di Penny dalle sorgenti chroma-key.
 
-Il vecchio keying usava soltanto ``verde - max(rosso, blu)``: il pelo scuro
-con un po' di spill diventava trasparente e lasciava buchi nelle tavole.
-Qui il fondale viene stimato come superficie liscia, mentre il primo piano
-conserva i pixel reali. Il ritaglio e la scala restano quelli storici, così
-proporzioni, pavimento e allineamenti non cambiano.
+Nina e Buddy non passano più da questa pipeline: la loro unica sorgente è il
+rispettivo GLB fornito.  Per Penny il fondale viene stimato come superficie
+liscia, mentre il primo piano conserva i pixel reali; ritaglio e scala
+restano quelli storici.
 
 Uso:
     python3 tools/rebuild_original_art.py
@@ -24,26 +23,13 @@ ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "penny" / "assets_src"
 OUT = ROOT / "penny" / "penny" / "characters" / "assets" / "original"
 
-RAW_PET = {"felix": "nina", "buddy": "buddy", "penny": "penny"}
+RAW_PET = {"penny": "penny"}
 ALIAS = {"base": "idle"}
 # Tavole inventate in una fase precedente: non sono disegni originali e non
 # devono sopravvivere a una ricostruzione. Gli stati corrispondenti usano
 # ``original_sources`` per scegliere una posa canonica pulita.
 GENERATED_STATES = ("angry", "laugh", "dance", "belly")
-COMPENSATE = {
-    "felix": {
-        "blink": 0.96,
-        "groom": 1.11,
-        "happy": 1.02,
-        "sad": 0.94,
-        "thinking": 0.96,
-        "walk1": 1.05,
-        "walk2": 1.05,
-        "walk3": 1.05,
-    },
-    "buddy": {"happy": 0.94, "thinking": 1.04, "walk1": 1.09, "walk2": 1.09, "walk3": 1.09},
-    "penny": {},
-}
+COMPENSATE = {"penny": {}}
 
 
 def background_model(rgb: np.ndarray) -> np.ndarray:
@@ -165,7 +151,7 @@ def build_state(pet: str, state: str, base_box: tuple[int, int, int, int]) -> Im
 
 def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
-    for who in ("nina", "buddy", "penny"):
+    for who in ("penny",):
         for state in GENERATED_STATES:
             (OUT / f"{who}_{state}.png").unlink(missing_ok=True)
     report = {}

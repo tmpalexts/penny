@@ -6,10 +6,10 @@ Uscita:    docs/ (pronta per GitHub Pages)
 
 La demo principale non contiene più immagini/audio in base64: gli sprite
 vengono copiati in docs/assets come PNG e i WAV ricampionati a 22 kHz.
-Ritratti e scene restano quelli originali incorporati nella demo tascabile,
-estratte byte per byte: non vengono sostituiti da render automatici né
-ricompressi. Anche gli sprite restano PNG, perché il WebP può essere
-ricampionato diversamente sui bordi semitrasparenti dal browser.
+Ritratti, hero, schermate e video sono già stati resi dai modelli 3D e
+incorporati nella demo tascabile da ``build_media``: qui vengono estratti
+byte per byte, senza ricompressione o ritorno alle vecchie tavole.
+Anche gli sprite restano PNG, perché il WebP può alterare i bordi alfa.
 La pagina risultante non effettua alcuna richiesta a server o API esterne.
 
 Uso:
@@ -243,9 +243,9 @@ def build_pocket() -> None:
     if not match:
         raise SystemExit("PORTRAITS non trovato nella demo tascabile")
     portraits = json.loads(match.group(1))
-    # Ritratti e scene sono i JPEG originali già incorporati nella demo:
-    # scriverli byte per byte evita sia i vecchi render 3D sia una seconda
-    # compressione con perdita.
+    # Ritratti e scene sono le rese 3D incorporate nella demo da
+    # build_media: scriverle byte per byte evita ricompressione e ritorno
+    # alle vecchie immagini 2D.
     ext = ".jpg"
     mapping: dict[str, dict[str, str]] = {}
     for pet, moods in portraits.items():
@@ -341,9 +341,8 @@ def main() -> int:
     (OUT / ".nojekyll").write_text("", encoding="utf-8")
 
     build_motion(not args.no_optimize)
-    # build_pocket estrae ritratti, hero e schermate originali incorporati
-    # nella demo. Non li sostituiamo con render 3D automatici: le tavole
-    # restano quelle disegnate e verificate.
+    # build_pocket estrae ritratti, hero e schermate 3D incorporati nella
+    # demo da build_media; non reintroduce le vecchie tavole.
     build_pocket()
 
     # La pagina 404 riporta alla demo senza dipendere da percorsi assoluti.

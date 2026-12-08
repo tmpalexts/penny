@@ -42,22 +42,25 @@ class Rig3DModelTests(unittest.TestCase):
 
     def test_pelle_originale_e_punto_di_presa(self):
         assets = Path(__file__).resolve().parents[1] / "penny" / "penny" / "characters" / "assets"
-        for who, minimum in (("nina", 20), ("buddy", 19), ("penny", 8)):
+        # Nina e Buddy non hanno piu texture 2D per osso: geometria e
+        # materiali arrivano interamente dai GLB forniti.
+        for who in ("nina", "buddy"):
             model = Model3D.load(who)
-            textured = [b for b in model.bones.values() if b.texture]
-            self.assertGreaterEqual(len(textured), minimum)
-            for bone in textured:
-                desc = bone.texture
-                self.assertTrue(
-                    (assets / (desc["source"] + ".png")).exists(),
-                    f"{who}/{bone.name}: {desc['source']}",
-                )
-                self.assertEqual(len(desc["rect"]), 4)
-                self.assertLess(desc["rect"][0], desc["rect"][2])
-                self.assertLess(desc["rect"][1], desc["rect"][3])
-            if who != "penny":
-                furry = [b for b in textured if b.texture.get("fur", 0) > 0]
-                self.assertGreaterEqual(len(furry), 15)
+            self.assertFalse([b for b in model.bones.values() if b.texture])
+            self.assertIn("scruff", model.bones)
+        # Penny conserva invece la propria tavola originale sul volume.
+        model = Model3D.load("penny")
+        textured = [b for b in model.bones.values() if b.texture]
+        self.assertGreaterEqual(len(textured), 8)
+        for bone in textured:
+            desc = bone.texture
+            self.assertTrue(
+                (assets / (desc["source"] + ".png")).exists(),
+                f"penny/{bone.name}: {desc['source']}",
+            )
+            self.assertEqual(len(desc["rect"]), 4)
+            self.assertLess(desc["rect"][0], desc["rect"][2])
+            self.assertLess(desc["rect"][1], desc["rect"][3])
 
     def test_pose_personalizzate_e_niente_piano_che_sparisce(self):
         for who in ("nina", "buddy", "penny"):
@@ -255,12 +258,6 @@ class Rig3DModelTests(unittest.TestCase):
 class OriginalArtTests(unittest.TestCase):
     def test_stati_nuovi_usano_una_tavola_canonica_esistente(self):
         expected = {
-            ("nina", "laugh"): "nina_happy",
-            ("nina", "dance"): "nina_happy",
-            ("nina", "angry"): "nina_thinking",
-            ("buddy", "laugh"): "buddy_happy",
-            ("buddy", "dance"): "buddy_play",
-            ("buddy", "angry"): "buddy_thinking",
             ("penny", "laugh"): "penny_happy",
             ("penny", "dance"): "penny_happy",
             ("penny", "angry"): "penny_thinking",
@@ -273,14 +270,56 @@ class OriginalArtTests(unittest.TestCase):
 
     def test_tavole_generate_difettose_non_sono_piu_sorgenti(self):
         originals = ROOT / "penny" / "penny" / "characters" / "assets" / "original"
-        for who in ("nina", "buddy", "penny"):
-            for state in ("angry", "laugh", "dance", "belly"):
-                self.assertFalse((originals / f"{who}_{state}.png").exists())
+        for state in ("angry", "laugh", "dance", "belly"):
+            self.assertFalse((originals / f"penny_{state}.png").exists())
         assets = originals.parent
         # Nina ora ha una clip di gioco propria: il suo sprite è una resa
         # del modello fornito, non una vecchia tavola generata.
         self.assertTrue((assets / "nina_play.png").is_file())
         self.assertFalse((assets / "penny_play.png").exists())
+
+    def test_nina_e_buddy_non_hanno_piu_asset_2d_storici(self):
+        assets = ROOT / "penny" / "penny" / "characters" / "assets"
+        # Gli sprite runtime restano, ma devono essere rese dei GLB: le
+        # vecchie tavole sorgente e le pelli per osso non devono esistere.
+        for folder in (assets / "original", assets / "reference"):
+            if not folder.exists():
+                continue
+            for pattern in ("nina_*.png", "buddy_*.png"):
+                self.assertEqual(list(folder.glob(pattern)), [], f"{folder}: {pattern}")
+        for pattern in ("rig_nina_*.png", "rig_buddy_*.png"):
+            self.assertEqual(list(assets.glob(pattern)), [], pattern)
+        raw = ROOT / "penny" / "assets_src"
+        for pattern in ("felix_*.png", "buddy_*.png"):
+            self.assertEqual(list(raw.glob(pattern)), [], pattern)
+        self.assertFalse((assets / "rig_parts_meta.json").exists())
+
+    def test_varianti_laterali_non_sono_rotazioni_2d(self):
+        import numpy as np
+        from PIL import Image
+        from standardize_sprites import rgba, rotate_side
+
+        assets = ROOT / "penny" / "penny" / "characters" / "assets"
+        for who in ("nina", "buddy"):
+            for state in ("lift", "rise", "dangle", "held", "fall"):
+                base = rgba(assets / f"{who}_{state}.png")
+                pair = []
+                for suffix, degrees in (("left", 11), ("right", -11)):
+                    current = np.asarray(
+                        Image.open(assets / f"{who}_{state}_{suffix}.png").convert("RGBA")
+                    ).astype(np.int16)
+                    pair.append(current)
+                    flat = np.asarray(rotate_side(base, degrees)).astype(np.int16)
+                    self.assertGreater(
+                        np.abs(current - flat).mean(),
+                        5.0,
+                        f"{who}_{state}_{suffix}: rotazione 2D residua",
+                    )
+                self.assertGreater(
+                    np.abs(pair[0] - pair[1]).mean(),
+                    1.0,
+                    f"{who}_{state}: varianti laterali identiche",
+                )
 
     def test_mesh_dichiara_la_tavola_originale_usata(self):
         folder = ROOT / "penny" / "penny" / "characters" / "assets" / "models3d"
@@ -370,7 +409,7 @@ class OriginalArtTests(unittest.TestCase):
                 (assets / f"{who}_happy.png").read_bytes(),
             )
 
-    def test_sito_pubblica_gli_stessi_pixel_e_i_ritratti_originali(self):
+    def test_sito_pubblica_gli_stessi_pixel_e_i_ritratti_3d(self):
         motion = (ROOT / "penny" / "motion.html").read_text(encoding="utf-8")
         match = re.search(
             r"const SPRITE_DATA = Object\.fromEntries\(\s*(\[.*?\])\s*\.map",

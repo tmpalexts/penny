@@ -247,7 +247,7 @@ servizi di analisi.
 │   │   ├── duckai.py          # client non ufficiale, uso moderato
 │   │   ├── curiosity.py       # curiosità da elenco fisso
 │   │   ├── tips.py            # frasi, battute e suggerimenti
-│   │   └── characters/        # Penny, Nina, Buddy e asset originali
+│   │   └── characters/        # Penny, Nina, Buddy e asset runtime
 │   ├── demo_server.py         # demo locale con profilo adattivo
 │   ├── motion.html            # sorgente della demo animata
 │   ├── rig3d.js               # modello 3D originale della demo web
@@ -256,9 +256,9 @@ servizi di analisi.
 │   └── requirements.txt
 ├── docs/                      # sito statico pubblicato su GitHub Pages
 ├── tools/                     # build sito, bundle desktop/Android e release
-│   ├── rebuild_original_art.py # tavole originali, senza keying del pelo
+│   ├── rebuild_original_art.py # sola tavola originale di Penny
 │   ├── import_gltf_assets.py  # Nina e Buddy dai GLB forniti, con clip
-│   ├── standardize_sprites.py # ritaglio/scala comuni, senza inpainting
+│   ├── standardize_sprites.py # solo ritaglio/scala comuni
 │   ├── build_desktop.py       # PyInstaller, smoke test, SBOM e installer
 │   ├── build_android.py       # APK/AAB, firma e SBOM Android
 │   └── release_manifest.py    # checksum e metadati update/rollback
@@ -290,8 +290,11 @@ continua a usare la propria tavola originale gonfiata in una superficie
 chiusa da `tools/build_3d_assets.py`.
 
 Ogni personaggio e stato ha una mesh continua con pesi scheletrici; le pose
-e gli sprite di riserva sono resi dalla stessa mesh, non da ritagli 2D. Per
-Penny le tavole sorgente vengono ricostruite con
+e gli sprite di riserva sono resi dalla stessa mesh, non da ritagli 2D.
+Anche le 20 varianti laterali di Nina e Buddy (`lift`, `rise`, `dangle`,
+`held` e `fall`, per entrambi i lati) sono render dei GLB con orientamento
+e inclinazione reali: la standardizzazione si limita a ricentrarle.
+Per Penny le tavole sorgente vengono ricostruite con
 `tools/rebuild_original_art.py`: il fondale croma viene stimato senza
 confonderlo con il pelo scuro, mentre i pixel del disegno non vengono
 inpaintati né sostituiti. `tools/original_sources.py` assegna agli stati
